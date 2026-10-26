@@ -1,0 +1,7 @@
+# Pinned so a rebuild is reproducible and so the shipped furigana can be
+# traced to the version that produced it. Until October 2026 there was no
+# requirements file at all and a fresh clone could not run the pipeline.
+
+# Furigana. GPL-3.0-or-later — see ATTRIBUTION.md, the licence question on its
+# output is open. Scheduled for replacement by a morphological analyser.
+pykakasi==2.3.0

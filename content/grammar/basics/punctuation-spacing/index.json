@@ -1,0 +1,13 @@
+{
+  "type": "lessons",
+  "items": [
+    {
+      "title": {
+        "en": "Punctuation & Spacing",
+        "fr": "Ponctuation & Espacement"
+      },
+      "path": "basics/punctuation-spacing/punctuation-spacing",
+      "difficulty": 1
+    }
+  ]
+}
