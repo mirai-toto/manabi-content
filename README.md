@@ -74,3 +74,27 @@ These are measured, not guessed. They are the reason this repo exists.
   the word that found it.
 - **Two difficulty signals are downloaded and discarded**: the JMdict `common`
   marker and the KANJIDIC2 `grade` and `freq` fields.
+
+## Releasing a database
+
+Tag `v<schema>.<revision>` and push the tag. The workflow builds, checksums,
+writes the notes and publishes.
+
+```bash
+git tag v22.1 && git push origin v22.1
+```
+
+**Cut a release when:**
+
+1. **The schema changed.** The app must ship a matching update.
+2. **The content changed and users should get it.** New revision.
+
+**Do not cut a release for anything else.** `generate.py` writes to `dist/`,
+and git ignores `dist/`. Rebuild as many times as you want while you tune a
+score. Nothing leaves your machine until you tag.
+
+The workflow refuses a tag whose schema number does not match
+`schema/version.txt`, and it refuses a stale `ATTRIBUTION.md`.
+
+The app pins one tag and one checksum in `manabi_do/content.lock` and fetches
+the asset with `scripts/content/fetch_content.sh`.

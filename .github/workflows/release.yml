@@ -1,0 +1,105 @@
+name: Release content database
+
+# Push a tag shaped v<schema>.<revision>, for example v22.1:
+#   git tag v22.1 && git push origin v22.1
+#
+# The schema number must match the app's schemaVersion. The revision counts
+# content changes inside one schema. A schema change needs a matching app
+# release; a revision change is a drop-in.
+on:
+  push:
+    tags: ["v*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, for example v22.1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # The sources are large and rarely change. JMdict alone is 260 MB, so a
+      # cache miss costs most of the build time.
+      - name: Cache downloaded sources
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: sources-${{ hashFiles('pipeline/sources.py') }}-${{ github.run_id }}
+          restore-keys: |
+            sources-${{ hashFiles('pipeline/sources.py') }}-
+            sources-
+
+      - name: Check the attribution file is current
+        run: python3 pipeline/gen_attribution.py --check
+
+      - name: Check the tag matches the schema version
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag_schema="${tag#v}"; tag_schema="${tag_schema%%.*}"
+          file_schema="$(tr -d '[:space:]' < schema/version.txt)"
+          if [ "$tag_schema" != "$file_schema" ]; then
+            echo "::error::tag $tag says schema $tag_schema, schema/version.txt says $file_schema"
+            exit 1
+          fi
+          echo "tag $tag matches schema $file_schema"
+
+      - name: Download the previous release, to diff against
+        continue-on-error: true
+        run: |
+          mkdir -p previous
+          gh release download --pattern 'manabi_do_content.db' --dir previous \
+            || echo "no previous release to compare against"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Build the database
+        run: python3 pipeline/generate.py --sync
+
+      - name: Checksum
+        run: |
+          cd dist
+          sha256sum manabi_do_content.db > manabi_do_content.db.sha256
+          cat manabi_do_content.db.sha256
+
+      - name: Write the release notes
+        run: |
+          args=""
+          if [ -f previous/manabi_do_content.db ]; then
+            args="--against previous/manabi_do_content.db"
+          fi
+          {
+            python3 pipeline/release_notes.py dist/manabi_do_content.db $args
+            echo
+            echo "---"
+            echo
+            echo "Sources and licences: see \`ATTRIBUTION.md\` at this tag."
+            echo
+            echo '```'
+            cat dist/manabi_do_content.db.sha256
+            echo '```'
+          } > notes.md
+          cat notes.md
+
+      - name: Publish
+        run: |
+          gh release create "${{ github.event.inputs.tag || github.ref_name }}" \
+            dist/manabi_do_content.db \
+            dist/manabi_do_content.db.sha256 \
+            --title "Content ${{ github.event.inputs.tag || github.ref_name }}" \
+            --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
