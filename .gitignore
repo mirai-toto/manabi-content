@@ -1,9 +1,9 @@
 # Raw downloads from external sources. Never committed: large, and their
 # licences are not all settled. The pipeline re-fetches them on demand.
-/data/
+/data
 
 # Built database. Published as a GitHub Release asset, not tracked here.
-/dist/
+/dist
 
 __pycache__/
 *.pyc

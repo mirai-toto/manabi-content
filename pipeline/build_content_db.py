@@ -514,6 +514,9 @@ def populate_sentences(db: sqlite3.Connection) -> int:
 
 
 def main() -> None:
+    # dist/ is gitignored, so a clean checkout does not have it and
+    # sqlite3.connect fails with "unable to open database file".
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     if os.path.exists(OUT_PATH):
         os.remove(OUT_PATH)
 

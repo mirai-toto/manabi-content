@@ -66,8 +66,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # No --sync. A release builds the content that is committed and
+      # reviewed. Re-seeding from upstream is a separate, deliberate commit.
       - name: Build the database
-        run: python3 pipeline/generate.py --sync
+        run: python3 pipeline/generate.py
+
+      # A build that silently produced nothing must not reach a release.
+      - name: Refuse an empty build
+        run: |
+          for pair in kanjis:2000 vocabulary_entries:5000 sentences:15000 kanas:100; do
+            table="${pair%%:*}"; floor="${pair##*:}"
+            n="$(sqlite3 dist/manabi_do_content.db "select count(*) from $table")"
+            if [ "$n" -lt "$floor" ]; then
+              echo "::error::$table has $n rows, expected at least $floor"
+              exit 1
+            fi
+            echo "$table: $n rows"
+          done
 
       - name: Checksum
         run: |
