@@ -26,13 +26,17 @@ from pathlib import Path
 # Siblings are resolved from this file, not from the caller's cwd, so moving the
 # pipeline between directories cannot silently break the orchestration again.
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 
 
 def run(cmd: list[str]) -> None:
     print(f"\n{'─' * 60}")
     print(f"▶ {' '.join(cmd)}")
     print(f"{'─' * 60}")
-    result = subprocess.run(cmd)
+    # cwd=ROOT, because the children resolve their own paths against the
+    # working directory. Without it they inherit the caller's, and running
+    # this from anywhere but the repo root failed on schema/version.txt.
+    result = subprocess.run(cmd, cwd=ROOT)
     if result.returncode != 0:
         sys.exit(result.returncode)
 

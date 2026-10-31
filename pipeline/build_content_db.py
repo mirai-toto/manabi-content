@@ -26,6 +26,8 @@ from collections import defaultdict
 
 import pykakasi
 
+from sources import download_url
+
 SCHEMA_VERSION_PATH = "schema/version.txt"
 
 
@@ -51,7 +53,13 @@ def _is_kana(ch: str) -> bool:
 
 
 def _katakana_to_hiragana(ch: str) -> str:
-    return chr(ord(ch) - 0x60) if "゠" <= ch <= "ヿ" else ch
+    """Shift a katakana letter to its hiragana twin.
+
+    Only ァ–ヶ have twins. The marks that share the block — ー, ・, ヽ, ヾ —
+    do not, and shifting them produces unrelated characters: ー became ゜,
+    which then fails reading alignment for every word that holds it.
+    """
+    return chr(ord(ch) - 0x60) if "ァ" <= ch <= "ヶ" else ch
 
 
 def _annotate_mixed(orig: str, hira: str) -> str:
@@ -138,8 +146,8 @@ def _annotate(text: str) -> str:
     return out
 
 TATOEBA_CACHE = "data/tatoeba"
-TATOEBA_SENTENCES_URL = "https://downloads.tatoeba.org/exports/sentences.tar.bz2"
-TATOEBA_LINKS_URL = "https://downloads.tatoeba.org/exports/links.tar.bz2"
+TATOEBA_SENTENCES_URL: str = download_url("tatoeba", "sentences")
+TATOEBA_LINKS_URL: str = download_url("tatoeba", "links")
 MAX_SENTENCES_PER_WORD = 3
 MAX_SENTENCE_LEN = 40
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}

@@ -7,9 +7,11 @@ import time
 import urllib.request
 import glob
 
+from sources import download_url
+
 CONTENT_DIR = os.path.join(os.path.dirname(__file__), '../content/characters')
 OUT_DIR     = os.path.join(os.path.dirname(__file__), '../content/characters/kanji_svg')
-BASE_URL    = 'https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/{}.svg'
+BASE_URL: str = download_url('kanjivg', 'svg')
 
 os.makedirs(OUT_DIR, exist_ok=True)
 

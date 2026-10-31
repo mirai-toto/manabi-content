@@ -34,6 +34,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+from sources import download_url
+
 DATA_DIR   = "data"
 CHARS_DIR  = "content/characters"
 VOCABULARY_DIR  = "content/vocabulary"
@@ -43,10 +45,12 @@ JMDICT_PATH     = os.path.join(DATA_DIR, "jmdict.json")
 KANJIDIC2_PATH  = os.path.join(DATA_DIR, "kanjidic2.xml")
 KANJI_DATA_PATH = os.path.join(DATA_DIR, "kanji_data.json")
 
-BLUSKYO_URL    = "https://raw.githubusercontent.com/Bluskyo/JLPT_Vocabulary/main/data/vocab/results/JLPT_vocab_ALL.json"
-JMDICT_API_URL = "https://api.github.com/repos/scriptin/jmdict-simplified/releases/latest"
-KANJIDIC2_URL  = "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz"
-KANJI_DATA_URL = "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json"
+# Every URL comes from the registry, so a source cannot be downloaded without
+# being declared there with its licence and the credit it is owed.
+BLUSKYO_URL: str    = download_url("bluskyo", "json")
+JMDICT_API_URL: str = download_url("jmdict", "release_api")
+KANJIDIC2_URL: str  = download_url("kanjidic2", "xml_gz")
+KANJI_DATA_URL: str = download_url("kanji_data", "json")
 
 # davidluzgouveia/kanji-data jlpt_new: 5=N5, 4=N4, 3=N3, 2=N2, 1=N1
 JLPT_NEW_TO_STR: dict[int, str] = {5: "N5", 4: "N4", 3: "N3", 2: "N2", 1: "N1"}
@@ -58,7 +62,9 @@ LANG_MAP: dict[str, str] = {
     "ger": "de",
     "spa": "es",
     "rus": "ru",
-    "nld": "nl",
+    # JMdict uses the ISO 639-2/B code "dut", not "nld". The map said "nld"
+    # from the start, so Dutch glosses were silently discarded on every build.
+    "dut": "nl",
     "hun": "hu",
     "slv": "sl",
     "swe": "sv",
