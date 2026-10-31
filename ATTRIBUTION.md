@@ -12,19 +12,10 @@ it. A source that is not in this table is not used; the registry in
 | [KANJIDIC2](https://www.edrdg.org/kanjidic/kanjidic2.xml.gz) | kanji readings, kanji meanings | CC BY-SA 4.0 | ships to users | yes |
 | [KanjiVG, by Ulrich Apel](https://github.com/KanjiVG/kanjivg) | stroke order drawings | CC BY-SA 3.0 | ships to users | yes |
 | [Tatoeba](https://tatoeba.org/en/downloads) | example sentences, sentence translations | CC BY 2.0 | ships to users | yes |
-| [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | **no** |
-| [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | **no** |
-| [pykakasi](https://codeberg.org/miurahr/pykakasi) (to remove) | furigana for every sentence | GPL-3.0-or-later | output ships, tool does not | **no** |
-| [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | word frequency, as one weight in the difficulty score | Free for research or education. Commercial use case by case. | build time only | **no** |
-
-## Credits the app still owes
-
-Each line below belongs in the About section. Removing a source later does not settle what already shipped.
-
-- **davidluzgouveia/kanji-data** — Kanji level lists from davidluzgouveia/kanji-data, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.
-- **Bluskyo/JLPT_Vocabulary** — Vocabulary level lists from Bluskyo/JLPT_Vocabulary, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.
-- **pykakasi** — Furigana generated with pykakasi, GPL-3.0-or-later.
-- **BCCWJ word frequency lists, NINJAL** — Word frequency derived from the BCCWJ word lists, National Institute for Japanese Language and Linguistics.
+| [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
+| [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
+| [pykakasi](https://codeberg.org/miurahr/pykakasi) (to remove) | furigana for every sentence | GPL-3.0-or-later | output ships, tool does not | yes |
+| [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | word frequency, as one weight in the difficulty score | Free for research or education. Commercial use case by case. | build time only | yes |
 
 ## Notes per source
 

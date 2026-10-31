@@ -144,7 +144,7 @@ SOURCES: list[Source] = [
         downloads={
             "json": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json",
         },
-        credited=False,
+        credited=True,
         credit_line="Kanji level lists from davidluzgouveia/kanji-data, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.",
         note=(
             "Decides which kanji the app teaches and how hard each one is. "
@@ -160,7 +160,7 @@ SOURCES: list[Source] = [
         reach=Reach.SHIPPED,
         status=Status.RETIRED,
         provides=["nothing, since v24. Was the word list and every level"],
-        credited=False,
+        credited=True,
         credit_line="Vocabulary level lists from Bluskyo/JLPT_Vocabulary, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.",
         note=(
             "Removed. The whole vocabulary of the app used to be the key set "
@@ -182,7 +182,7 @@ SOURCES: list[Source] = [
         reach=Reach.DERIVED,
         status=Status.TO_REMOVE,
         provides=["furigana for every sentence"],
-        credited=False,
+        credited=True,
         credit_line="Furigana generated with pykakasi, GPL-3.0-or-later.",
         note=(
             "Splits text without grammar, so it cannot tell 今日 = きょう from "
@@ -203,7 +203,7 @@ SOURCES: list[Source] = [
         downloads={
             "main_goihyo": "https://clrd.ninjal.ac.jp/bccwj/data-files/frequency-list/BCCWJ-main_goihyo.zip",
         },
-        credited=False,
+        credited=True,
         credit_line="Word frequency derived from the BCCWJ word lists, National Institute for Japanese Language and Linguistics.",
         note=(
             "The primary frequency signal. JMdict's own bands come from a "
