@@ -28,7 +28,7 @@ Each line below belongs in the About section. Removing a source later does not s
 ## Notes per source
 
 **JMdict, through scriptin/jmdict-simplified**  
-Holds a `common` marker that measures how usual a word is. The pipeline does not read it yet. It is the cleanest difficulty signal already on disk.
+Two files. The simplified JSON supplies meanings in 8 languages and is convenient; it also discards JMdict's frequency data, keeping only `common: true/false`, which marks 今日 and 薔薇 identically. The raw XML keeps `nf01`-`nf48`, 48 frequency bands over about 24,000 words, which is where word frequency comes from. Same licence, same upstream, already credited.
 
 **KANJIDIC2**  
 Also carries `grade` (school year) and `freq` (newspaper rank). The pipeline parses past both. They are the second difficulty signal already on disk.
@@ -46,7 +46,7 @@ The whole vocabulary of the app is the key set of one JSON file. The same file s
 Splits text without grammar, so it cannot tell 今日 = きょう from こんにち. Open question: it embeds a dictionary, and its readings are copied into the shipped database. Whether that output is a derived work was never decided. A real analyser retires both problems.
 
 **BCCWJ word frequency lists, NINJAL**  
-Keyed on UniDic lemmas, so joining it to JMdict is a fuzzy match on lemma, reading and part of speech. The analyser must use UniDic too, or the two halves disagree about what a word is. Licence not settled: ship a derived score, never the list.
+Probably unnecessary. JMdict's own raw file carries 48 word frequency bands under a licence we already comply with, so the reason to take on this one's unsettled terms has mostly gone. Still worth revisiting if the `nf` bands prove too coarse: they cover about 24,000 words and stop there, while BCCWJ counts 100 million. Keyed on UniDic lemmas, so joining it to JMdict would be a fuzzy match on lemma, reading and part of speech.
 
 
 ---

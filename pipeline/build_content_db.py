@@ -26,6 +26,7 @@ from collections import defaultdict
 
 import pykakasi
 
+import difficulty
 from sources import download_url
 
 SCHEMA_VERSION_PATH = "schema/version.txt"
@@ -193,12 +194,15 @@ def insert_kanji(db: sqlite3.Connection, slug: str, jlpt: str) -> int:
         meanings = k["meanings"]
         on  = "、".join(k.get("on", []))
         kun = "、".join(k.get("kun", []))
-        kanji_rows.append((kanji_id, k["character"], meanings.get("en", ""), on, kun, jlpt))
+        kanji_rows.append((
+            kanji_id, k["character"], meanings.get("en", ""), on, kun, jlpt,
+            k.get("grade"), k.get("freq"),
+        ))
         for locale, meaning in meanings.items():
             tr_rows.append((kanji_id, locale, meaning))
 
     db.executemany(
-        "INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level, grade, freq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         kanji_rows,
     )
     db.executemany(
@@ -231,6 +235,7 @@ def insert_vocabulary(
     jlpt: str,
     seen: set[tuple[str, str]],
     kanji_ids: set[int],
+    kanji_grades: dict[int, int | None],
 ) -> int:
     """Insert one level's vocabulary, skipping anything already inserted.
 
@@ -259,9 +264,23 @@ def insert_vocabulary(
             continue
         seen.add(key)
         meanings = v["meanings"]
+        band: int | None = v.get("freqBand")
+        grades: list[int | None] = []
+        has_unknown_kanji = False
+        for ch in dict.fromkeys(v["word"]):
+            code = ord(ch)
+            if code in kanji_ids:
+                grades.append(kanji_grades.get(code))
+            elif _is_kanji(ch):
+                has_unknown_kanji = True
+        value: int = difficulty.score(band, grades, has_unknown_kanji)
+
         cur = db.execute(
-            "INSERT INTO vocabulary_entries (word, reading, meaning, jlpt_level, part_of_speech) VALUES (?, ?, ?, ?, ?)",
-            (v["word"], v["reading"], meanings.get("en", ""), jlpt, v["pos"]),
+            "INSERT INTO vocabulary_entries (word, reading, meaning, jlpt_level, part_of_speech, freq_band, difficulty, difficulty_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                v["word"], v["reading"], meanings.get("en", ""), jlpt, v["pos"],
+                band, value, difficulty.source_of(band, grades),
+            ),
         )
         vocabulary_id: int = cur.lastrowid
         db.executemany(
@@ -285,6 +304,10 @@ def insert_vocabulary(
         inserted += 1
 
     return inserted
+
+
+def _is_kanji(ch: str) -> bool:
+    return "\u4e00" <= ch <= "\u9fff"
 
 
 def insert_kana(db: sqlite3.Connection) -> int:
@@ -582,13 +605,28 @@ def main() -> None:
 
     # One `seen` across every level, so a word cannot be inserted twice.
     vocabulary_seen: set[tuple[str, str]] = set()
-    known_kanji: set[int] = {
-        row[0] for row in db.execute("SELECT id FROM kanjis")
+    kanji_grades: dict[int, int | None] = {
+        row[0]: row[1] for row in db.execute("SELECT id, grade FROM kanjis")
     }
+    known_kanji: set[int] = set(kanji_grades)
     for slug, jlpt in LEVELS:
         print(f"Inserting {jlpt} vocabulary… ", end="", flush=True)
-        n = insert_vocabulary(db, slug, jlpt, vocabulary_seen, known_kanji)
+        n = insert_vocabulary(
+            db, slug, jlpt, vocabulary_seen, known_kanji, kanji_grades
+        )
         print(f"{n} entries")
+
+    # Tiers are shares of the roster, so they can only be assigned once every
+    # word has a score.
+    scores: list[int] = [
+        row[0] for row in db.execute("SELECT difficulty FROM vocabulary_entries")
+    ]
+    tier_of: dict[int, int] = difficulty.assign_tiers(scores)
+    db.executemany(
+        "UPDATE vocabulary_entries SET difficulty_tier = ? WHERE difficulty = ?",
+        [(tier, value) for value, tier in tier_of.items()],
+    )
+    print(f"Assigned difficulty tiers to {len(scores)} words")
 
     print("Inserting kana… ", end="", flush=True)
     n = insert_kana(db)

@@ -67,13 +67,20 @@ SOURCES: list[Source] = [
         provides=["word meanings in 8 languages", "readings", "part of speech"],
         downloads={
             "release_api": "https://api.github.com/repos/scriptin/jmdict-simplified/releases/latest",
+            # The simplified export collapses JMdict's priority tags into one
+            # boolean, which marks 今日 and 薔薇 alike. The raw file keeps all
+            # 48 `nf` frequency bands, so word frequency comes from here.
+            "raw_xml": "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz",
         },
         credited=True,
         credit_line="Dictionary data from JMdict, © Electronic Dictionary Research and Development Group, CC BY-SA 4.0.",
         note=(
-            "Holds a `common` marker that measures how usual a word is. The "
-            "pipeline does not read it yet. It is the cleanest difficulty "
-            "signal already on disk."
+            "Two files. The simplified JSON supplies meanings in 8 languages "
+            "and is convenient; it also discards JMdict's frequency data, "
+            "keeping only `common: true/false`, which marks 今日 and 薔薇 "
+            "identically. The raw XML keeps `nf01`-`nf48`, 48 frequency bands "
+            "over about 24,000 words, which is where word frequency comes "
+            "from. Same licence, same upstream, already credited."
         ),
     ),
     Source(
@@ -191,10 +198,13 @@ SOURCES: list[Source] = [
         credited=False,
         credit_line="Word frequency derived from the BCCWJ word lists, National Institute for Japanese Language and Linguistics.",
         note=(
-            "Keyed on UniDic lemmas, so joining it to JMdict is a fuzzy match "
-            "on lemma, reading and part of speech. The analyser must use "
-            "UniDic too, or the two halves disagree about what a word is. "
-            "Licence not settled: ship a derived score, never the list."
+            "Probably unnecessary. JMdict's own raw file carries 48 word "
+            "frequency bands under a licence we already comply with, so the "
+            "reason to take on this one's unsettled terms has mostly gone. "
+            "Still worth revisiting if the `nf` bands prove too coarse: they "
+            "cover about 24,000 words and stop there, while BCCWJ counts "
+            "100 million. Keyed on UniDic lemmas, so joining it to JMdict "
+            "would be a fuzzy match on lemma, reading and part of speech."
         ),
     ),
 ]

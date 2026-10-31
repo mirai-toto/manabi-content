@@ -44,6 +44,7 @@ BLUSKYO_PATH    = os.path.join(DATA_DIR, "bluskyo_vocabulary.json")
 JMDICT_PATH     = os.path.join(DATA_DIR, "jmdict.json")
 KANJIDIC2_PATH  = os.path.join(DATA_DIR, "kanjidic2.xml")
 KANJI_DATA_PATH = os.path.join(DATA_DIR, "kanji_data.json")
+JMDICT_RAW_PATH = os.path.join(DATA_DIR, "jmdict_e.xml.gz")
 
 # Every URL comes from the registry, so a source cannot be downloaded without
 # being declared there with its licence and the credit it is owed.
@@ -51,6 +52,7 @@ BLUSKYO_URL: str    = download_url("bluskyo", "json")
 JMDICT_API_URL: str = download_url("jmdict", "release_api")
 KANJIDIC2_URL: str  = download_url("kanjidic2", "xml_gz")
 KANJI_DATA_URL: str = download_url("kanji_data", "json")
+JMDICT_RAW_URL: str = download_url("jmdict", "raw_xml")
 
 # davidluzgouveia/kanji-data jlpt_new: 5=N5, 4=N4, 3=N3, 2=N2, 1=N1
 JLPT_NEW_TO_STR: dict[int, str] = {5: "N5", 4: "N4", 3: "N3", 2: "N2", 1: "N1"}
@@ -171,6 +173,62 @@ def _fetch_kanji_data(dest: str) -> None:
 
 # ── Kanji ─────────────────────────────────────────────────────────────────────
 
+def _fetch_jmdict_raw(dest: str) -> None:
+    data = _get_bytes(JMDICT_RAW_URL, "JMdict (raw, for frequency bands)")
+    with open(dest, "wb") as f:
+        f.write(data)
+
+
+def load_frequency_bands(force: bool) -> dict[str, int]:
+    """surface form → JMdict frequency band, 1 (most common) to 49.
+
+    JMdict tags a form with `nf01`-`nf48`, bands of about 500 words each from a
+    newspaper corpus. A form that is marked common by another list (`ichi1`,
+    `news1`, `spec1`, `gai1`) but carries no band gets 49, so it still sorts
+    ahead of everything unranked. A form with no priority tag is absent, which
+    the caller reads as "no evidence it is common".
+
+    The simplified JMdict export we use for meanings throws all of this away
+    and keeps a single boolean, which marks 今日 and 薔薇 alike.
+    """
+    _ensure(JMDICT_RAW_PATH, force, _fetch_jmdict_raw)
+
+    print("  Reading JMdict frequency bands…", end="", flush=True)
+    bands: dict[str, int] = {}
+    with gzip.open(JMDICT_RAW_PATH, "rb") as raw:
+        context = ET.iterparse(raw, events=("end",))
+        for _, element in context:
+            if element.tag != "entry":
+                continue
+            for group, text_tag, pri_tag in (
+                ("k_ele", "keb", "ke_pri"),
+                ("r_ele", "reb", "re_pri"),
+            ):
+                for form in element.findall(group):
+                    node = form.find(text_tag)
+                    if node is None or not node.text:
+                        continue
+                    best: int | None = None
+                    for pri in form.findall(pri_tag):
+                        tag = (pri.text or "").strip()
+                        if tag.startswith("nf") and tag[2:].isdigit():
+                            band = int(tag[2:])
+                        elif tag in ("ichi1", "news1", "spec1", "gai1"):
+                            band = 49
+                        else:
+                            continue
+                        if best is None or band < best:
+                            best = band
+                    if best is None:
+                        continue
+                    current = bands.get(node.text)
+                    if current is None or best < current:
+                        bands[node.text] = best
+            element.clear()
+    print(f" {len(bands):,} forms ranked")
+    return bands
+
+
 def generate_kanji(force: bool) -> set[int]:
     print("\n── Kanji ────────────────────────────────────────────────────")
     _ensure(KANJI_DATA_PATH, force, _fetch_kanji_data)
@@ -205,8 +263,20 @@ def generate_kanji(force: bool) -> set[int]:
         kun_readings: list[str] = []
         meanings: dict[str, list[str]] = {}
 
+        grade: int | None = None
+        freq: int | None = None
+
         character = kanjidic2_index.get(char)
         if character is not None:
+            # Measured difficulty, downloaded since the start and discarded:
+            # `grade` is the Ministry of Education school year a kanji is
+            # taught in, `freq` its rank in a newspaper corpus, 1-2501.
+            grade_node = character.find("misc/grade")
+            if grade_node is not None and (grade_node.text or "").isdigit():
+                grade = int(grade_node.text)
+            freq_node = character.find("misc/freq")
+            if freq_node is not None and (freq_node.text or "").isdigit():
+                freq = int(freq_node.text)
             for rmgroup in character.findall("reading_meaning/rmgroup"):
                 for reading in rmgroup.findall("reading"):
                     r_type = reading.get("r_type", "")
@@ -224,6 +294,8 @@ def generate_kanji(force: bool) -> set[int]:
             "id": kanji_id,
             "character": char,
             "jlpt": level,
+            "grade": grade,
+            "freq": freq,
             "on": on_readings,
             "kun": kun_readings,
             "meanings": {lang: ", ".join(texts) for lang, texts in meanings.items()},
@@ -242,7 +314,9 @@ def generate_kanji(force: bool) -> set[int]:
 
 # ── Vocabulary ─────────────────────────────────────────────────────────────────────
 
-def generate_vocabulary(kanji_ids: set[int], force: bool) -> None:
+def generate_vocabulary(
+    kanji_ids: set[int], force: bool, bands: dict[str, int]
+) -> None:
     print("\n── Vocabulary ───────────────────────────────────────────────")
     _ensure(BLUSKYO_PATH, force, _fetch_bluskyo)
     _ensure(JMDICT_PATH, force, _fetch_jmdict)
@@ -338,12 +412,20 @@ def generate_vocabulary(kanji_ids: set[int], force: bool) -> None:
             kanji_id: int | None = next(
                 (ord(ch) for ch in word if ord(ch) in kanji_ids), None
             )
+            # The band of whichever written form is the more common. A word
+            # usually ranks under its kanji spelling, a kana-only word under
+            # its reading.
+            band: int | None = min(
+                (b for b in (bands.get(word), bands.get(reading)) if b is not None),
+                default=None,
+            )
             entries.append({
                 "word": word,
                 "reading": reading,
                 "pos": hit["pos"],
                 "kanjiId": kanji_id,
                 "jlpt": level,
+                "freqBand": band,
                 "meanings": hit["meanings"],
             })
 
@@ -373,7 +455,8 @@ def main() -> None:
     os.makedirs(DATA_DIR, exist_ok=True)
 
     kanji_ids = generate_kanji(args.force)
-    generate_vocabulary(kanji_ids, args.force)
+    bands: dict[str, int] = load_frequency_bands(args.force)
+    generate_vocabulary(kanji_ids, args.force, bands)
 
     print("\nDone. Rebuild the DB:")
     print("  python3 pipeline/generate.py --no-sentences")
