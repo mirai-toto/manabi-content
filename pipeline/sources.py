@@ -21,6 +21,9 @@ class Status(Enum):
     ACTIVE = "active"
     TO_REMOVE = "to remove"
     EVALUATING = "evaluating"
+    RETIRED = "retired, credit still owed"
+    """No longer read. Kept because releases already published were built from
+    it, and dropping a dependency does not license what already shipped."""
 
 
 class Reach(Enum):
@@ -155,17 +158,19 @@ SOURCES: list[Source] = [
         url="https://github.com/Bluskyo/JLPT_Vocabulary",
         licence="MIT, over data by Jonathan Waller (CC BY)",
         reach=Reach.SHIPPED,
-        status=Status.TO_REMOVE,
-        provides=["which words exist in the app", "vocabulary JLPT level"],
-        downloads={
-            "json": "https://raw.githubusercontent.com/Bluskyo/JLPT_Vocabulary/main/data/vocab/results/JLPT_vocab_ALL.json",
-        },
+        status=Status.RETIRED,
+        provides=["nothing, since v24. Was the word list and every level"],
         credited=False,
         credit_line="Vocabulary level lists from Bluskyo/JLPT_Vocabulary, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.",
         note=(
-            "The whole vocabulary of the app is the key set of one JSON file. "
-            "The same file sets every level. It disagrees with itself: it "
-            "lists こんにちは at N3 and 今日は at N1. Scheduled for removal."
+            "Removed. The whole vocabulary of the app used to be the key set "
+            "of this one JSON file, and the same file set every level. It "
+            "disagreed with itself, listing こんにちは at N3 and 今日は at N1, "
+            "and that is why こんにちは shipped as N1.\n\n"
+            "The roster now comes from JMdict's own `common` entries and the "
+            "difficulty is computed. Nothing reads this file.\n\n"
+            "The credit is still owed. Every release up to v22.1 was built "
+            "from it, uncredited, and removing it does not change that."
         ),
     ),
     Source(
@@ -193,18 +198,25 @@ SOURCES: list[Source] = [
         url="https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html",
         licence="Free for research or education. Commercial use case by case.",
         reach=Reach.BUILD_ONLY,
-        status=Status.EVALUATING,
+        status=Status.ACTIVE,
         provides=["word frequency, as one weight in the difficulty score"],
+        downloads={
+            "main_goihyo": "https://clrd.ninjal.ac.jp/bccwj/data-files/frequency-list/BCCWJ-main_goihyo.zip",
+        },
         credited=False,
         credit_line="Word frequency derived from the BCCWJ word lists, National Institute for Japanese Language and Linguistics.",
         note=(
-            "Probably unnecessary. JMdict's own raw file carries 48 word "
-            "frequency bands under a licence we already comply with, so the "
-            "reason to take on this one's unsettled terms has mostly gone. "
-            "Still worth revisiting if the `nf` bands prove too coarse: they "
-            "cover about 24,000 words and stop there, while BCCWJ counts "
-            "100 million. Keyed on UniDic lemmas, so joining it to JMdict "
-            "would be a fuzzy match on lemma, reading and part of speech."
+            "The primary frequency signal. JMdict's own bands come from a "
+            "newspaper corpus, which under-ranks the words a learner meets "
+            "first: 食べる sits in band 25 while 私 is band 1. BCCWJ counts six "
+            "registers separately — library books, published books, magazines, "
+            "newspapers, Q&A, blogs — and summing them puts 食べる at rank 110. "
+            "Keyed on UniDic lemmas, so the join is on (lemma, reading) with a "
+            "lemma-only fallback, reaching about 85%; JMdict's bands cover the "
+            "rest.\n\n"
+            "Licence: free for research and education, commercial use handled "
+            "case by case. Only the derived difficulty score reaches the "
+            "shipped database — never the counts, never the ranks."
         ),
     ),
 ]

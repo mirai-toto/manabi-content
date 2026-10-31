@@ -13,9 +13,9 @@ it. A source that is not in this table is not used; the registry in
 | [KanjiVG, by Ulrich Apel](https://github.com/KanjiVG/kanjivg) | stroke order drawings | CC BY-SA 3.0 | ships to users | yes |
 | [Tatoeba](https://tatoeba.org/en/downloads) | example sentences, sentence translations | CC BY 2.0 | ships to users | yes |
 | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | **no** |
-| [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (to remove) | which words exist in the app, vocabulary JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | **no** |
+| [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | **no** |
 | [pykakasi](https://codeberg.org/miurahr/pykakasi) (to remove) | furigana for every sentence | GPL-3.0-or-later | output ships, tool does not | **no** |
-| [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) (evaluating) | word frequency, as one weight in the difficulty score | Free for research or education. Commercial use case by case. | build time only | **no** |
+| [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | word frequency, as one weight in the difficulty score | Free for research or education. Commercial use case by case. | build time only | **no** |
 
 ## Credits the app still owes
 
@@ -24,6 +24,7 @@ Each line below belongs in the About section. Removing a source later does not s
 - **davidluzgouveia/kanji-data** — Kanji level lists from davidluzgouveia/kanji-data, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.
 - **Bluskyo/JLPT_Vocabulary** — Vocabulary level lists from Bluskyo/JLPT_Vocabulary, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.
 - **pykakasi** — Furigana generated with pykakasi, GPL-3.0-or-later.
+- **BCCWJ word frequency lists, NINJAL** — Word frequency derived from the BCCWJ word lists, National Institute for Japanese Language and Linguistics.
 
 ## Notes per source
 
@@ -40,13 +41,19 @@ The only source of sentences. Nothing else can replace it.
 Decides which kanji the app teaches and how hard each one is. CC BY asks for credit and the app gives none. Waller is owed the credit even after Bluskyo goes, because this source stays.
 
 **Bluskyo/JLPT_Vocabulary**  
-The whole vocabulary of the app is the key set of one JSON file. The same file sets every level. It disagrees with itself: it lists こんにちは at N3 and 今日は at N1. Scheduled for removal.
+Removed. The whole vocabulary of the app used to be the key set of this one JSON file, and the same file set every level. It disagreed with itself, listing こんにちは at N3 and 今日は at N1, and that is why こんにちは shipped as N1.
+
+The roster now comes from JMdict's own `common` entries and the difficulty is computed. Nothing reads this file.
+
+The credit is still owed. Every release up to v22.1 was built from it, uncredited, and removing it does not change that.
 
 **pykakasi**  
 Splits text without grammar, so it cannot tell 今日 = きょう from こんにち. Open question: it embeds a dictionary, and its readings are copied into the shipped database. Whether that output is a derived work was never decided. A real analyser retires both problems.
 
 **BCCWJ word frequency lists, NINJAL**  
-Probably unnecessary. JMdict's own raw file carries 48 word frequency bands under a licence we already comply with, so the reason to take on this one's unsettled terms has mostly gone. Still worth revisiting if the `nf` bands prove too coarse: they cover about 24,000 words and stop there, while BCCWJ counts 100 million. Keyed on UniDic lemmas, so joining it to JMdict would be a fuzzy match on lemma, reading and part of speech.
+The primary frequency signal. JMdict's own bands come from a newspaper corpus, which under-ranks the words a learner meets first: 食べる sits in band 25 while 私 is band 1. BCCWJ counts six registers separately — library books, published books, magazines, newspapers, Q&A, blogs — and summing them puts 食べる at rank 110. Keyed on UniDic lemmas, so the join is on (lemma, reading) with a lemma-only fallback, reaching about 85%; JMdict's bands cover the rest.
+
+Licence: free for research and education, commercial use handled case by case. Only the derived difficulty score reaches the shipped database — never the counts, never the ranks.
 
 
 ---

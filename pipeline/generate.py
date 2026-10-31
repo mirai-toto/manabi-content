@@ -12,7 +12,7 @@ Usage:
 
 Flags:
     --no-sentences   Skip Tatoeba sentence import (much faster, good for grammar/kanji edits)
-    --sync           Re-seed kanji/vocabulary JSON from Bluskyo, JMdict, KANJIDIC2 before building
+    --sync           Re-seed the kanji and vocabulary JSON from JMdict, KANJIDIC2,\n                     kanji-data and BCCWJ before building
     --force          With --sync: re-download source files even if already cached in data/
     --translations   Refresh multilingual meanings from JMdict/KANJIDIC2 before building
                      Requires data/jmdict.json and data/kanjidic2.xml (see content/README.md)

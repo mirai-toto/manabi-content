@@ -25,8 +25,15 @@ from typing import Final
 
 SCORE_MAX: Final[int] = 1000
 
-# Frequency: half the score.
+# Frequency: half the score. Two sources, preferred in order.
 _FREQ_WEIGHT: Final[int] = 500
+
+# BCCWJ rank, when the word is in it. Squared so the commonest few thousand
+# words stay close together — a learner should not feel a cliff between rank 20
+# and rank 200 — while the long tail spreads out.
+_RANK_HORIZON: Final[int] = 60_000
+
+# JMdict's newspaper bands, the fallback for the 15% BCCWJ does not cover.
 _FREQ_BANDS: Final[int] = 48
 
 # A word on another of JMdict's common lists (ichi1, news1, spec1, gai1) but
@@ -65,6 +72,28 @@ _LENGTH_CAP: Final[int] = 120
 TIER_CUTS: Final[tuple[float, ...]] = (0.10, 0.25, 0.45, 0.70, 1.00)
 
 
+# Parts of speech that are frequent without being standalone words worth
+# learning early. さん ranks 23rd in the corpus as a name suffix, which made it
+# one of the ten easiest "words" in the app. A learner meets these inside other
+# words, not as flashcards.
+_NOT_STANDALONE: Final[frozenset[str]] = frozenset({
+    "suffix", "prefix", "n-suf", "n-pref", "particle", "auxiliary", "counter",
+    "unc",
+})
+_NOT_STANDALONE_PENALTY: Final[int] = 220
+
+
+def part_of_speech_component(pos: str) -> int:
+    return _NOT_STANDALONE_PENALTY if pos in _NOT_STANDALONE else 0
+
+
+def rank_component(rank: int) -> int:
+    from math import log
+
+    ratio = min(log(max(rank, 1)) / log(_RANK_HORIZON), 1.0)
+    return round(_FREQ_WEIGHT * ratio * ratio)
+
+
 def frequency_component(band: int | None) -> int:
     if band is None:
         return _FREQ_UNRANKED
@@ -95,23 +124,38 @@ def score(
     band: int | None,
     grades: list[int | None],
     has_unknown_kanji: bool,
+    rank: int | None = None,
+    pos: str = "",
 ) -> int:
     """0 is easiest. Capped at [SCORE_MAX] so the column has a known range."""
+    frequency = (
+        rank_component(rank) if rank is not None else frequency_component(band)
+    )
     total = (
-        frequency_component(band)
+        frequency
         + kanji_component(grades, has_unknown_kanji)
         + length_component(len(grades))
+        + part_of_speech_component(pos)
     )
     return min(total, SCORE_MAX)
 
 
-def source_of(band: int | None, grades: list[int | None]) -> str:
+def source_of(
+    band: int | None,
+    grades: list[int | None],
+    rank: int | None = None,
+    pos: str = "",
+) -> str:
     """What fed a score, so a wrong one can be traced without guessing."""
     parts: list[str] = []
-    if band is not None:
+    if rank is not None:
+        parts.append("bccwj_rank")
+    elif band is not None:
         parts.append("jmdict_freq")
     if grades:
         parts.append("kanjidic_grade")
+    if pos in _NOT_STANDALONE:
+        parts.append("not_standalone")
     parts.append("length")
     return "+".join(parts)
 

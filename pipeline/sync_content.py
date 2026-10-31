@@ -7,8 +7,9 @@ Sources:
   - Kanji levels:    davidluzgouveia/kanji-data (GitHub) — modern N1–N5 assignment
                      (based on Jonathan Waller's JLPT lists, jlpt_new field)
   - Kanji readings/meanings: KANJIDIC2 (EDRDG)
-  - Vocabulary:  Bluskyo/JLPT_Vocabulary (JLPT level + reading)
-            + JMdict-simplified (meanings in all languages, POS)
+  - Vocabulary:  JMdict-simplified — the roster is its `common` entries,
+                 the difficulty is computed. Bluskyo/JLPT_Vocabulary used to
+                 supply both and supplies neither now.
 
 Run from the repo root:
     python3 pipeline/sync_content.py [--force]
@@ -25,6 +26,7 @@ After running, rebuild the DB:
 """
 
 import argparse
+import glob
 import gzip
 import io
 import json
@@ -33,26 +35,30 @@ import re
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
+import difficulty
+import frequency
+import jmdict_roster
 from sources import download_url
 
 DATA_DIR   = "data"
 CHARS_DIR  = "content/characters"
 VOCABULARY_DIR  = "content/vocabulary"
 
-BLUSKYO_PATH    = os.path.join(DATA_DIR, "bluskyo_vocabulary.json")
 JMDICT_PATH     = os.path.join(DATA_DIR, "jmdict.json")
 KANJIDIC2_PATH  = os.path.join(DATA_DIR, "kanjidic2.xml")
 KANJI_DATA_PATH = os.path.join(DATA_DIR, "kanji_data.json")
 JMDICT_RAW_PATH = os.path.join(DATA_DIR, "jmdict_e.xml.gz")
+BCCWJ_PATH      = os.path.join(DATA_DIR, "bccwj_goihyo.zip")
 
 # Every URL comes from the registry, so a source cannot be downloaded without
 # being declared there with its licence and the credit it is owed.
-BLUSKYO_URL: str    = download_url("bluskyo", "json")
 JMDICT_API_URL: str = download_url("jmdict", "release_api")
 KANJIDIC2_URL: str  = download_url("kanjidic2", "xml_gz")
 KANJI_DATA_URL: str = download_url("kanji_data", "json")
 JMDICT_RAW_URL: str = download_url("jmdict", "raw_xml")
+BCCWJ_URL: str      = download_url("bccwj", "main_goihyo")
 
 # davidluzgouveia/kanji-data jlpt_new: 5=N5, 4=N4, 3=N3, 2=N2, 1=N1
 JLPT_NEW_TO_STR: dict[int, str] = {5: "N5", 4: "N4", 3: "N3", 2: "N2", 1: "N1"}
@@ -129,12 +135,6 @@ def _ensure(path: str, force: bool, fetch_fn) -> None:
         print(f"  ✓ {os.path.basename(path)} (cached)")
         return
     fetch_fn(path)
-
-
-def _fetch_bluskyo(dest: str) -> None:
-    data = _get_bytes(BLUSKYO_URL, "Bluskyo JLPT vocabulary")
-    with open(dest, "wb") as f:
-        f.write(data)
 
 
 def _fetch_jmdict(dest: str) -> None:
@@ -229,7 +229,23 @@ def load_frequency_bands(force: bool) -> dict[str, int]:
     return bands
 
 
-def generate_kanji(force: bool) -> set[int]:
+def _fetch_bccwj(dest: str) -> None:
+    data = _get_bytes(BCCWJ_URL, "BCCWJ word frequency list")
+    with open(dest, "wb") as f:
+        f.write(data)
+
+
+def load_bccwj_ranks(
+    force: bool,
+) -> tuple[dict[tuple[str, str], int], dict[str, int]]:
+    _ensure(BCCWJ_PATH, force, _fetch_bccwj)
+    print("  Reading BCCWJ frequency ranks…", end="", flush=True)
+    by_pair, by_lemma = frequency.load_ranks(Path(BCCWJ_PATH))
+    print(f" {len(by_lemma):,} lemmas ranked")
+    return by_pair, by_lemma
+
+
+def generate_kanji(force: bool) -> tuple[set[int], dict[int, int | None]]:
     print("\n── Kanji ────────────────────────────────────────────────────")
     _ensure(KANJI_DATA_PATH, force, _fetch_kanji_data)
     _ensure(KANJIDIC2_PATH, force, _fetch_kanjidic2)
@@ -254,6 +270,7 @@ def generate_kanji(force: bool) -> set[int]:
 
     by_level: dict[str, list[dict]] = {l: [] for l in ["N5", "N4", "N3", "N2", "N1"]}
     kanji_ids: set[int] = set()
+    kanji_grades: dict[int, int | None] = {}
 
     for char, level in char_to_level.items():
         kanji_id = ord(char)
@@ -290,6 +307,7 @@ def generate_kanji(force: bool) -> set[int]:
                     lang = "en" if lang_attr == "" else LANG_MAP.get(lang_attr, lang_attr)
                     meanings.setdefault(lang, []).append(meaning.text or "")
 
+        kanji_grades[kanji_id] = grade
         by_level[level].append({
             "id": kanji_id,
             "character": char,
@@ -309,56 +327,58 @@ def generate_kanji(force: bool) -> set[int]:
             json.dump(entries, f, ensure_ascii=False, indent=2)
         print(f"  kanji_{level.lower()}.json: {len(entries)} entries")
 
-    return kanji_ids
+    return kanji_ids, kanji_grades
 
 
 # ── Vocabulary ─────────────────────────────────────────────────────────────────────
 
+ROSTER_LIMIT: int = 12_000
+"""How many words the app teaches.
+
+JMdict vouches for 22,649. That is 2.7x what shipped and includes
+アメリカ合衆国 and シーア派 — common is not the same as worth teaching. The cut
+is by computed difficulty, so lowering or raising this number changes where the
+list stops, never what the easy end contains. One number to move.
+"""
+
+VOCABULARY_PATH: str = os.path.join(VOCABULARY_DIR, "vocabulary.json")
+"""One file, not five.
+
+The level used to be the file name — `vocabulary_n5.json` through `_n1.json` —
+so a word could not change difficulty without moving between files, could not
+have no difficulty, and had nowhere to record why it had the one it did.
+Difficulty is a column now, so the roster is one file.
+"""
+
+
 def generate_vocabulary(
-    kanji_ids: set[int], force: bool, bands: dict[str, int]
+    kanji_ids: set[int],
+    kanji_grades: dict[int, int | None],
+    force: bool,
+    bands: dict[str, int],
+    rank_by_pair: dict[tuple[str, str], int],
+    rank_by_lemma: dict[str, int],
 ) -> None:
     print("\n── Vocabulary ───────────────────────────────────────────────")
-    _ensure(BLUSKYO_PATH, force, _fetch_bluskyo)
     _ensure(JMDICT_PATH, force, _fetch_jmdict)
-
-    print("  Loading Bluskyo vocabulary…", end="", flush=True)
-    with open(BLUSKYO_PATH, encoding="utf-8") as f:
-        bluskyo_raw: dict[str, list[dict]] = json.load(f)
-    # Bluskyo level int: 1=N1 … 5=N5
-    by_level: dict[str, list[tuple[str, str]]] = {f"N{i}": [] for i in range(1, 6)}
-    for word, entries in bluskyo_raw.items():
-        for entry in entries:
-            lvl = entry.get("level")
-            if isinstance(lvl, int) and 1 <= lvl <= 5:
-                by_level[f"N{lvl}"].append((word, entry.get("reading", "")))
-    print(" done")
 
     print("  Loading JMdict…", end="", flush=True)
     with open(JMDICT_PATH, encoding="utf-8") as f:
         jmdict = json.load(f)
     print(" done")
 
-    print("  Building JMdict lookup…", end="", flush=True)
-    # surface_form → {meanings, pos, reading}
-    #
-    # Built in two passes. The index used to cover `kanji_forms or kana_forms`,
-    # so a word's kana spelling was indexed only when JMdict listed no kanji
-    # form at all. That silently dropped every kana-written word that happens
-    # to have a rare kanji spelling: あした, あいさつ, あかちゃん, あそこ — 441
-    # of them. It also got worse over time. ぼんやり disappeared between two
-    # JMdict releases when 呆んやり was added upstream.
-    #
-    # Kanji forms are indexed first, across every word, so a common kana string
-    # can never displace a kanji-form entry that wants it.
-    lookup: dict[str, dict] = {}
-    kana_pending: list[tuple[list[str], dict]] = []
+    print("  Selecting the roster…", end="", flush=True)
+    candidates: list[tuple[int, dict]] = []
+    seen: set[tuple[str, str]] = set()
+    skipped_no_meaning: int = 0
+    skipped_no_form: int = 0
+
     for word in jmdict.get("words", []):
-        kanji_forms: list[str] = [k["text"] for k in word.get("kanji", []) if k.get("text")]
-        kana_forms:  list[str] = [k["text"] for k in word.get("kana",  []) if k.get("text")]
-        primary_kana = kana_forms[0] if kana_forms else ""
+        if not jmdict_roster.is_common(word):
+            continue
 
         meanings: dict[str, list[str]] = {}
-        pos_str = ""
+        pos_str: str = ""
         for sense in word.get("sense", []):
             if not pos_str:
                 pos_str = _normalise_pos(sense.get("partOfSpeech", []))
@@ -367,75 +387,70 @@ def generate_vocabulary(
                 if lang is None:
                     continue
                 meanings.setdefault(lang, []).append(gloss["text"])
-
-        merged = {lang: "; ".join(texts) for lang, texts in meanings.items()}
+        merged: dict[str, str] = {
+            lang: "; ".join(texts) for lang, texts in meanings.items()
+        }
         if not merged:
+            skipped_no_meaning += 1
             continue
 
-        record = {"meanings": merged, "pos": pos_str, "reading": primary_kana}
-        for form in kanji_forms:
-            if form not in lookup:
-                lookup[form] = record
-        if kana_forms:
-            kana_pending.append((kana_forms, record))
+        forms = jmdict_roster.choose_forms(word, pos_str)
+        if forms is None:
+            skipped_no_form += 1
+            continue
+        surface, reading = forms
 
-    for kana_forms, record in kana_pending:
-        for form in kana_forms:
-            if form not in lookup:
-                lookup[form] = record
-    print(f" {len(lookup):,} forms indexed")
+        key: tuple[str, str] = (surface, reading)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        band: int | None = min(
+            (b for b in (bands.get(surface), bands.get(reading)) if b is not None),
+            default=None,
+        )
+        rank: int | None = frequency.rank_for(
+            surface, reading, rank_by_pair, rank_by_lemma
+        )
+
+        grades: list[int | None] = []
+        has_unknown_kanji = False
+        for ch in dict.fromkeys(surface):
+            code = ord(ch)
+            if code in kanji_ids:
+                grades.append(kanji_grades.get(code))
+            elif "\u4e00" <= ch <= "\u9fff":
+                has_unknown_kanji = True
+        value: int = difficulty.score(band, grades, has_unknown_kanji, rank, pos_str)
+
+        candidates.append((value, {
+            "word": surface,
+            "reading": reading,
+            "pos": pos_str,
+            "jmdictId": word["id"],
+            "freqBand": band,
+            "freqRank": rank,
+            "meanings": merged,
+        }))
+
+    print(f" {len(candidates):,} candidates")
+    if skipped_no_meaning or skipped_no_form:
+        print(
+            f"    skipped {skipped_no_meaning} with no usable meaning, "
+            f"{skipped_no_form} with no usable written form"
+        )
+
+    # Cut by difficulty, so the roster grows at the hard end.
+    candidates.sort(key=lambda pair: (pair[0], pair[1]["word"]))
+    entries: list[dict] = [entry for _, entry in candidates[:ROSTER_LIMIT]]
 
     os.makedirs(VOCABULARY_DIR, exist_ok=True)
-    for level_int in range(1, 6):
-        level = f"N{level_int}"
-        path = os.path.join(VOCABULARY_DIR, f"vocabulary_{level.lower()}.json")
-
-        entries: list[dict] = []
-        missing: list[str] = []
-        # Bluskyo lists a word once per reading, and occasionally repeats the
-        # same pair. pos and meanings come from `lookup`, which is keyed by the
-        # word alone, so (word, reading) is a full identity check here.
-        seen: set[tuple[str, str]] = set()
-        duplicates: int = 0
-
-        for word, bluskyo_reading in by_level[level]:
-            hit = lookup.get(word) or lookup.get(bluskyo_reading)
-            if hit is None:
-                missing.append(word)
-                continue
-            reading = bluskyo_reading if bluskyo_reading else hit["reading"]
-            key: tuple[str, str] = (word, reading)
-            if key in seen:
-                duplicates += 1
-                continue
-            seen.add(key)
-            kanji_id: int | None = next(
-                (ord(ch) for ch in word if ord(ch) in kanji_ids), None
-            )
-            # The band of whichever written form is the more common. A word
-            # usually ranks under its kanji spelling, a kana-only word under
-            # its reading.
-            band: int | None = min(
-                (b for b in (bands.get(word), bands.get(reading)) if b is not None),
-                default=None,
-            )
-            entries.append({
-                "word": word,
-                "reading": reading,
-                "pos": hit["pos"],
-                "kanjiId": kanji_id,
-                "jlpt": level,
-                "freqBand": band,
-                "meanings": hit["meanings"],
-            })
-
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(entries, f, ensure_ascii=False, indent=2)
-        skipped = f", {len(missing)} not in JMdict" if missing else ""
-        deduped = f", {duplicates} duplicates dropped" if duplicates else ""
-        print(
-            f"  vocabulary_{level.lower()}.json: {len(entries)} entries{skipped}{deduped}"
-        )
+    for stale in glob.glob(os.path.join(VOCABULARY_DIR, "vocabulary_n*.json")):
+        os.remove(stale)
+        print(f"    removed {os.path.basename(stale)}")
+    with open(VOCABULARY_PATH, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+    print(f"  vocabulary.json: {len(entries):,} entries of {len(candidates):,}")
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -454,9 +469,12 @@ def main() -> None:
 
     os.makedirs(DATA_DIR, exist_ok=True)
 
-    kanji_ids = generate_kanji(args.force)
+    kanji_ids, kanji_grades = generate_kanji(args.force)
     bands: dict[str, int] = load_frequency_bands(args.force)
-    generate_vocabulary(kanji_ids, args.force, bands)
+    rank_by_pair, rank_by_lemma = load_bccwj_ranks(args.force)
+    generate_vocabulary(
+        kanji_ids, kanji_grades, args.force, bands, rank_by_pair, rank_by_lemma
+    )
 
     print("\nDone. Rebuild the DB:")
     print("  python3 pipeline/generate.py --no-sentences")
