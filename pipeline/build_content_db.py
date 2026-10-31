@@ -230,6 +230,7 @@ def insert_vocabulary(
     slug: str,
     jlpt: str,
     seen: set[tuple[str, str]],
+    kanji_ids: set[int],
 ) -> int:
     """Insert one level's vocabulary, skipping anything already inserted.
 
@@ -241,6 +242,10 @@ def insert_vocabulary(
 
     It also makes (word, reading) unique, which the app's review progress is
     translated through when the content is refreshed.
+
+    `kanji_ids` is every kanji the app knows, used to link each word to all of
+    the kanji it is written with. The old `kanji_id` column held the first one
+    and dropped the rest.
     """
     path = f"content/vocabulary/vocabulary_{slug}.json"
     with open(path, encoding="utf-8") as f:
@@ -255,14 +260,28 @@ def insert_vocabulary(
         seen.add(key)
         meanings = v["meanings"]
         cur = db.execute(
-            "INSERT INTO vocabulary_entries (word, reading, meaning, jlpt_level, part_of_speech, kanji_id) VALUES (?, ?, ?, ?, ?, ?)",
-            (v["word"], v["reading"], meanings.get("en", ""), jlpt, v["pos"], v.get("kanjiId")),
+            "INSERT INTO vocabulary_entries (word, reading, meaning, jlpt_level, part_of_speech) VALUES (?, ?, ?, ?, ?)",
+            (v["word"], v["reading"], meanings.get("en", ""), jlpt, v["pos"]),
         )
-        vocabulary_id = cur.lastrowid
+        vocabulary_id: int = cur.lastrowid
         db.executemany(
             "INSERT OR REPLACE INTO vocabulary_translations VALUES (?, ?, ?)",
             [(vocabulary_id, locale, meaning) for locale, meaning in meanings.items()],
         )
+
+        # Derived from the word itself rather than from the JSON, which only
+        # ever carried the first kanji. A kanji written twice in one word gets
+        # one row, at its first position.
+        links: dict[int, int] = {}
+        for position, ch in enumerate(v["word"]):
+            code = ord(ch)
+            if code in kanji_ids and code not in links:
+                links[code] = position
+        if links:
+            db.executemany(
+                "INSERT OR REPLACE INTO vocabulary_kanji (vocabulary_id, kanji_id, position) VALUES (?, ?, ?)",
+                [(vocabulary_id, code, pos) for code, pos in links.items()],
+            )
         inserted += 1
 
     return inserted
@@ -563,9 +582,12 @@ def main() -> None:
 
     # One `seen` across every level, so a word cannot be inserted twice.
     vocabulary_seen: set[tuple[str, str]] = set()
+    known_kanji: set[int] = {
+        row[0] for row in db.execute("SELECT id FROM kanjis")
+    }
     for slug, jlpt in LEVELS:
         print(f"Inserting {jlpt} vocabulary… ", end="", flush=True)
-        n = insert_vocabulary(db, slug, jlpt, vocabulary_seen)
+        n = insert_vocabulary(db, slug, jlpt, vocabulary_seen, known_kanji)
         print(f"{n} entries")
 
     print("Inserting kana… ", end="", flush=True)
