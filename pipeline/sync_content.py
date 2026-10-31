@@ -266,7 +266,18 @@ def generate_vocabulary(kanji_ids: set[int], force: bool) -> None:
 
     print("  Building JMdict lookup…", end="", flush=True)
     # surface_form → {meanings, pos, reading}
+    #
+    # Built in two passes. The index used to cover `kanji_forms or kana_forms`,
+    # so a word's kana spelling was indexed only when JMdict listed no kanji
+    # form at all. That silently dropped every kana-written word that happens
+    # to have a rare kanji spelling: あした, あいさつ, あかちゃん, あそこ — 441
+    # of them. It also got worse over time. ぼんやり disappeared between two
+    # JMdict releases when 呆んやり was added upstream.
+    #
+    # Kanji forms are indexed first, across every word, so a common kana string
+    # can never displace a kanji-form entry that wants it.
     lookup: dict[str, dict] = {}
+    kana_pending: list[tuple[list[str], dict]] = []
     for word in jmdict.get("words", []):
         kanji_forms: list[str] = [k["text"] for k in word.get("kanji", []) if k.get("text")]
         kana_forms:  list[str] = [k["text"] for k in word.get("kana",  []) if k.get("text")]
@@ -288,7 +299,14 @@ def generate_vocabulary(kanji_ids: set[int], force: bool) -> None:
             continue
 
         record = {"meanings": merged, "pos": pos_str, "reading": primary_kana}
-        for form in (kanji_forms or kana_forms):
+        for form in kanji_forms:
+            if form not in lookup:
+                lookup[form] = record
+        if kana_forms:
+            kana_pending.append((kana_forms, record))
+
+    for kana_forms, record in kana_pending:
+        for form in kana_forms:
             if form not in lookup:
                 lookup[form] = record
     print(f" {len(lookup):,} forms indexed")
