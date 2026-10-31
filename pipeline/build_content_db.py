@@ -225,17 +225,32 @@ def insert_svgs(db: sqlite3.Connection) -> tuple[int, int]:
     return inserted, missing
 
 
-def insert_vocabulary(db: sqlite3.Connection, slug: str, jlpt: str) -> int:
+def insert_vocabulary(
+    db: sqlite3.Connection,
+    slug: str,
+    jlpt: str,
+    seen: set[tuple[str, str]],
+) -> int:
+    """Insert one level's vocabulary, skipping anything already inserted.
+
+    `seen` is owned by the caller and spans every level, because the duplicate
+    check used to run inside one level only. A word listed at two levels
+    therefore survived twice, as two rows with two SRS cards that fell due
+    together — 57 of them. Levels are inserted easiest first, so the first
+    occurrence wins and a word keeps its lowest level.
+
+    It also makes (word, reading) unique, which the app's review progress is
+    translated through when the content is refreshed.
+    """
     path = f"content/vocabulary/vocabulary_{slug}.json"
     with open(path, encoding="utf-8") as f:
         entries = json.load(f)
 
-    seen: set[tuple[str, str, str]] = set()
     inserted = 0
     for v in entries:
-        key = (v["word"], v["reading"], v["pos"])
+        key: tuple[str, str] = (v["word"], v["reading"])
         if key in seen:
-            print(f"\n  skipping duplicate {jlpt} entry: {v['word']} ({v['reading']}, {v['pos']})")
+            print(f"\n  already at an easier level, skipping: {v['word']} ({v['reading']}) at {jlpt}")
             continue
         seen.add(key)
         meanings = v["meanings"]
@@ -546,9 +561,11 @@ def main() -> None:
     if missing:
         print(f"  (run python3 pipeline/download_kanjivg.py to fetch missing SVGs)")
 
+    # One `seen` across every level, so a word cannot be inserted twice.
+    vocabulary_seen: set[tuple[str, str]] = set()
     for slug, jlpt in LEVELS:
         print(f"Inserting {jlpt} vocabulary… ", end="", flush=True)
-        n = insert_vocabulary(db, slug, jlpt)
+        n = insert_vocabulary(db, slug, jlpt, vocabulary_seen)
         print(f"{n} entries")
 
     print("Inserting kana… ", end="", flush=True)
