@@ -32,8 +32,11 @@ class Reach(Enum):
     SHIPPED = "ships to users"
     """Its data sits in the database that users download."""
 
-    DERIVED = "output ships, tool does not"
-    """A build-time tool. Users receive what it produced, not the tool."""
+    DERIVED = "derived output ships, source does not"
+    """Users receive something computed from it, never the thing itself.
+
+    Covers a build-time tool, whose output ships but whose code does not, and a
+    dataset we are not free to republish but may publish figures from."""
 
     BUILD_ONLY = "build time only"
     """Nothing it touches reaches a user."""
@@ -67,7 +70,7 @@ SOURCES: list[Source] = [
         licence="CC BY-SA 4.0",
         licence_url="https://creativecommons.org/licenses/by-sa/4.0/",
         reach=Reach.SHIPPED,
-        provides=["word meanings in 8 languages", "readings", "part of speech"],
+        provides=["word definitions in 9 languages", "readings", "part of speech"],
         downloads={
             "release_api": "https://api.github.com/repos/scriptin/jmdict-simplified/releases/latest",
             # The simplified export collapses JMdict's priority tags into one
@@ -197,9 +200,13 @@ SOURCES: list[Source] = [
         name="BCCWJ word frequency lists, NINJAL",
         url="https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html",
         licence="Free for research or education. Commercial use case by case.",
-        reach=Reach.BUILD_ONLY,
+        reach=Reach.DERIVED,
         status=Status.ACTIVE,
-        provides=["word frequency, as one weight in the difficulty score"],
+        provides=[
+            "the frequency order the whole word list is cut on",
+            "the five coverage bands",
+            "a share of running Japanese per study group of thirty words",
+        ],
         downloads={
             "main_goihyo": "https://clrd.ninjal.ac.jp/bccwj/data-files/frequency-list/BCCWJ-main_goihyo.zip",
         },
@@ -211,12 +218,17 @@ SOURCES: list[Source] = [
             "first: 食べる sits in band 25 while 私 is band 1. BCCWJ counts six "
             "registers separately — library books, published books, magazines, "
             "newspapers, Q&A, blogs — and summing them puts 食べる at rank 110. "
-            "Keyed on UniDic lemmas, so the join is on (lemma, reading) with a "
-            "lemma-only fallback, reaching about 85%; JMdict's bands cover the "
-            "rest.\n\n"
+            "Keyed on UniDic lemmas, which are written in kanji even where "
+            "nobody writes them that way — する is filed under 為る — so the "
+            "join matches our reading as well as our spelling and gives each "
+            "corpus row to a single word. It covers 14,509 of 22,595 common "
+            "JMdict entries, which account for 77.8% of the corpus by token. "
+            "JMdict's "
+            "bands cover the rest.\n\n"
             "Licence: free for research and education, commercial use handled "
-            "case by case. Only the derived difficulty score reaches the "
-            "shipped database — never the counts, never the ranks."
+            "case by case. The derived difficulty score and a share of running "
+            "Japanese per study group of thirty words reach the shipped "
+            "database — never a per-word count, never a per-word rank."
         ),
     ),
 ]

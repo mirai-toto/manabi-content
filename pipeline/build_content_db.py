@@ -25,8 +25,6 @@ import urllib.request
 from collections import defaultdict
 
 import pykakasi
-
-import difficulty
 from sources import download_url
 
 SCHEMA_VERSION_PATH = "schema/version.txt"
@@ -154,6 +152,7 @@ MAX_SENTENCE_LEN = 40
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
 OUT_PATH: str = "dist/manabi_do_content.db"
 VOCABULARY_PATH: str = "content/vocabulary/vocabulary.json"
+COVERAGE_PATH: str = "content/vocabulary/coverage.json"
 GRAMMAR_ROOT = "content/grammar"
 SVG_DIR = "content/characters/kanji_svg"
 LEVELS = [("n5", "N5"), ("n4", "N4"), ("n3", "N3"), ("n2", "N2"), ("n1", "N1")]
@@ -230,50 +229,37 @@ def insert_svgs(db: sqlite3.Connection) -> tuple[int, int]:
     return inserted, missing
 
 
-def insert_vocabulary(
-    db: sqlite3.Connection,
-    kanji_ids: set[int],
-    kanji_grades: dict[int, int | None],
-) -> int:
-    """Insert the whole roster from one file, scoring each word as it goes.
+def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
+    """Insert the whole roster from one file.
 
     There used to be five files, one per JLPT level, and the level came from
     the file name. A word could not change difficulty without moving between
     files and nothing recorded why it had the level it did. The roster is one
     file now and the difficulty is computed.
 
-    `jlpt_level` is still written, mapped from the computed tier, because the
-    app reads that column everywhere. The names are a placeholder: the values
-    underneath are measured rather than downloaded.
+    The score, its provenance, the coverage band and the study group are read
+    from the roster rather than recomputed here. They used to be recomputed,
+    which meant two places held the same formula; worse, the frequency rank
+    that feeds the score no longer ships with the roster, so recomputing it
+    here would now get a different answer from the one the bands were cut on.
+
+    Nothing here writes a JLPT level. A word has no exam level to write: the
+    JLPT publishes no vocabulary list, so every "N5 word" in any dataset is
+    somebody's guess. The app shows the coverage band instead.
     """
     with open(VOCABULARY_PATH, encoding="utf-8") as f:
         entries = json.load(f)
 
-    rows: list[tuple[str, str, int]] = []
     inserted = 0
     for v in entries:
         meanings = v["meanings"]
-        band: int | None = v.get("freqBand")
-        rank: int | None = v.get("freqRank")
-
-        grades: list[int | None] = []
-        has_unknown_kanji = False
-        for ch in dict.fromkeys(v["word"]):
-            code = ord(ch)
-            if code in kanji_ids:
-                grades.append(kanji_grades.get(code))
-            elif _is_kanji(ch):
-                has_unknown_kanji = True
-        value: int = difficulty.score(
-            band, grades, has_unknown_kanji, rank, v["pos"]
-        )
 
         cur = db.execute(
-            "INSERT INTO vocabulary_entries (word, reading, meaning, jlpt_level, part_of_speech, freq_band, difficulty, difficulty_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO vocabulary_entries (word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, coverage_band, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                v["word"], v["reading"], meanings.get("en", ""), "", v["pos"],
-                band, value,
-                difficulty.source_of(band, grades, rank, v["pos"]),
+                v["word"], v["reading"], meanings.get("en", ""), v["pos"],
+                v.get("freqBand"), v["difficulty"], v["difficultySource"],
+                v["coverageBand"], v["groupIndex"],
             ),
         )
         vocabulary_id: int = cur.lastrowid
@@ -295,6 +281,20 @@ def insert_vocabulary(
         inserted += 1
 
     return inserted
+
+
+def insert_coverage_groups(db: sqlite3.Connection) -> int:
+    """What each study group buys, as a share of running Japanese.
+
+    Computed by the roster build, which is the only step that sees the corpus.
+    """
+    with open(COVERAGE_PATH, encoding="utf-8") as f:
+        groups = json.load(f)
+    db.executemany(
+        "INSERT OR REPLACE INTO coverage_groups (band, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
+        [(g["band"], g["group"], g["words"], g["share"]) for g in groups],
+    )
+    return len(groups)
 
 
 def _is_kanji(ch: str) -> bool:
@@ -521,7 +521,7 @@ def populate_sentences(db: sqlite3.Connection) -> int:
     links = _load_links(jp_ids, all_trans_ids)
 
     vocabulary_rows = db.execute(
-        "SELECT id, word FROM vocabulary_entries ORDER BY jlpt_level"
+        "SELECT id, word FROM vocabulary_entries ORDER BY difficulty"
     ).fetchall()
 
     total = 0
@@ -594,31 +594,16 @@ def main() -> None:
     if missing:
         print(f"  (run python3 pipeline/download_kanjivg.py to fetch missing SVGs)")
 
-    kanji_grades: dict[int, int | None] = {
-        row[0]: row[1] for row in db.execute("SELECT id, grade FROM kanjis")
+    known_kanji: set[int] = {
+        row[0] for row in db.execute("SELECT id FROM kanjis")
     }
-    known_kanji: set[int] = set(kanji_grades)
     print("Inserting vocabulary… ", end="", flush=True)
-    n = insert_vocabulary(db, known_kanji, kanji_grades)
+    n = insert_vocabulary(db, known_kanji)
     print(f"{n} entries")
 
-    # Tiers are shares of the roster, so they can only be assigned once every
-    # word has a score.
-    scores: list[int] = [
-        row[0] for row in db.execute("SELECT difficulty FROM vocabulary_entries")
-    ]
-    tier_of: dict[int, int] = difficulty.assign_tiers(scores)
-    # The app still reads `jlpt_level`, so the tier is written there too under
-    # the old names. The names are a placeholder; the values are computed.
-    tier_labels: list[str] = ["N5", "N4", "N3", "N2", "N1"]
-    db.executemany(
-        "UPDATE vocabulary_entries SET difficulty_tier = ?, jlpt_level = ? WHERE difficulty = ?",
-        [
-            (tier, tier_labels[tier - 1], value)
-            for value, tier in tier_of.items()
-        ],
-    )
-    print(f"Assigned difficulty tiers to {len(scores)} words")
+    print("Inserting coverage groups… ", end="", flush=True)
+    n = insert_coverage_groups(db)
+    print(f"{n} groups")
 
     print("Inserting kana… ", end="", flush=True)
     n = insert_kana(db)

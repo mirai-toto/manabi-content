@@ -11,10 +11,15 @@ entry can have several:
 - A kanji form is used only when JMdict marks that form common. 有難う and
   左様なら are not marked, so ありがとう and さようなら come out as kana, which is
   how a learner meets them.
-- Greetings and set phrases are shown in kana even when their kanji form is
-  marked common. 今日は is flagged common, but no textbook teaches こんにちは
-  that way. This is a convention, not a measurement, and it is the only rule
-  here that overrides the data.
+- A word JMdict's first sense tags `uk`, "usually written using kana alone", is
+  shown in kana even when its kanji form is marked common. 今日は and 済みません
+  are both flagged common, and no textbook teaches こんにちは or すみません that
+  way. The tag also settles ある, なる, こと and もの, which shipped as 有る, 成る,
+  事 and 物 while the corpus and every textbook write them in kana.
+
+  This used to be a hand-written list of parts of speech, which caught the
+  greetings and nothing else. `uk` is the same judgement, made by JMdict's
+  editors for 9,606 entries instead of by us for one.
 """
 
 from typing import Final, TypedDict
@@ -25,13 +30,11 @@ _UNUSABLE_FORM_TAGS: Final[frozenset[str]] = frozenset(
     {"rK", "sK", "iK", "oK", "ik", "ok", "io", "sk", "rk"}
 )
 
-# Parts of speech conventionally written in kana. Interjections only:
-# greetings are taught as こんにちは and ありがとう, never 今日は and 有難う.
-#
-# `expression` was here too and should not have been. It covers phrases like
-# 向かって左 and 沿って, which are written with kanji, and forcing them into kana
-# put むかってひだり and そって among the easiest words in the app.
-_KANA_BY_CONVENTION: Final[frozenset[str]] = frozenset({"interjection"})
+# JMdict's misc tag for "usually written using kana alone", read off the first
+# sense only. A later minor sense carries it for 来る, 見る and 行く, which are
+# ordinary kanji verbs, so taking the tag from any sense respells them くる, みる
+# and いく.
+_USUALLY_KANA: Final[str] = "uk"
 
 
 class RosterEntry(TypedDict):
@@ -66,14 +69,19 @@ def is_common(word: dict) -> bool:
     )
 
 
-def choose_forms(word: dict, pos: str) -> tuple[str, str] | None:
+def usually_kana(word: dict) -> bool:
+    senses: list[dict] = word.get("sense", [])
+    return bool(senses) and _USUALLY_KANA in senses[0].get("misc", [])
+
+
+def choose_forms(word: dict) -> tuple[str, str] | None:
     """Return (written form, reading), or None when no form is usable."""
     kana = [k for k in word.get("kana", []) if _usable(k)]
     if not kana:
         return None
     reading: str = kana[0]["text"]
 
-    if pos in _KANA_BY_CONVENTION:
+    if usually_kana(word):
         return reading, reading
 
     kanji = [k for k in word.get("kanji", []) if _usable(k) and k.get("common")]

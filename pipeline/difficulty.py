@@ -21,28 +21,59 @@ Length is weighted lightest on purpose. The app renders furigana, so a hard
 kanji costs a learner far less than it looks.
 """
 
-from typing import Final
+from typing import Final, Iterable, Sequence
 
 SCORE_MAX: Final[int] = 1000
 
 # Frequency: half the score. Two sources, preferred in order.
 _FREQ_WEIGHT: Final[int] = 500
 
-# BCCWJ rank, when the word is in it. Squared so the commonest few thousand
-# words stay close together — a learner should not feel a cliff between rank 20
-# and rank 200 — while the long tail spreads out.
+# Frequency is scored from **one** scale: a position in a frequency-ordered
+# list, run through [rank_component]. Every source is converted to that scale
+# first.
+#
+# Keeping two scales was a real bug. The BCCWJ rank went through a squared
+# curve while a JMdict band went through a flat one, so a newspaper band of 10
+# — about the 5,000th commonest word — scored 96 while BCCWJ rank 5,000 scored
+# 390. Words the corpus could not measure therefore beat words it could, and
+# the roster filled with them: 7,498 of 12,000 words had no measured coverage
+# at all, which left the last two coverage bands worth 0.2% between them.
 _RANK_HORIZON: Final[int] = 60_000
 
-# JMdict's newspaper bands, the fallback for the 15% BCCWJ does not cover.
-_FREQ_BANDS: Final[int] = 48
+# JMdict's `nf01`-`nf48`, bands of about 500 words each. A band is converted to
+# the rank at its middle.
+FREQ_BANDS: Final[int] = 48
+_BAND_WIDTH: Final[int] = 500
 
-# A word on another of JMdict's common lists (ichi1, news1, spec1, gai1) but
-# with no newspaper band. Membership is strong evidence of commonness, so this
-# sits low. Treating it as the worst band put こんにちは above 食べる.
-_FREQ_COMMON_UNRANKED: Final[int] = 170
+# Sentinel bands for the two kinds of "common, but with no newspaper band".
+BAND_COMMON_UNBANDED: Final[int] = 49
+BAND_LOANWORD_UNBANDED: Final[int] = 50
 
-# No priority tag at all. Absence from a 24,000-word corpus is itself evidence.
-_FREQ_UNRANKED: Final[int] = 560
+# A word on JMdict's `ichi1`, `news1` or `spec1` list with no newspaper band.
+# すみません, そういう and お願いします arrive here, and they are words the app
+# must contain.
+#
+# The number is read off what the lists are. `ichi1` is membership of the
+# Ichimango Goi Bunruishuu, a published list of about 10,000 common words, so
+# the evidence says "somewhere in the top ten thousand" and nothing finer. The
+# midpoint of that range is the honest point estimate.
+#
+# 26,000 and then 11,000 were both tried here and both contradict the evidence,
+# because they place the word *outside* the very list it is a member of. At
+# 11,000 すみません and お願いします fell one place short of the roster.
+_RANK_COMMON_UNBANDED: Final[int] = 5_000
+
+# A word on `gai1` only — JMdict's list of common *loanwords*. Evidence that a
+# word is a well-known import is much weaker evidence that a learner needs it,
+# and scoring it the same as `ichi1` was a real bug: 3,536 kana-only loanwords
+# carry no kanji, so the kanji term of the score gave them nothing to pay,
+# and they beat 7,919 words the corpus had actually measured. The roster filled
+# with ジュエリー, フェロモン, メソポタミア and ハイレグ.
+_RANK_LOANWORD_UNBANDED: Final[int] = 45_000
+
+# No priority tag at all, and nothing in the corpus. Absence from both is
+# itself evidence, so this takes the full penalty.
+_RANK_UNRANKED: Final[int] = _RANK_HORIZON
 
 # Kanji: a third. Keyed on the hardest kanji in the word.
 _GRADE_SCORE: Final[dict[int, int]] = {
@@ -67,9 +98,28 @@ _UNKNOWN_KANJI: Final[int] = 350
 _PER_EXTRA_KANJI: Final[int] = 25
 _LENGTH_CAP: Final[int] = 120
 
-# Cumulative share of the roster in each tier. Graduated, because a learner's
-# first tier should be small enough to finish.
-TIER_CUTS: Final[tuple[float, ...]] = (0.10, 0.25, 0.45, 0.70, 1.00)
+# Where the five coverage bands stop, counted in words, commonest first.
+#
+# The bands are cut on word count and *labelled* with the coverage they buy,
+# not cut on coverage itself. Cutting on coverage is the obvious idea and it
+# does not work: the curve is so steep at the start and so flat afterwards that
+# equal coverage slices come out as 810, 1,050, 3,310 and 6,600 words. The last
+# of those is 220 groups of thirty, which nobody can navigate.
+#
+# These stops keep every band usable and still tell the true story, because the
+# first band crosses half the language on its own and every band after it buys
+# something measurable:
+#
+#   Core          750 words    25 groups   reaches 51.2%   +51.2%
+#   Everyday    1,250 words    42 groups   reaches 62.4%   +11.2%
+#   Comfortable 2,000 words    67 groups   reaches 69.8%    +7.4%
+#   Wide        3,500 words   117 groups   reaches 74.6%    +4.8%
+#   Long tail   4,500 words   150 groups   reaches 76.2%    +1.5%
+#
+# Measured on the 12,000-word roster against BCCWJ. Re-measure after changing
+# ROSTER_LIMIT or the join, and update these figures.
+BAND_CUTS: Final[tuple[int, ...]] = (750, 2_000, 4_000, 7_500)
+BAND_COUNT: Final[int] = len(BAND_CUTS) + 1
 
 
 # Parts of speech that are frequent without being standalone words worth
@@ -94,13 +144,29 @@ def rank_component(rank: int) -> int:
     return round(_FREQ_WEIGHT * ratio * ratio)
 
 
-def frequency_component(band: int | None) -> int:
+def equivalent_rank(band: int | None) -> int:
+    """Where a word the corpus cannot measure sits in a frequency order.
+
+    Needed because a missing measurement is not the same as rarity. UniDic
+    counts 四月 as 四 plus 月 and 日本人 as 日本 plus 人, so the corpus has no
+    figure for either, and reading that absence as "rare" put 一つ, 十二 and
+    every month of the year in the rarest coverage band. JMdict's newspaper
+    band is the evidence we do have for them.
+    """
     if band is None:
-        return _FREQ_UNRANKED
-    if band > _FREQ_BANDS:
-        return _FREQ_COMMON_UNRANKED
-    clamped = max(1, band)
-    return round((clamped - 1) / (_FREQ_BANDS - 1) * _FREQ_WEIGHT)
+        return _RANK_UNRANKED
+    if band == BAND_COMMON_UNBANDED:
+        return _RANK_COMMON_UNBANDED
+    if band == BAND_LOANWORD_UNBANDED:
+        return _RANK_LOANWORD_UNBANDED
+    if band > FREQ_BANDS:
+        return _RANK_UNRANKED
+    return round((max(1, band) - 0.5) * _BAND_WIDTH)
+
+
+def frequency_component(band: int | None) -> int:
+    """A JMdict band scored on the same scale as a corpus rank."""
+    return rank_component(equivalent_rank(band))
 
 
 def kanji_component(grades: list[int | None], has_unknown_kanji: bool) -> int:
@@ -160,24 +226,31 @@ def source_of(
     return "+".join(parts)
 
 
-def assign_tiers(scores: list[int]) -> dict[int, int]:
-    """Map each distinct score to a tier, 1 (easiest) to 5.
+def assign_bands[K](ranked: Sequence[K], unranked: Iterable[K]) -> dict[K, int]:
+    """Map each key to a coverage band, 1 (commonest) to [BAND_COUNT].
 
-    Banded by share of the roster rather than by fixed score thresholds, so the
-    tiers keep their shape when the word list grows.
+    `ranked` is the part of the roster with a real position: the words the
+    corpus measured, plus the words JMdict gives a newspaper band. `unranked`
+    is the rest — on one of JMdict's common lists and nowhere else — and all of
+    it joins the last band.
+
+    Those two groups are separated for the shape of the result, not for
+    tidiness. An unranked word carries no measurable coverage, so a run of them
+    is a flat stretch in the curve. Placed in the middle, that flat stretch
+    made the fourth band buy less than the fifth (+2.9% against +3.4%), which
+    reads as a mistake on screen and undermines the one thing the bands are for.
+    Placed at the end, every band buys less than the one before it.
+
+    Only the common-list-only words move. A word the corpus missed but JMdict
+    bands — 一つ, 四月 and 日本人, which UniDic counts in pieces — keeps its
+    real position and stays where it belongs, near the front.
     """
-    if not scores:
-        return {}
-    ordered = sorted(scores)
-    total = len(ordered)
-    boundaries: list[int] = [
-        ordered[min(int(cut * total), total - 1)] for cut in TIER_CUTS
-    ]
-    tier_of: dict[int, int] = {}
-    for value in set(ordered):
-        tier = next(
-            (i + 1 for i, edge in enumerate(boundaries) if value <= edge),
-            len(TIER_CUTS),
+    band_of: dict[K, int] = {}
+    for position, key in enumerate(ranked, start=1):
+        band_of[key] = next(
+            (i + 1 for i, stop in enumerate(BAND_CUTS) if position <= stop),
+            BAND_COUNT,
         )
-        tier_of[value] = tier
-    return tier_of
+    for key in unranked:
+        band_of[key] = BAND_COUNT
+    return band_of

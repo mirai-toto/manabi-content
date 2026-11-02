@@ -180,13 +180,16 @@ def _fetch_jmdict_raw(dest: str) -> None:
 
 
 def load_frequency_bands(force: bool) -> dict[str, int]:
-    """surface form → JMdict frequency band, 1 (most common) to 49.
+    """surface form → JMdict frequency band, 1 (most common) to 50.
 
     JMdict tags a form with `nf01`-`nf48`, bands of about 500 words each from a
-    newspaper corpus. A form that is marked common by another list (`ichi1`,
-    `news1`, `spec1`, `gai1`) but carries no band gets 49, so it still sorts
-    ahead of everything unranked. A form with no priority tag is absent, which
-    the caller reads as "no evidence it is common".
+    newspaper corpus. A form marked common by `ichi1`, `news1` or `spec1` with
+    no band gets 49, so it still sorts ahead of everything unranked. A form
+    marked only by `gai1` — the common *loanword* list — gets 50, behind the
+    rest: that a loanword is well known is weak evidence that a learner needs
+    it, and scoring ジュエリー like すみません filled the roster with imports. A
+    form with no priority tag is absent, which the caller reads as "no evidence
+    it is common".
 
     The simplified JMdict export we use for meanings throws all of this away
     and keeps a single boolean, which marks 今日 and 薔薇 alike.
@@ -213,8 +216,10 @@ def load_frequency_bands(force: bool) -> dict[str, int]:
                         tag = (pri.text or "").strip()
                         if tag.startswith("nf") and tag[2:].isdigit():
                             band = int(tag[2:])
-                        elif tag in ("ichi1", "news1", "spec1", "gai1"):
-                            band = 49
+                        elif tag in ("ichi1", "news1", "spec1"):
+                            band = difficulty.BAND_COMMON_UNBANDED
+                        elif tag == "gai1":
+                            band = difficulty.BAND_LOANWORD_UNBANDED
                         else:
                             continue
                         if best is None or band < best:
@@ -235,14 +240,12 @@ def _fetch_bccwj(dest: str) -> None:
         f.write(data)
 
 
-def load_bccwj_ranks(
-    force: bool,
-) -> tuple[dict[tuple[str, str], int], dict[str, int]]:
+def load_corpus(force: bool) -> frequency.Corpus:
     _ensure(BCCWJ_PATH, force, _fetch_bccwj)
-    print("  Reading BCCWJ frequency ranks…", end="", flush=True)
-    by_pair, by_lemma = frequency.load_ranks(Path(BCCWJ_PATH))
-    print(f" {len(by_lemma):,} lemmas ranked")
-    return by_pair, by_lemma
+    print("  Reading BCCWJ word counts…", end="", flush=True)
+    corpus: frequency.Corpus = frequency.load(Path(BCCWJ_PATH))
+    print(f" {corpus.total:,} tokens")
+    return corpus
 
 
 def generate_kanji(force: bool) -> tuple[set[int], dict[int, int | None]]:
@@ -341,6 +344,18 @@ is by computed difficulty, so lowering or raising this number changes where the
 list stops, never what the easy end contains. One number to move.
 """
 
+GROUP_SIZE: int = 30
+"""Words per study group.
+
+The groups are the unit the app studies and the finest grain any corpus figure
+is published at: `coverage.json` gives a share of running Japanese per group,
+never per word. BCCWJ is free for research and education and handled case by
+case otherwise, so a per-word count or rank never leaves this repository, and a
+share of thirty words together cannot be turned back into one."""
+
+COVERAGE_PATH: str = os.path.join(VOCABULARY_DIR, "coverage.json")
+"""What each study group buys, in share of running Japanese."""
+
 VOCABULARY_PATH: str = os.path.join(VOCABULARY_DIR, "vocabulary.json")
 """One file, not five.
 
@@ -356,8 +371,7 @@ def generate_vocabulary(
     kanji_grades: dict[int, int | None],
     force: bool,
     bands: dict[str, int],
-    rank_by_pair: dict[tuple[str, str], int],
-    rank_by_lemma: dict[str, int],
+    corpus: frequency.Corpus,
 ) -> None:
     print("\n── Vocabulary ───────────────────────────────────────────────")
     _ensure(JMDICT_PATH, force, _fetch_jmdict)
@@ -367,8 +381,11 @@ def generate_vocabulary(
         jmdict = json.load(f)
     print(" done")
 
-    print("  Selecting the roster…", end="", flush=True)
-    candidates: list[tuple[int, dict]] = []
+    # Pass one: every usable entry, with everything that does not depend on the
+    # corpus. The corpus join has to see the whole list at once — it gives each
+    # BCCWJ row to a single word — so it cannot happen inside this loop.
+    print("  Reading JMdict entries…", end="", flush=True)
+    candidates: list[dict] = []
     seen: set[tuple[str, str]] = set()
     skipped_no_meaning: int = 0
     skipped_no_form: int = 0
@@ -394,7 +411,7 @@ def generate_vocabulary(
             skipped_no_meaning += 1
             continue
 
-        forms = jmdict_roster.choose_forms(word, pos_str)
+        forms = jmdict_roster.choose_forms(word)
         if forms is None:
             skipped_no_form += 1
             continue
@@ -409,9 +426,6 @@ def generate_vocabulary(
             (b for b in (bands.get(surface), bands.get(reading)) if b is not None),
             default=None,
         )
-        rank: int | None = frequency.rank_for(
-            surface, reading, rank_by_pair, rank_by_lemma
-        )
 
         grades: list[int | None] = []
         has_unknown_kanji = False
@@ -421,17 +435,17 @@ def generate_vocabulary(
                 grades.append(kanji_grades.get(code))
             elif "\u4e00" <= ch <= "\u9fff":
                 has_unknown_kanji = True
-        value: int = difficulty.score(band, grades, has_unknown_kanji, rank, pos_str)
 
-        candidates.append((value, {
+        candidates.append({
             "word": surface,
             "reading": reading,
             "pos": pos_str,
             "jmdictId": word["id"],
             "freqBand": band,
-            "freqRank": rank,
             "meanings": merged,
-        }))
+            "_grades": grades,
+            "_unknownKanji": has_unknown_kanji,
+        })
 
     print(f" {len(candidates):,} candidates")
     if skipped_no_meaning or skipped_no_form:
@@ -440,9 +454,137 @@ def generate_vocabulary(
             f"{skipped_no_form} with no usable written form"
         )
 
-    # Cut by difficulty, so the roster grows at the hard end.
-    candidates.sort(key=lambda pair: (pair[0], pair[1]["word"]))
-    entries: list[dict] = [entry for _, entry in candidates[:ROSTER_LIMIT]]
+    # Pass two: the corpus join, then the score it feeds.
+    print("  Matching against the corpus…", end="", flush=True)
+    counts: dict[tuple[str, str], int] = corpus.match(
+        [(c["word"], c["reading"], c["pos"]) for c in candidates]
+    )
+    ranks: dict[tuple[str, str], int] = frequency.ranks_from(counts)
+    print(
+        f" {len(counts):,} of {len(candidates):,} matched, "
+        f"{sum(counts.values()) / corpus.total:.1%} of the corpus"
+    )
+
+    for entry in candidates:
+        key = (entry["word"], entry["reading"])
+        entry["freqRank"] = ranks.get(key)
+        entry["corpusShare"] = counts.get(key, 0) / corpus.total
+        entry["difficulty"] = difficulty.score(
+            entry["freqBand"],
+            entry["_grades"],
+            entry["_unknownKanji"],
+            entry["freqRank"],
+            entry["pos"],
+        )
+        entry["difficultySource"] = difficulty.source_of(
+            entry["freqBand"], entry["_grades"], entry["freqRank"], entry["pos"]
+        )
+
+    def implied_rank(entry: dict) -> int:
+        """Where a word sits in one frequency order, measured or not."""
+        rank: int | None = entry["freqRank"]
+        return rank if rank is not None else difficulty.equivalent_rank(
+            entry["freqBand"]
+        )
+
+    # Cut by frequency evidence, with the difficulty score breaking ties.
+    #
+    # Cutting by the difficulty score was wrong, and wrong in a way that was
+    # hard to see. That score blends frequency with the school grade of each
+    # kanji, and the kanji term is worth up to 350 of 1000 — comparable to the
+    # whole frequency range. A kana-only loanword has no kanji to pay for, so
+    # ジュエリー and メソポタミア outscored 7,919 words the corpus had measured,
+    # and took their place in the roster.
+    #
+    # The score still decides how hard a word is to learn, and still orders the
+    # dictionary. It is the wrong question for "does this word belong in the
+    # app at all", which is a question about frequency alone.
+    candidates.sort(key=lambda c: (implied_rank(c), c["difficulty"], c["word"]))
+    entries: list[dict] = candidates[:ROSTER_LIMIT]
+
+    # Bands are cut on the frequency order of the roster, not on the difficulty
+    # order, because a band claims a share of running Japanese.
+    #
+    # One order covers every word. A measured word uses its corpus rank; a word
+    # the corpus cannot attribute uses the rank its newspaper band implies, on
+    # the same scale. Sorting the unmeasured ones to the end instead looks
+    # tidier and is wrong: it put 一つ, 四月 and 日本人 in the rarest band.
+    # One frequency order covers the whole roster. A measured word uses its
+    # corpus rank; a word the corpus cannot attribute uses the rank its JMdict
+    # list implies, on the same scale. Sorting the unmeasured ones to the end
+    # instead looks tidier and is wrong: it put 一つ, 四月 and 日本人, which
+    # UniDic counts in pieces, in the rarest band.
+    def study_order(entry: dict) -> tuple[int, int, str]:
+        """Commonest first. The score breaks ties, not the spelling."""
+        return implied_rank(entry), entry["difficulty"], entry["word"]
+
+    # A word has a real position when the corpus measured it or JMdict bands
+    # it. Common-list membership alone gives every such word the same implied
+    # rank, so it is not a position and those words go to the last band.
+    def has_position(entry: dict) -> bool:
+        band: int | None = entry["freqBand"]
+        return entry["freqRank"] is not None or (
+            band is not None and band <= difficulty.FREQ_BANDS
+        )
+
+    ranked: list[dict] = sorted(
+        (c for c in entries if has_position(c)), key=study_order
+    )
+    unranked: list[dict] = sorted(
+        (c for c in entries if not has_position(c)), key=study_order
+    )
+    by_frequency: list[dict] = ranked + unranked
+    band_of: dict[tuple[str, str], int] = difficulty.assign_bands(
+        [(c["word"], c["reading"]) for c in ranked],
+        [(c["word"], c["reading"]) for c in unranked],
+    )
+
+    for entry in entries:
+        entry["coverageBand"] = band_of[(entry["word"], entry["reading"])]
+
+    # Groups of thirty, cut in the same frequency order, numbered from one
+    # inside each band. This is the finest grain the shipped database sees.
+    groups: list[dict] = []
+    for band in range(1, difficulty.BAND_COUNT + 1):
+        in_band: list[dict] = [
+            c for c in by_frequency if c["coverageBand"] == band
+        ]
+        for offset in range(0, len(in_band), GROUP_SIZE):
+            chunk: list[dict] = in_band[offset:offset + GROUP_SIZE]
+            number: int = offset // GROUP_SIZE + 1
+            for entry in chunk:
+                entry["groupIndex"] = number
+            groups.append({
+                "band": band,
+                "group": number,
+                "words": len(chunk),
+                "share": sum(c["corpusShare"] for c in chunk),
+            })
+
+    reached: float = sum(c["corpusShare"] for c in entries)
+    measured: int = sum(1 for c in entries if c["corpusShare"] > 0)
+    print(
+        f"  Roster covers at least {reached:.1%} of the corpus "
+        f"({measured:,} of {len(entries):,} words measured)"
+    )
+    running: float = 0.0
+    for band in range(1, difficulty.BAND_COUNT + 1):
+        in_band = [c for c in entries if c["coverageBand"] == band]
+        share: float = sum(c["corpusShare"] for c in in_band)
+        running += share
+        count: int = sum(1 for g in groups if g["band"] == band)
+        print(
+            f"    band {band}: {len(in_band):>6,} words  {count:>4} groups  "
+            f"+{share:>5.1%}  reaches {running:.1%}"
+        )
+
+    # Per-word corpus figures stop here. They are what the licence asks us not
+    # to republish, and the group shares above carry everything the app shows.
+    for entry in entries:
+        del entry["corpusShare"]
+        del entry["freqRank"]
+        del entry["_grades"]
+        del entry["_unknownKanji"]
 
     os.makedirs(VOCABULARY_DIR, exist_ok=True)
     for stale in glob.glob(os.path.join(VOCABULARY_DIR, "vocabulary_n*.json")):
@@ -451,6 +593,9 @@ def generate_vocabulary(
     with open(VOCABULARY_PATH, "w", encoding="utf-8") as f:
         json.dump(entries, f, ensure_ascii=False, indent=2)
     print(f"  vocabulary.json: {len(entries):,} entries of {len(candidates):,}")
+    with open(COVERAGE_PATH, "w", encoding="utf-8") as f:
+        json.dump(groups, f, ensure_ascii=False, indent=2)
+    print(f"  coverage.json: {len(groups):,} groups")
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -471,10 +616,8 @@ def main() -> None:
 
     kanji_ids, kanji_grades = generate_kanji(args.force)
     bands: dict[str, int] = load_frequency_bands(args.force)
-    rank_by_pair, rank_by_lemma = load_bccwj_ranks(args.force)
-    generate_vocabulary(
-        kanji_ids, kanji_grades, args.force, bands, rank_by_pair, rank_by_lemma
-    )
+    corpus: frequency.Corpus = load_corpus(args.force)
+    generate_vocabulary(kanji_ids, kanji_grades, args.force, bands, corpus)
 
     print("\nDone. Rebuild the DB:")
     print("  python3 pipeline/generate.py --no-sentences")
