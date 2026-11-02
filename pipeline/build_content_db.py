@@ -153,6 +153,7 @@ TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
 OUT_PATH: str = "dist/manabi_do_content.db"
 VOCABULARY_PATH: str = "content/vocabulary/vocabulary.json"
 COVERAGE_PATH: str = "content/vocabulary/coverage.json"
+SENSES_PATH: str = "content/vocabulary/senses.json"
 GRAMMAR_ROOT = "content/grammar"
 SVG_DIR = "content/characters/kanji_svg"
 LEVELS = [("n5", "N5"), ("n4", "N4"), ("n3", "N3"), ("n2", "N2"), ("n1", "N1")]
@@ -249,6 +250,8 @@ def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
     """
     with open(VOCABULARY_PATH, encoding="utf-8") as f:
         entries = json.load(f)
+    with open(SENSES_PATH, encoding="utf-8") as f:
+        senses_by_id: dict[str, list[dict]] = json.load(f)
 
     inserted = 0
     for v in entries:
@@ -266,6 +269,22 @@ def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
         db.executemany(
             "INSERT OR REPLACE INTO vocabulary_translations VALUES (?, ?, ?)",
             [(vocabulary_id, locale, meaning) for locale, meaning in meanings.items()],
+        )
+        db.executemany(
+            "INSERT OR REPLACE INTO vocabulary_senses "
+            "(vocabulary_id, locale, position, glosses, note, kind) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    vocabulary_id,
+                    sense["locale"],
+                    sense["position"],
+                    sense["glosses"],
+                    sense["note"],
+                    sense["kind"],
+                )
+                for sense in senses_by_id.get(v["jmdictId"], [])
+            ],
         )
 
         links: dict[int, int] = {}

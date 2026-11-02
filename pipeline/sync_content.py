@@ -356,6 +356,14 @@ share of thirty words together cannot be turned back into one."""
 COVERAGE_PATH: str = os.path.join(VOCABULARY_DIR, "coverage.json")
 """What each study group buys, in share of running Japanese."""
 
+SENSES_PATH: str = os.path.join(VOCABULARY_DIR, "senses.json")
+"""Each word's meanings, one entry per sense per language.
+
+A file of its own, keyed by JMdict id, rather than a field inside
+`vocabulary.json`. That file is already 11 MB and every build rewrites it, so
+folding another nine megabytes of glosses into it would double the churn on a
+tracked file for no gain. `coverage.json` set the precedent."""
+
 VOCABULARY_PATH: str = os.path.join(VOCABULARY_DIR, "vocabulary.json")
 """One file, not five.
 
@@ -396,14 +404,43 @@ def generate_vocabulary(
 
         meanings: dict[str, list[str]] = {}
         pos_str: str = ""
+        senses: list[dict] = []
+        position: dict[str, int] = {}
         for sense in word.get("sense", []):
             if not pos_str:
                 pos_str = _normalise_pos(sense.get("partOfSpeech", []))
+
+            # A sense's glosses, kept apart per language. jmdict-all merges
+            # every language's own sense list into one array, so a sense often
+            # carries glosses in one language and nothing in the others; its
+            # position has to be counted per language or English sense 7 would
+            # be numbered 23 on screen.
+            per_language: dict[str, list[str]] = {}
             for gloss in sense.get("gloss", []):
                 lang = LANG_MAP.get(gloss.get("lang", "eng"))
                 if lang is None:
                     continue
+                per_language.setdefault(lang, []).append(gloss["text"])
                 meanings.setdefault(lang, []).append(gloss["text"])
+
+            # JMdict's own usage note, verbatim. "as 〜にする,〜とする" is the
+            # editors' text, not something inferred here, and it is the most
+            # teachable part of an entry: 1,713 of them across the roster were
+            # read and thrown away on every build until now.
+            note: str = "; ".join(sense.get("info", []))
+            kinds: list[str] = [
+                p for p in sense.get("partOfSpeech", []) if p in ("vt", "vi")
+            ]
+            for lang, texts in per_language.items():
+                position[lang] = position.get(lang, 0) + 1
+                senses.append({
+                    "locale": lang,
+                    "position": position[lang],
+                    "glosses": "; ".join(texts),
+                    "note": note,
+                    "kind": kinds[0] if kinds else "",
+                })
+
         merged: dict[str, str] = {
             lang: "; ".join(texts) for lang, texts in meanings.items()
         }
@@ -443,6 +480,7 @@ def generate_vocabulary(
             "jmdictId": word["id"],
             "freqBand": band,
             "meanings": merged,
+            "_senses": senses,
             "_grades": grades,
             "_unknownKanji": has_unknown_kanji,
         })
@@ -574,6 +612,13 @@ def generate_vocabulary(
             f"+{share:>5.1%}  reaches {running:.1%}"
         )
 
+    # The senses travel in their own file, keyed by JMdict id.
+    senses_by_id: dict[str, list[dict]] = {
+        entry["jmdictId"]: entry["_senses"]
+        for entry in entries
+        if entry["_senses"]
+    }
+
     # Per-word corpus figures stop here. They are what the licence asks us not
     # to republish, and the group shares above carry everything the app shows.
     for entry in entries:
@@ -581,6 +626,7 @@ def generate_vocabulary(
         del entry["freqRank"]
         del entry["_grades"]
         del entry["_unknownKanji"]
+        del entry["_senses"]
 
     os.makedirs(VOCABULARY_DIR, exist_ok=True)
     for stale in glob.glob(os.path.join(VOCABULARY_DIR, "vocabulary_n*.json")):
@@ -592,6 +638,14 @@ def generate_vocabulary(
     with open(COVERAGE_PATH, "w", encoding="utf-8") as f:
         json.dump(groups, f, ensure_ascii=False, indent=2)
     print(f"  coverage.json: {len(groups):,} groups")
+    with open(SENSES_PATH, "w", encoding="utf-8") as f:
+        json.dump(senses_by_id, f, ensure_ascii=False)
+    rows: int = sum(len(v) for v in senses_by_id.values())
+    notes: int = sum(1 for v in senses_by_id.values() for x in v if x["note"])
+    print(
+        f"  senses.json: {rows:,} senses over {len(senses_by_id):,} words, "
+        f"{notes:,} with a usage note"
+    )
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
