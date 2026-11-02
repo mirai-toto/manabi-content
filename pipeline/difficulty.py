@@ -37,7 +37,7 @@ _FREQ_WEIGHT: Final[int] = 500
 # — about the 5,000th commonest word — scored 96 while BCCWJ rank 5,000 scored
 # 390. Words the corpus could not measure therefore beat words it could, and
 # the roster filled with them: 7,498 of 12,000 words had no measured coverage
-# at all, which left the last two coverage bands worth 0.2% between them.
+# at all, which left the last two vocabulary levels worth 0.2% between them.
 _RANK_HORIZON: Final[int] = 60_000
 
 # JMdict's `nf01`-`nf48`, bands of about 500 words each. A band is converted to
@@ -98,28 +98,28 @@ _UNKNOWN_KANJI: Final[int] = 350
 _PER_EXTRA_KANJI: Final[int] = 25
 _LENGTH_CAP: Final[int] = 120
 
-# Where the five coverage bands stop, counted in words, commonest first.
+# Where the five vocabulary levels stop, counted in words, commonest first.
 #
-# The bands are cut on word count and *labelled* with the coverage they buy,
+# The levels are cut on word count and *labelled* with the coverage they buy,
 # not cut on coverage itself. Cutting on coverage is the obvious idea and it
 # does not work: the curve is so steep at the start and so flat afterwards that
 # equal coverage slices come out as 810, 1,050, 3,310 and 6,600 words. The last
 # of those is 220 groups of thirty, which nobody can navigate.
 #
-# These stops keep every band usable and still tell the true story, because the
-# first band crosses half the language on its own and every band after it buys
+# These stops keep every level usable and still tell the true story, because the
+# first level crosses half the language on its own and every level after it buys
 # something measurable:
 #
-#   Core          750 words    25 groups   reaches 51.2%   +51.2%
-#   Everyday    1,250 words    42 groups   reaches 62.4%   +11.2%
-#   Comfortable 2,000 words    67 groups   reaches 69.8%    +7.4%
-#   Wide        3,500 words   117 groups   reaches 74.6%    +4.8%
-#   Long tail   4,500 words   150 groups   reaches 76.2%    +1.5%
+#   1  Most common    750 words    25 groups   reaches 51.2%   +51.2%
+#   2  Very common  1,250 words    42 groups   reaches 62.4%   +11.2%
+#   3  Common       2,000 words    67 groups   reaches 69.8%    +7.4%
+#   4  Uncommon     3,500 words   117 groups   reaches 74.6%    +4.8%
+#   5  Rare         4,500 words   150 groups   reaches 76.2%    +1.5%
 #
 # Measured on the 12,000-word roster against BCCWJ. Re-measure after changing
 # ROSTER_LIMIT or the join, and update these figures.
-BAND_CUTS: Final[tuple[int, ...]] = (750, 2_000, 4_000, 7_500)
-BAND_COUNT: Final[int] = len(BAND_CUTS) + 1
+LEVEL_CUTS: Final[tuple[int, ...]] = (750, 2_000, 4_000, 7_500)
+LEVEL_COUNT: Final[int] = len(LEVEL_CUTS) + 1
 
 
 # Parts of speech that are frequent without being standalone words worth
@@ -150,7 +150,7 @@ def equivalent_rank(band: int | None) -> int:
     Needed because a missing measurement is not the same as rarity. UniDic
     counts 四月 as 四 plus 月 and 日本人 as 日本 plus 人, so the corpus has no
     figure for either, and reading that absence as "rare" put 一つ, 十二 and
-    every month of the year in the rarest coverage band. JMdict's newspaper
+    every month of the year in the rarest vocabulary level. JMdict's newspaper
     band is the evidence we do have for them.
     """
     if band is None:
@@ -226,31 +226,31 @@ def source_of(
     return "+".join(parts)
 
 
-def assign_bands[K](ranked: Sequence[K], unranked: Iterable[K]) -> dict[K, int]:
-    """Map each key to a coverage band, 1 (commonest) to [BAND_COUNT].
+def assign_levels[K](ranked: Sequence[K], unranked: Iterable[K]) -> dict[K, int]:
+    """Map each key to a vocabulary level, 1 (commonest) to [LEVEL_COUNT].
 
     `ranked` is the part of the roster with a real position: the words the
     corpus measured, plus the words JMdict gives a newspaper band. `unranked`
     is the rest — on one of JMdict's common lists and nowhere else — and all of
-    it joins the last band.
+    it joins the last level.
 
     Those two groups are separated for the shape of the result, not for
     tidiness. An unranked word carries no measurable coverage, so a run of them
     is a flat stretch in the curve. Placed in the middle, that flat stretch
-    made the fourth band buy less than the fifth (+2.9% against +3.4%), which
-    reads as a mistake on screen and undermines the one thing the bands are for.
-    Placed at the end, every band buys less than the one before it.
+    made the fourth level buy less than the fifth (+2.9% against +3.4%), which
+    reads as a mistake on screen and undermines the one thing the levels are
+    for. Placed at the end, every level buys less than the one before it.
 
     Only the common-list-only words move. A word the corpus missed but JMdict
     bands — 一つ, 四月 and 日本人, which UniDic counts in pieces — keeps its
     real position and stays where it belongs, near the front.
     """
-    band_of: dict[K, int] = {}
+    level_of: dict[K, int] = {}
     for position, key in enumerate(ranked, start=1):
-        band_of[key] = next(
-            (i + 1 for i, stop in enumerate(BAND_CUTS) if position <= stop),
-            BAND_COUNT,
+        level_of[key] = next(
+            (i + 1 for i, stop in enumerate(LEVEL_CUTS) if position <= stop),
+            LEVEL_COUNT,
         )
     for key in unranked:
-        band_of[key] = BAND_COUNT
-    return band_of
+        level_of[key] = LEVEL_COUNT
+    return level_of

@@ -255,11 +255,11 @@ def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
         meanings = v["meanings"]
 
         cur = db.execute(
-            "INSERT INTO vocabulary_entries (word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, coverage_band, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO vocabulary_entries (word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, vocabulary_level, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 v["word"], v["reading"], meanings.get("en", ""), v["pos"],
                 v.get("freqBand"), v["difficulty"], v["difficultySource"],
-                v["coverageBand"], v["groupIndex"],
+                v["vocabularyLevel"], v["groupIndex"],
             ),
         )
         vocabulary_id: int = cur.lastrowid
@@ -291,8 +291,8 @@ def insert_coverage_groups(db: sqlite3.Connection) -> int:
     with open(COVERAGE_PATH, encoding="utf-8") as f:
         groups = json.load(f)
     db.executemany(
-        "INSERT OR REPLACE INTO coverage_groups (band, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
-        [(g["band"], g["group"], g["words"], g["share"]) for g in groups],
+        "INSERT OR REPLACE INTO coverage_groups (vocabulary_level, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
+        [(g["level"], g["group"], g["words"], g["share"]) for g in groups],
     )
     return len(groups)
 

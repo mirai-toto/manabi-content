@@ -502,25 +502,21 @@ def generate_vocabulary(
     candidates.sort(key=lambda c: (implied_rank(c), c["difficulty"], c["word"]))
     entries: list[dict] = candidates[:ROSTER_LIMIT]
 
-    # Bands are cut on the frequency order of the roster, not on the difficulty
-    # order, because a band claims a share of running Japanese.
+    # Levels are cut on the frequency order of the roster, not on the difficulty
+    # order, because a level claims a share of running Japanese.
     #
-    # One order covers every word. A measured word uses its corpus rank; a word
-    # the corpus cannot attribute uses the rank its newspaper band implies, on
-    # the same scale. Sorting the unmeasured ones to the end instead looks
-    # tidier and is wrong: it put 一つ, 四月 and 日本人 in the rarest band.
     # One frequency order covers the whole roster. A measured word uses its
     # corpus rank; a word the corpus cannot attribute uses the rank its JMdict
     # list implies, on the same scale. Sorting the unmeasured ones to the end
     # instead looks tidier and is wrong: it put 一つ, 四月 and 日本人, which
-    # UniDic counts in pieces, in the rarest band.
+    # UniDic counts in pieces, in the rarest level.
     def study_order(entry: dict) -> tuple[int, int, str]:
         """Commonest first. The score breaks ties, not the spelling."""
         return implied_rank(entry), entry["difficulty"], entry["word"]
 
     # A word has a real position when the corpus measured it or JMdict bands
     # it. Common-list membership alone gives every such word the same implied
-    # rank, so it is not a position and those words go to the last band.
+    # rank, so it is not a position and those words go to the last level.
     def has_position(entry: dict) -> bool:
         band: int | None = entry["freqBand"]
         return entry["freqRank"] is not None or (
@@ -534,28 +530,28 @@ def generate_vocabulary(
         (c for c in entries if not has_position(c)), key=study_order
     )
     by_frequency: list[dict] = ranked + unranked
-    band_of: dict[tuple[str, str], int] = difficulty.assign_bands(
+    level_of: dict[tuple[str, str], int] = difficulty.assign_levels(
         [(c["word"], c["reading"]) for c in ranked],
         [(c["word"], c["reading"]) for c in unranked],
     )
 
     for entry in entries:
-        entry["coverageBand"] = band_of[(entry["word"], entry["reading"])]
+        entry["vocabularyLevel"] = level_of[(entry["word"], entry["reading"])]
 
     # Groups of thirty, cut in the same frequency order, numbered from one
-    # inside each band. This is the finest grain the shipped database sees.
+    # inside each level. This is the finest grain the shipped database sees.
     groups: list[dict] = []
-    for band in range(1, difficulty.BAND_COUNT + 1):
-        in_band: list[dict] = [
-            c for c in by_frequency if c["coverageBand"] == band
+    for level in range(1, difficulty.LEVEL_COUNT + 1):
+        in_level: list[dict] = [
+            c for c in by_frequency if c["vocabularyLevel"] == level
         ]
-        for offset in range(0, len(in_band), GROUP_SIZE):
-            chunk: list[dict] = in_band[offset:offset + GROUP_SIZE]
+        for offset in range(0, len(in_level), GROUP_SIZE):
+            chunk: list[dict] = in_level[offset:offset + GROUP_SIZE]
             number: int = offset // GROUP_SIZE + 1
             for entry in chunk:
                 entry["groupIndex"] = number
             groups.append({
-                "band": band,
+                "level": level,
                 "group": number,
                 "words": len(chunk),
                 "share": sum(c["corpusShare"] for c in chunk),
@@ -568,13 +564,13 @@ def generate_vocabulary(
         f"({measured:,} of {len(entries):,} words measured)"
     )
     running: float = 0.0
-    for band in range(1, difficulty.BAND_COUNT + 1):
-        in_band = [c for c in entries if c["coverageBand"] == band]
-        share: float = sum(c["corpusShare"] for c in in_band)
+    for level in range(1, difficulty.LEVEL_COUNT + 1):
+        in_level = [c for c in entries if c["vocabularyLevel"] == level]
+        share: float = sum(c["corpusShare"] for c in in_level)
         running += share
-        count: int = sum(1 for g in groups if g["band"] == band)
+        count: int = sum(1 for g in groups if g["level"] == level)
         print(
-            f"    band {band}: {len(in_band):>6,} words  {count:>4} groups  "
+            f"    level {level}: {len(in_level):>6,} words  {count:>4} groups  "
             f"+{share:>5.1%}  reaches {running:.1%}"
         )
 
