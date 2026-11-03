@@ -22,12 +22,14 @@ dist/manabi_do_content.db  ← gitignored; published as a release asset
 content/
   characters/   kanji_n1-n5.json, kana.json
                 kanji_svg/  SVG stroke order files (KanjiVG), committed
-  vocabulary/   vocabulary_n1-n5.json
+  vocabulary/   vocabulary.json  the 12,000 words, with level and group
+                senses.json      each word's meanings, per sense per language
+                coverage.json    what each group of thirty words buys
   grammar/      levels.json + recursive lesson tree (index.json + lesson files)
 
 data/  (gitignored — raw downloads, re-fetchable)
   tatoeba/         Sentence corpus, downloaded by pipeline/build_content_db.py on first run
-  bluskyo_vocabulary.json  JLPT vocabulary list (Bluskyo)
+  bccwj_goihyo.zip    BCCWJ word frequency lists (NINJAL)
   jmdict.json         JMdict-simplified (meanings in all languages)
   kanjidic2.xml       KANJIDIC2 (readings, meanings, JLPT levels)
   kanji_data.json     davidluzgouveia/kanji-data (JLPT level assignment)
@@ -70,7 +72,7 @@ python3 pipeline/generate.py --no-sentences  # skip Tatoeba — faster, good for
 
 ## Refresh multilingual meanings
 
-`pipeline/gen_translations.py` enriches **existing** entries in `content/characters/kanji_n*.json` and `content/vocabulary/vocabulary_n*.json` with multilingual meanings from JMdict and KANJIDIC2. It does not create or remove entries.
+`pipeline/gen_translations.py` enriches **existing** entries in `content/characters/kanji_n*.json` and `content/vocabulary/vocabulary.json` with multilingual meanings from JMdict and KANJIDIC2. It does not create or remove entries.
 
 ```bash
 python3 pipeline/generate.py --translations [--no-sentences]

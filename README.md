@@ -12,7 +12,7 @@ Dart and no UI.
 | Path | Holds |
 | --- | --- |
 | `pipeline/` | The Python that downloads, joins and builds |
-| `content/` | Authored content: grammar lessons, kana, and the generated word and kanji JSON |
+| `content/` | Authored content: grammar lessons and kana, plus the generated `vocabulary.json`, `senses.json`, `coverage.json` and kanji JSON |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
 | `dist/` | The built database. Git ignores this. It ships as a Release asset |
@@ -56,24 +56,38 @@ A download that is not declared in `pipeline/sources.py` fails. This exists
 because the app once shipped six sources and credited four, and nothing
 recorded where any value came from.
 
-Three credits are still owed. `ATTRIBUTION.md` names them.
+All eight sources are credited in the app. `gen_attribution.py --check` is
+what keeps that true.
+
+## What the data measures
+
+Every word carries a vocabulary level, 1 to 5, and a study group of thirty.
+Both are cut on the frequency order of the BCCWJ corpus, so a level is a share
+of running Japanese rather than a share of this word list. The 12,000 words
+reach **76.2%** of everything written, and the first 750 reach 51.2%.
+
+Levels used to come from one downloaded JSON file that filed こんにちは under N1
+and disagreed with itself. Nothing measured anything. That file was retired at
+schema 24; the faults it caused — words lost on import, words holding two
+levels at once — went with it.
 
 ## Known faults in the current data
 
-These are measured, not guessed. They are the reason this repo exists.
+These are measured, not guessed.
 
-- **One source sets every vocabulary level.** The word list and the level both
-  come from a single downloaded JSON file. Nothing measures anything.
-- **462 source words never arrive**, and 441 of them use kana. The loss is
-  13.4% at N5 against 0.7% at N1, so it removes beginner words first.
-- **251 words hold two levels at once.** The duplicate check runs inside each
-  level only.
-- **3,434 sentence rows are copies.** The pipeline matches a word to a sentence
-  with `if word in text`, so 大丈夫？ is stored seven times.
-- **Sentences carry no difficulty of their own.** Each one takes the level of
-  the word that found it.
-- **Two difficulty signals are downloaded and discarded**: the JMdict `common`
-  marker and the KANJIDIC2 `grade` and `freq` fields.
+- **Sentences are matched by substring.** The pipeline pairs a word with a
+  sentence using `if word in text`, so 反対投票多数。is stored seven times and
+  4,831 of the 29,176 rows are duplicates. The same rule caps most words at a
+  handful of examples and finds none at all for an inflected form. A tokeniser
+  retires both problems.
+- **8,086 of the 22,595 candidate words never match the corpus.** Mostly
+  phrases UniDic splits into pieces — お願いします — and compounds counted in
+  parts, like お菓子 as お plus 菓子. They keep their place on JMdict's evidence
+  and carry no measurable share, which is why the app says "at least" when it
+  adds coverage up. 88 of the 401 study groups, holding 2,640 words, have no
+  measurable share for this reason.
+- **Sentences carry no difficulty of their own.** They are reached through the
+  word that found them and have no level column.
 
 ## Releasing a database
 
@@ -81,7 +95,7 @@ Tag `v<schema>.<revision>` and push the tag. The workflow builds, checksums,
 writes the notes and publishes.
 
 ```bash
-git tag v22.1 && git push origin v22.1
+git tag v27.1 && git push origin v27.1
 ```
 
 **Cut a release when:**
