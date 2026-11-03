@@ -5,3 +5,7 @@
 # Furigana. GPL-3.0-or-later — see ATTRIBUTION.md, the licence question on its
 # output is open. Scheduled for replacement by a morphological analyser.
 pykakasi==2.3.0
+
+# Morphological analysis: which words a sentence actually contains, and the
+# lemma behind an inflected form. Apache-2.0, and it bundles IPADIC.
+janome==0.5.0

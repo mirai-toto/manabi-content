@@ -75,11 +75,18 @@ levels at once — went with it.
 
 These are measured, not guessed.
 
-- **Sentences are matched by substring.** The pipeline pairs a word with a
-  sentence using `if word in text`, so 反対投票多数。is stored seven times and
-  4,831 of the 29,176 rows are duplicates. The same rule caps most words at a
-  handful of examples and finds none at all for an inflected form. A tokeniser
-  retires both problems.
+- **A split compound falls back to a substring.** Sentences are matched by
+  tokenising them, so a word has to really occur in one to be an example of it.
+  The tokeniser splits numbers and counters, though — 二十 is 二 plus 十 — and
+  those words fall back to a plain substring test, which lets 二十 take a
+  sentence about 二十五. The fallback is limited to words of two characters or
+  more, because a single character matching a fragment is the whole reason the
+  substring test was retired.
+- **An example can be shorter than it is useful.** The shortest matching
+  sentences win, so 食べる is shown 食べる。 A length preference rather than a
+  minimum would read better.
+- **1,181 of the 12,000 words have no example sentence**, and the rest are
+  capped at three.
 - **8,086 of the 22,595 candidate words never match the corpus.** Mostly
   phrases UniDic splits into pieces — お願いします — and compounds counted in
   parts, like お菓子 as お plus 菓子. They keep their place on JMdict's evidence

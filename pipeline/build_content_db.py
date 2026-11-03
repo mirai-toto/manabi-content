@@ -25,6 +25,7 @@ import urllib.request
 from collections import defaultdict
 
 import pykakasi
+from janome.tokenizer import Tokenizer
 from sources import download_url
 
 SCHEMA_VERSION_PATH = "schema/version.txt"
@@ -45,6 +46,7 @@ def _schema_version() -> int:
     return int(raw)
 
 _kks = pykakasi.kakasi()
+_tokenizer = Tokenizer()
 
 
 def _is_kana(ch: str) -> bool:
@@ -143,6 +145,65 @@ def _annotate(text: str) -> str:
         else:
             out += "{" + orig + "|" + hira + "}"
     return out
+
+def _token_reading(token) -> str:
+    """A token's reading in hiragana, or "" when the dictionary has none."""
+    reading: str = token.reading
+    if not reading or reading == "*":
+        return ""
+    return "".join(_katakana_to_hiragana(c) for c in reading)
+
+
+def _substring_matches(
+    word: str, by_length: list[tuple[int, str]]
+) -> list[tuple[int, str]]:
+    """Sentences holding `word` as plain text, shortest first.
+
+    For the words the tokeniser never emits whole. It splits numbers and
+    counters — 二十 is 二 plus 十, 一人 is 一 plus 人 — so without this they
+    would have no example at all. A substring is sound from two characters up;
+    it is the single character that matches a fragment of a larger word, which
+    is why the caller does not come here for one.
+    """
+    found: list[tuple[int, str]] = []
+    for sid, text in by_length:
+        if word in text:
+            found.append((sid, text))
+            if len(found) >= MAX_SENTENCES_PER_WORD:
+                break
+    return found
+
+
+def _index_sentences(
+    jp_sents: dict[int, str],
+) -> tuple[dict[str, set[int]], dict[tuple[str, str], set[int]]]:
+    """Index sentences by the words they contain, by spelling and by reading.
+
+    A substring test cannot tell a word from a fragment, so 反対投票多数。
+    answered to 反, 票 and 数 — none of which occur in it as words. Nor can it
+    see past an inflection, so 食べる never matched 食べました. Tokenising each
+    sentence once settles both, and turns a 12,000 x 244,064 scan into a
+    dictionary lookup.
+
+    The reading index keys on the surface form only. A token's reading belongs
+    to the surface it was found as, so 食べ reads たべ; pairing that reading
+    with the base form would claim 食べる reads たべ.
+    """
+    by_form: dict[str, set[int]] = defaultdict(set)
+    by_reading: dict[tuple[str, str], set[int]] = defaultdict(set)
+    for sid, text in jp_sents.items():
+        for token in _tokenizer.tokenize(text):
+            surface: str = token.surface
+            base: str = token.base_form
+            if surface:
+                by_form[surface].add(sid)
+                reading: str = _token_reading(token)
+                if reading:
+                    by_reading[(surface, reading)].add(sid)
+            if base and base != "*" and base != surface:
+                by_form[base].add(sid)
+    return by_form, by_reading
+
 
 TATOEBA_CACHE = "data/tatoeba"
 TATOEBA_SENTENCES_URL: str = download_url("tatoeba", "sentences")
@@ -539,19 +600,38 @@ def populate_sentences(db: sqlite3.Connection) -> int:
     print("  Loading Tatoeba links…", flush=True)
     links = _load_links(jp_ids, all_trans_ids)
 
+    # Only a sentence with an English translation can be used, so only those
+    # are worth the tokeniser's time.
+    usable: dict[int, str] = {
+        sid: text
+        for sid, text in jp_sents.items()
+        if any(trans_lang.get(tid) == "eng" for tid in links.get(sid, []))
+    }
+    print(f"  Tokenising {len(usable):,} sentences…", flush=True)
+    by_form, by_reading = _index_sentences(usable)
+    # Shortest first, so a fallback scan meets its quota early and stops.
+    by_length: list[tuple[int, str]] = sorted(usable.items(), key=lambda p: len(p[1]))
+
     vocabulary_rows = db.execute(
-        "SELECT id, word FROM vocabulary_entries ORDER BY difficulty"
+        "SELECT id, word, reading FROM vocabulary_entries ORDER BY difficulty"
     ).fetchall()
 
     total = 0
-    for vocabulary_id, word in vocabulary_rows:
+    for vocabulary_id, word, reading in vocabulary_rows:
         count = 0
-        matched: list[tuple[int, str]] = [
-            (sid, text)
-            for sid, text in jp_sents.items()
-            if word in text
-        ]
-        matched.sort(key=lambda p: len(p[1]))
+        # Reading first, so 数 as かず and 数 as すう collect different
+        # sentences. Spelling alone is the fallback, and the only route to an
+        # inflected form, whose reading belongs to its surface not its lemma.
+        ids: set[int] = by_reading.get((word, reading)) or by_form.get(word, set())
+        matched: list[tuple[int, str]]
+        if ids:
+            matched = sorted(
+                ((sid, usable[sid]) for sid in ids), key=lambda p: len(p[1])
+            )
+        elif len(word) >= 2:
+            matched = _substring_matches(word, by_length)
+        else:
+            matched = []
         for sid, jp_text in matched:
             if count >= MAX_SENTENCES_PER_WORD:
                 break

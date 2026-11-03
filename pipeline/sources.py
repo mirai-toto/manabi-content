@@ -196,6 +196,25 @@ SOURCES: list[Source] = [
         ),
     ),
     Source(
+        key="janome",
+        name="Janome",
+        url="https://mocobeta.github.io/janome/en/",
+        licence="Apache-2.0",
+        licence_url="https://www.apache.org/licenses/LICENSE-2.0",
+        reach=Reach.DERIVED,
+        status=Status.ACTIVE,
+        provides=["which words a sentence contains, and the lemma of an inflected form"],
+        credited=True,
+        credit_line="Sentences analysed with Janome, Apache-2.0.",
+        note=(
+            "Decides whether a word really occurs in a sentence. A substring "
+            "test could not: 反対投票多数。answered to 反, 票 and 数, none of "
+            "which occur in it as words, and 食べる never matched 食べました. "
+            "It bundles IPADIC, whose readings reach the database only through "
+            "the sentences it selects."
+        ),
+    ),
+    Source(
         key="bccwj",
         name="BCCWJ word frequency lists, NINJAL",
         url="https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html",
