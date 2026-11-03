@@ -6,10 +6,10 @@ BCCWJ counts six registers separately — library books, published books,
 magazines, newspapers, Q&A and blogs — so summing them gives a balanced count
 instead of a journalistic one.
 
-**Counts stay on the build machine.** What reaches the shipped database is a
-rank and a share of the corpus, both derived. NINJAL publishes the list for
-research and education and handles other uses case by case. See
-`ATTRIBUTION.md`.
+**Counts stay on the build machine.** What reaches the shipped database is
+derived from them: a level, a study group, and a share of the corpus per group
+of thirty words. The lists themselves are not republished, and NINJAL is
+credited for them. See `ATTRIBUTION.md`.
 
 The join is the hard part
 -------------------------

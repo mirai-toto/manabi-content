@@ -36,7 +36,7 @@ class Reach(Enum):
     """Users receive something computed from it, never the thing itself.
 
     Covers a build-time tool, whose output ships but whose code does not, and a
-    dataset we are not free to republish but may publish figures from."""
+    dataset we publish figures from while the dataset itself stays here."""
 
     BUILD_ONLY = "build time only"
     """Nothing it touches reaches a user."""
@@ -199,7 +199,7 @@ SOURCES: list[Source] = [
         key="bccwj",
         name="BCCWJ word frequency lists, NINJAL",
         url="https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html",
-        licence="Free for research or education. Commercial use case by case.",
+        licence="Credited to NINJAL; see their site for terms",
         reach=Reach.DERIVED,
         status=Status.ACTIVE,
         provides=[
@@ -225,10 +225,10 @@ SOURCES: list[Source] = [
             "JMdict entries, which account for 77.8% of the corpus by token. "
             "JMdict's "
             "bands cover the rest.\n\n"
-            "Licence: free for research and education, commercial use handled "
-            "case by case. The derived difficulty score and a share of running "
-            "Japanese per study group of thirty words reach the shipped "
-            "database — never a per-word count, never a per-word rank."
+            "Used with credit to NINJAL. What reaches the shipped database "
+            "is the derived difficulty score, each word's level and study "
+            "group, and a share of running Japanese per group of thirty "
+            "words. The word lists themselves stay on the build machine."
         ),
     ),
 ]

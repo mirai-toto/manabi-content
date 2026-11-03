@@ -349,9 +349,9 @@ GROUP_SIZE: int = 30
 
 The groups are the unit the app studies and the finest grain any corpus figure
 is published at: `coverage.json` gives a share of running Japanese per group,
-never per word. BCCWJ is free for research and education and handled case by
-case otherwise, so a per-word count or rank never leaves this repository, and a
-share of thirty words together cannot be turned back into one."""
+never per word: a per-word count or rank never leaves this repository, and a
+share of thirty words together cannot be turned back into one. NINJAL is
+credited for the lists the figures come from."""
 
 COVERAGE_PATH: str = os.path.join(VOCABULARY_DIR, "coverage.json")
 """What each study group buys, in share of running Japanese."""
