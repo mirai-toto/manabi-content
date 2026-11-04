@@ -88,3 +88,35 @@ def choose_forms(word: dict) -> tuple[str, str] | None:
     if kanji:
         return kanji[0]["text"], reading
     return reading, reading
+
+
+def kanji_form(word: dict) -> str | None:
+    """The first usable kanji spelling, whether or not it is marked common.
+
+    `choose_forms` hides this for a `uk` entry, which is right on its own and
+    wrong when two entries collide. 居る and 要る are both usually written いる,
+    so both ask for the same written form and only the kanji tells them apart.
+    `common` is not required here because 居る's kanji is not marked common and
+    it is still the only thing that separates it from 要る.
+    """
+    for k in word.get("kanji", []):
+        if _usable(k):
+            return k["text"]
+    return None
+
+
+def any_kanji(word: dict) -> str | None:
+    """The first kanji spelling at all, tags and all — for measuring, not for
+    showing.
+
+    居る is tagged `rK`, so [kanji_form] rightly refuses it: almost nobody
+    writes いる that way and the app should not either. BCCWJ files the word
+    under that very spelling though, and it is the only way to ask the corpus
+    how common "to be" is. Measuring and displaying want different answers
+    here, so they get different functions.
+    """
+    for k in word.get("kanji", []):
+        text: str = k.get("text", "")
+        if text:
+            return text
+    return None

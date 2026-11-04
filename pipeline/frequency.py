@@ -118,6 +118,17 @@ class Corpus:
             for candidates in index.values():
                 candidates.sort(key=lambda r: -rows[r])
 
+    def lemma_count(self, lemma: str) -> int:
+        """Everything BCCWJ files under this lemma, across readings and parts
+        of speech.
+
+        Used to settle which of two words that want the same written form is
+        the one a reader meets: 居る is 326,882 occurrences against 要る's
+        1,592, so いる belongs to "to be" and "to need" is the one that has to
+        be written 要る.
+        """
+        return sum(self._rows[row] for row in self._by_lemma.get(lemma, []))
+
     def _candidates(self, word: str, reading: str, pos: str) -> list[Row]:
         # A kana spelling means UniDic almost certainly writes the word in
         # kanji, so every lemma with this reading is a candidate. A kanji

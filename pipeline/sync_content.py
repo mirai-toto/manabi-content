@@ -35,6 +35,7 @@ import re
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 
 import difficulty
@@ -374,6 +375,62 @@ Difficulty is a column now, so the roster is one file.
 """
 
 
+def _separate_homographs(
+    candidates: list[dict], corpus: frequency.Corpus
+) -> tuple[int, int]:
+    """Write colliding entries in kanji, and drop the ones kanji cannot part.
+
+    Two different words can want the same written form. 居る "to be" and 要る
+    "to need" are both tagged `uk`, so both ask to be written いる. The roster
+    holds one row per written form, and the rule used to be that whichever
+    JMdict id came first kept it — which handed いる to 要る and left the app
+    with no word for "to be" at all.
+
+    A word that collides is written in its kanji instead, which is what a
+    dictionary does. Of 54 collisions, 24 separate this way. The rest are kana
+    on both sides — コート is both "coat" and "court" — and Japanese really
+    does write those the same, so one of each pair still has to go. The lowest
+    JMdict id keeps the form there, not because it deserves it but because a
+    rebuild has to land in the same place twice.
+
+    Returns (entries rewritten in kanji, entries dropped).
+    """
+    by_form: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for entry in candidates:
+        by_form[(entry["word"], entry["reading"])].append(entry)
+
+    separated = 0
+    for group in by_form.values():
+        if len(group) < 2:
+            continue
+        # The commonest of them keeps the plain spelling and the rest are
+        # written out. Rewriting all of them would be worse than the problem:
+        # ある is written ある, and forcing it to 有る to keep it apart from
+        # 或る teaches a spelling almost nobody uses.
+        group.sort(key=lambda e: -corpus.lemma_count(e["_measureAs"]))
+        for entry in group[1:]:
+            kanji = entry["_kanjiForm"]
+            if kanji and kanji != entry["word"]:
+                entry["word"] = kanji
+                separated += 1
+
+    taken: set[tuple[str, str]] = set()
+    doomed: set[int] = set()
+    for entry in sorted(candidates, key=lambda e: int(e["jmdictId"])):
+        key = (entry["word"], entry["reading"])
+        if key in taken:
+            doomed.add(id(entry))
+            continue
+        taken.add(key)
+
+    if doomed:
+        # Filtered in place, in the original order: the corpus join reads this
+        # list positionally and a reshuffle here would be invisible until the
+        # ranks came out wrong.
+        candidates[:] = [e for e in candidates if id(e) not in doomed]
+    return separated, len(doomed)
+
+
 def generate_vocabulary(
     kanji_ids: set[int],
     kanji_grades: dict[int, int | None],
@@ -394,7 +451,6 @@ def generate_vocabulary(
     # BCCWJ row to a single word — so it cannot happen inside this loop.
     print("  Reading JMdict entries…", end="", flush=True)
     candidates: list[dict] = []
-    seen: set[tuple[str, str]] = set()
     skipped_no_meaning: int = 0
     skipped_no_form: int = 0
 
@@ -454,35 +510,15 @@ def generate_vocabulary(
             continue
         surface, reading = forms
 
-        key: tuple[str, str] = (surface, reading)
-        if key in seen:
-            continue
-        seen.add(key)
-
-        band: int | None = min(
-            (b for b in (bands.get(surface), bands.get(reading)) if b is not None),
-            default=None,
-        )
-
-        grades: list[int | None] = []
-        has_unknown_kanji = False
-        for ch in dict.fromkeys(surface):
-            code = ord(ch)
-            if code in kanji_ids:
-                grades.append(kanji_grades.get(code))
-            elif "\u4e00" <= ch <= "\u9fff":
-                has_unknown_kanji = True
-
         candidates.append({
             "word": surface,
             "reading": reading,
             "pos": pos_str,
             "jmdictId": word["id"],
-            "freqBand": band,
             "meanings": merged,
             "_senses": senses,
-            "_grades": grades,
-            "_unknownKanji": has_unknown_kanji,
+            "_kanjiForm": jmdict_roster.kanji_form(word),
+            "_measureAs": jmdict_roster.any_kanji(word) or surface,
         })
 
     print(f" {len(candidates):,} candidates")
@@ -491,6 +527,30 @@ def generate_vocabulary(
             f"    skipped {skipped_no_meaning} with no usable meaning, "
             f"{skipped_no_form} with no usable written form"
         )
+
+    separated, collided = _separate_homographs(candidates, corpus)
+    if separated or collided:
+        print(
+            f"    {separated} written in kanji to tell them apart, "
+            f"{collided} dropped as indistinguishable"
+        )
+
+    for entry in candidates:
+        surface, reading = entry["word"], entry["reading"]
+        entry["freqBand"] = min(
+            (b for b in (bands.get(surface), bands.get(reading)) if b is not None),
+            default=None,
+        )
+        grades: list[int | None] = []
+        has_unknown_kanji = False
+        for ch in dict.fromkeys(surface):
+            code = ord(ch)
+            if code in kanji_ids:
+                grades.append(kanji_grades.get(code))
+            elif "\u4e00" <= ch <= "\u9fff":
+                has_unknown_kanji = True
+        entry["_grades"] = grades
+        entry["_unknownKanji"] = has_unknown_kanji
 
     # Pass two: the corpus join, then the score it feeds.
     print("  Matching against the corpus…", end="", flush=True)
@@ -621,12 +681,15 @@ def generate_vocabulary(
 
     # Per-word corpus figures stop here. They are what the licence asks us not
     # to republish, and the group shares above carry everything the app shows.
+    # Per-word corpus figures stop here, and so does every working field.
+    # Anything named with a leading underscore was scaffolding for the build;
+    # `_kanjiForm` and `_measureAs` rode out into the committed file once and
+    # this is what stops the next one doing the same.
     for entry in entries:
         del entry["corpusShare"]
         del entry["freqRank"]
-        del entry["_grades"]
-        del entry["_unknownKanji"]
-        del entry["_senses"]
+        for key in [k for k in entry if k.startswith("_")]:
+            del entry[key]
 
     os.makedirs(VOCABULARY_DIR, exist_ok=True)
     for stale in glob.glob(os.path.join(VOCABULARY_DIR, "vocabulary_n*.json")):

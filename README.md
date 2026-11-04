@@ -99,6 +99,11 @@ These are measured, not guessed.
   measurable share for this reason.
 - **Sentences carry no difficulty of their own.** They are reached through the
   word that found them and have no level column.
+- **37 words lose their place to a homograph.** Two words can want the same
+  written form; the rarer one is written in its kanji instead, which separates
+  17 of them. The rest are kana on both sides — コート is both "coat" and
+  "court" — and Japanese really does write those the same, so one of each pair
+  is dropped and the lowest JMdict id keeps the form.
 
 ## Releasing a database
 
