@@ -82,9 +82,13 @@ These are measured, not guessed.
   sentence about 二十五. The fallback is limited to words of two characters or
   more, because a single character matching a fragment is the whole reason the
   substring test was retired.
-- **An example can be shorter than it is useful.** The shortest matching
-  sentences win, so 食べる is shown 食べる。 A length preference rather than a
-  minimum would read better.
+- **Only English is guaranteed.** A sentence is imported if it has an English
+  translation, and the others come along when Tatoeba has them: French reaches
+  42.6% of imported sentences, German 51.7%, Russian 33.0%, Spanish 36.3%,
+  Italian 9.2% and Portuguese 7.2%. A reader whose language is missing for a
+  given sentence is shown the English. Examples are ranked by how many
+  languages they carry for this reason, so the gap is as small as the corpus
+  allows rather than as small as the shortest match allowed.
 - **1,181 of the 12,000 words have no example sentence**, and the rest are
   capped at three.
 - **8,086 of the 22,595 candidate words never match the corpus.** Mostly

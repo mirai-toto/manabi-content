@@ -155,9 +155,9 @@ def _token_reading(token) -> str:
 
 
 def _substring_matches(
-    word: str, by_length: list[tuple[int, str]]
+    word: str, ranked: list[tuple[int, str]]
 ) -> list[tuple[int, str]]:
-    """Sentences holding `word` as plain text, shortest first.
+    """Sentences holding `word` as plain text, best first.
 
     For the words the tokeniser never emits whole. It splits numbers and
     counters — 二十 is 二 plus 十, 一人 is 一 plus 人 — so without this they
@@ -166,7 +166,7 @@ def _substring_matches(
     is why the caller does not come here for one.
     """
     found: list[tuple[int, str]] = []
-    for sid, text in by_length:
+    for sid, text in ranked:
         if word in text:
             found.append((sid, text))
             if len(found) >= MAX_SENTENCES_PER_WORD:
@@ -609,8 +609,25 @@ def populate_sentences(db: sqlite3.Connection) -> int:
     }
     print(f"  Tokenising {len(usable):,} sentences…", flush=True)
     by_form, by_reading = _index_sentences(usable)
-    # Shortest first, so a fallback scan meets its quota early and stops.
-    by_length: list[tuple[int, str]] = sorted(usable.items(), key=lambda p: len(p[1]))
+
+    # How many of our languages a sentence is translated into. Picking the
+    # shortest match left a French reader reading English: する was shown
+    # するな！, which exists only in English, while 1,551 of its 10,365
+    # candidates had French. Only 17.9% of Tatoeba's short Japanese sentences
+    # carry French at all, and the shortest carry the least — a four-character
+    # fragment is nobody's idea of a sentence worth translating.
+    languages: dict[int, int] = {
+        sid: len({trans_lang[tid] for tid in links.get(sid, []) if tid in trans_lang})
+        for sid in usable
+    }
+    # Best-translated first, shortest to break a tie. This also retires the
+    # examples that were too short to teach anything.
+    def rank(sid: int) -> tuple[int, int]:
+        return (-languages[sid], len(usable[sid]))
+
+    ranked: list[tuple[int, str]] = sorted(
+        usable.items(), key=lambda p: rank(p[0])
+    )
 
     vocabulary_rows = db.execute(
         "SELECT id, word, reading FROM vocabulary_entries ORDER BY difficulty"
@@ -625,11 +642,9 @@ def populate_sentences(db: sqlite3.Connection) -> int:
         ids: set[int] = by_reading.get((word, reading)) or by_form.get(word, set())
         matched: list[tuple[int, str]]
         if ids:
-            matched = sorted(
-                ((sid, usable[sid]) for sid in ids), key=lambda p: len(p[1])
-            )
+            matched = sorted(((sid, usable[sid]) for sid in ids), key=lambda p: rank(p[0]))
         elif len(word) >= 2:
-            matched = _substring_matches(word, by_length)
+            matched = _substring_matches(word, ranked)
         else:
             matched = []
         for sid, jp_text in matched:
