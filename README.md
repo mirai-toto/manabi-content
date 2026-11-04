@@ -71,6 +71,18 @@ and disagreed with itself. Nothing measured anything. That file was retired at
 schema 24; the faults it caused — words lost on import, words holding two
 levels at once — went with it.
 
+## Sentences have no difficulty of their own
+
+By design, and it is worth saying because it looks like an omission. A sentence
+is reached through the word it illustrates, and in the cloze exercise that word
+is the blank. The learner is asked to recognise what is missing, not to read the
+rest, so the sentence's own vocabulary does not set the difficulty — the missing
+word does, and that word carries a measured level already.
+
+Scoring a sentence by its hardest word would throw away good exercises for a
+word the learner is ready for. The surrounding text stays readable regardless:
+every sentence ships with furigana over each kanji and a translation a tap away.
+
 ## Known faults in the current data
 
 These are measured, not guessed.
@@ -101,8 +113,6 @@ These are measured, not guessed.
   and carry no measurable share, which is why the app says "at least" when it
   adds coverage up. 88 of the 401 study groups, holding 2,640 words, have no
   measurable share for this reason.
-- **Sentences carry no difficulty of their own.** They are reached through the
-  word that found them and have no level column.
 - **37 words lose their place to a homograph.** Two words can want the same
   written form; the rarer one is written in its kanji instead, which separates
   17 of them. The rest are kana on both sides — コート is both "coat" and
