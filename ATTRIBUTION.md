@@ -14,7 +14,6 @@ it. A source that is not in this table is not used; the registry in
 | [Tatoeba](https://tatoeba.org/en/downloads) | example sentences, sentence translations | CC BY 2.0 | ships to users | yes |
 | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
 | [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
-| [pykakasi](https://codeberg.org/miurahr/pykakasi) (retired, credit still owed) | furigana, until schema 27 | GPL-3.0-or-later | derived output ships, source does not | yes |
 | [Janome](https://mocobeta.github.io/janome/en/) | which words a sentence contains, the lemma of an inflected form, and the furigana over every kanji | Apache-2.0 | derived output ships, source does not | yes |
 | [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | the frequency order the whole word list is cut on, the five coverage bands, a share of running Japanese per study group of thirty words | Credited to NINJAL; see their site for terms | derived output ships, source does not | yes |
 
@@ -39,9 +38,6 @@ The roster now comes from JMdict's own `common` entries and the difficulty is co
 
 The credit is still owed. Every release up to v22.1 was built from it, uncredited, and removing it does not change that.
 
-**pykakasi**  
-Split text without grammar, so it could not tell 怒る = おこる from いかる, read 君 as the suffix くん and 人 as the counter にん. Janome replaced it, which settled the open question with it: its readings were copied into the shipped database and whether that output was a derived work was never decided. Credit stays because published releases were built from it.
-
 **Janome**  
 Decides whether a word really occurs in a sentence. A substring test could not: 反対投票多数。answered to 反, 票 and 数, none of which occur in it as words, and 食べる never matched 食べました. It bundles IPADIC, whose readings reach the database as the furigana over every example sentence.
 
@@ -53,4 +49,4 @@ Used with credit to NINJAL. What reaches the shipped database is the derived dif
 
 ---
 
-9 of 9 sources reach a user, either as data in the database or as output a tool produced.
+8 of 8 sources reach a user, either as data in the database or as output a tool produced.

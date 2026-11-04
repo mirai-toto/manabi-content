@@ -177,26 +177,6 @@ SOURCES: list[Source] = [
         ),
     ),
     Source(
-        key="pykakasi",
-        name="pykakasi",
-        url="https://codeberg.org/miurahr/pykakasi",
-        licence="GPL-3.0-or-later",
-        licence_url="https://www.gnu.org/licenses/gpl-3.0.html",
-        reach=Reach.DERIVED,
-        status=Status.RETIRED,
-        provides=["furigana, until schema 27"],
-        credited=True,
-        credit_line="Furigana in earlier releases generated with pykakasi, GPL-3.0-or-later.",
-        note=(
-            "Split text without grammar, so it could not tell 怒る = おこる "
-            "from いかる, read 君 as the suffix くん and 人 as the counter にん. "
-            "Janome replaced it, which settled the open question with it: its "
-            "readings were copied into the shipped database and whether that "
-            "output was a derived work was never decided. Credit stays because "
-            "published releases were built from it."
-        ),
-    ),
-    Source(
         key="janome",
         name="Janome",
         url="https://mocobeta.github.io/janome/en/",

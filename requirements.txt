@@ -5,6 +5,5 @@
 
 # Morphological analysis: which words a sentence contains, the lemma behind an
 # inflected form, and the reading of every kanji in it. Apache-2.0, bundling
-# IPADIC. It replaced pykakasi, which guessed readings from characters without
-# grammar and so could not tell 怒る = おこる from いかる.
+# IPADIC.
 janome==0.5.0
