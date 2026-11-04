@@ -183,16 +183,17 @@ SOURCES: list[Source] = [
         licence="GPL-3.0-or-later",
         licence_url="https://www.gnu.org/licenses/gpl-3.0.html",
         reach=Reach.DERIVED,
-        status=Status.TO_REMOVE,
-        provides=["furigana for every sentence"],
+        status=Status.RETIRED,
+        provides=["furigana, until schema 27"],
         credited=True,
-        credit_line="Furigana generated with pykakasi, GPL-3.0-or-later.",
+        credit_line="Furigana in earlier releases generated with pykakasi, GPL-3.0-or-later.",
         note=(
-            "Splits text without grammar, so it cannot tell 今日 = きょう from "
-            "こんにち. Open question: it embeds a dictionary, and its readings "
-            "are copied into the shipped database. Whether that output is a "
-            "derived work was never decided. A real analyser retires both "
-            "problems."
+            "Split text without grammar, so it could not tell 怒る = おこる "
+            "from いかる, read 君 as the suffix くん and 人 as the counter にん. "
+            "Janome replaced it, which settled the open question with it: its "
+            "readings were copied into the shipped database and whether that "
+            "output was a derived work was never decided. Credit stays because "
+            "published releases were built from it."
         ),
     ),
     Source(
@@ -203,15 +204,18 @@ SOURCES: list[Source] = [
         licence_url="https://www.apache.org/licenses/LICENSE-2.0",
         reach=Reach.DERIVED,
         status=Status.ACTIVE,
-        provides=["which words a sentence contains, and the lemma of an inflected form"],
+        provides=[
+            "which words a sentence contains, the lemma of an inflected form, "
+            "and the furigana over every kanji"
+        ],
         credited=True,
         credit_line="Sentences analysed with Janome, Apache-2.0.",
         note=(
             "Decides whether a word really occurs in a sentence. A substring "
             "test could not: 反対投票多数。answered to 反, 票 and 数, none of "
             "which occur in it as words, and 食べる never matched 食べました. "
-            "It bundles IPADIC, whose readings reach the database only through "
-            "the sentences it selects."
+            "It bundles IPADIC, whose readings reach the database as the "
+            "furigana over every example sentence."
         ),
     ),
     Source(

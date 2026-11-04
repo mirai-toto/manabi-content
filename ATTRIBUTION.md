@@ -14,8 +14,8 @@ it. A source that is not in this table is not used; the registry in
 | [Tatoeba](https://tatoeba.org/en/downloads) | example sentences, sentence translations | CC BY 2.0 | ships to users | yes |
 | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
 | [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
-| [pykakasi](https://codeberg.org/miurahr/pykakasi) (to remove) | furigana for every sentence | GPL-3.0-or-later | derived output ships, source does not | yes |
-| [Janome](https://mocobeta.github.io/janome/en/) | which words a sentence contains, and the lemma of an inflected form | Apache-2.0 | derived output ships, source does not | yes |
+| [pykakasi](https://codeberg.org/miurahr/pykakasi) (retired, credit still owed) | furigana, until schema 27 | GPL-3.0-or-later | derived output ships, source does not | yes |
+| [Janome](https://mocobeta.github.io/janome/en/) | which words a sentence contains, the lemma of an inflected form, and the furigana over every kanji | Apache-2.0 | derived output ships, source does not | yes |
 | [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | the frequency order the whole word list is cut on, the five coverage bands, a share of running Japanese per study group of thirty words | Credited to NINJAL; see their site for terms | derived output ships, source does not | yes |
 
 ## Notes per source
@@ -40,10 +40,10 @@ The roster now comes from JMdict's own `common` entries and the difficulty is co
 The credit is still owed. Every release up to v22.1 was built from it, uncredited, and removing it does not change that.
 
 **pykakasi**  
-Splits text without grammar, so it cannot tell 今日 = きょう from こんにち. Open question: it embeds a dictionary, and its readings are copied into the shipped database. Whether that output is a derived work was never decided. A real analyser retires both problems.
+Split text without grammar, so it could not tell 怒る = おこる from いかる, read 君 as the suffix くん and 人 as the counter にん. Janome replaced it, which settled the open question with it: its readings were copied into the shipped database and whether that output was a derived work was never decided. Credit stays because published releases were built from it.
 
 **Janome**  
-Decides whether a word really occurs in a sentence. A substring test could not: 反対投票多数。answered to 反, 票 and 数, none of which occur in it as words, and 食べる never matched 食べました. It bundles IPADIC, whose readings reach the database only through the sentences it selects.
+Decides whether a word really occurs in a sentence. A substring test could not: 反対投票多数。answered to 反, 票 and 数, none of which occur in it as words, and 食べる never matched 食べました. It bundles IPADIC, whose readings reach the database as the furigana over every example sentence.
 
 **BCCWJ word frequency lists, NINJAL**  
 The primary frequency signal. JMdict's own bands come from a newspaper corpus, which under-ranks the words a learner meets first: 食べる sits in band 25 while 私 is band 1. BCCWJ counts six registers separately — library books, published books, magazines, newspapers, Q&A, blogs — and summing them puts 食べる at rank 110. Keyed on UniDic lemmas, which are written in kanji even where nobody writes them that way — する is filed under 為る — so the join matches our reading as well as our spelling and gives each corpus row to a single word. It covers 14,509 of 22,595 common JMdict entries, which account for 77.8% of the corpus by token. JMdict's bands cover the rest.

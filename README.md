@@ -75,6 +75,10 @@ levels at once — went with it.
 
 These are measured, not guessed.
 
+- **何 is read by position, not by grammar.** The analyser carries one reading
+  per entry and offers なに, so 何ですか, 何人 and 何時 are corrected to なん by
+  the character that follows. 何で is なんで or なにで depending on what is
+  meant, and is left alone.
 - **A split compound falls back to a substring.** Sentences are matched by
   tokenising them, so a word has to really occur in one to be an example of it.
   The tokeniser splits numbers and counters, though — 二十 is 二 plus 十 — and

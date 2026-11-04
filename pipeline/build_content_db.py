@@ -23,8 +23,8 @@ import sys
 import tarfile
 import urllib.request
 from collections import defaultdict
+from typing import Final
 
-import pykakasi
 from janome.tokenizer import Tokenizer
 from sources import download_url
 
@@ -45,7 +45,6 @@ def _schema_version() -> int:
         raise SystemExit(f"{SCHEMA_VERSION_PATH} must hold a number, found {raw!r}")
     return int(raw)
 
-_kks = pykakasi.kakasi()
 _tokenizer = Tokenizer()
 
 
@@ -123,20 +122,50 @@ def _annotate_mixed(orig: str, hira: str) -> str:
     return result
 
 
+# 何 is read なん before a counter and before だ / です / の, and なに on its
+# own. IPADIC carries one reading per entry and offers ナニ, so 何ですか came
+# out なにですか. Only the unambiguous positions are corrected: 何で is なんで
+# or なにで depending on what is meant, and 何か is なにか, so neither is listed.
+_NAN_COUNTERS: Final[frozenset[str]] = frozenset(
+    "人時年月日回個番歳台冊枚度名秒分円階"
+)
+_NAN_FOLLOWERS: Final[tuple[str, ...]] = ("だ", "です", "でしょ", "の")
+
+
+def _nan_before(following: str) -> bool:
+    """Whether 何 followed by `following` is read なん rather than なに."""
+    if not following:
+        return False
+    if following[0] in _NAN_COUNTERS:
+        return True
+    return following.startswith(_NAN_FOLLOWERS)
+
+
 def _annotate(text: str) -> str:
-    """Return text with kanji groups annotated as {kanji|reading}."""
+    """Return text with kanji groups annotated as {kanji|reading}.
+
+    Readings come from the analyser, which reads the sentence rather than
+    guessing from the characters. That is the whole difference: 怒ってる is
+    おこ and not いか, 君は is きみ and not the suffix くん, 人だ is ひと and not
+    the counter にん, and 今一人 stays 今 + 一人 instead of being read as the
+    word 今一.
+    """
     if not text:
         return ""
     out = ""
-    for item in _kks.convert(text):
-        orig: str = item["orig"]
-        hira: str = item["hira"]
+    tokens = list(_tokenizer.tokenize(text))
+    for index, token in enumerate(tokens):
+        orig: str = token.surface
+        hira: str = _token_reading(token)
+        if orig == "何" and hira == "なに":
+            following = tokens[index + 1].surface if index + 1 < len(tokens) else ""
+            if _nan_before(following):
+                hira = "なん"
         has_kanji = any("一" <= c <= "鿿" for c in orig)
         if not has_kanji or not hira or hira == orig:
             out += orig
             continue
-        has_kana = any(_is_kana(c) for c in orig)
-        if has_kana:
+        if any(_is_kana(c) for c in orig):
             # Mixed kanji+kana morpheme: split at kana anchor points so each
             # kanji group gets its own {kanji|reading} annotation. This avoids
             # the old {whole-compound|reading} form that straddled word
@@ -145,6 +174,7 @@ def _annotate(text: str) -> str:
         else:
             out += "{" + orig + "|" + hira + "}"
     return out
+
 
 def _token_reading(token) -> str:
     """A token's reading in hiragana, or "" when the dictionary has none."""
