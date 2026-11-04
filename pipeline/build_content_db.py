@@ -349,8 +349,9 @@ def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
         meanings = v["meanings"]
 
         cur = db.execute(
-            "INSERT INTO vocabulary_entries (word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, vocabulary_level, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO vocabulary_entries (jmdict_id, word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, vocabulary_level, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
+                v["jmdictId"],
                 v["word"], v["reading"], meanings.get("en", ""), v["pos"],
                 v.get("freqBand"), v["difficulty"], v["difficultySource"],
                 v["vocabularyLevel"], v["groupIndex"],

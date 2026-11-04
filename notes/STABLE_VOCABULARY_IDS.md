@@ -36,13 +36,14 @@ purpose is surviving releases. The pipeline already reads it: every roster entry
 holds `jmdictId`, and `vocabulary_senses` is keyed on it. It is simply not
 carried into the database's own `vocabulary_entries`.
 
-- [ ] Add `jmdict_id` to `vocabulary_entries`, populated from the roster
-- [ ] Migration mapping existing `srs_cards.item_id` to it, via the current
-      `(word, reading)` pair — the last release where that pair still resolves
-- [ ] Do the same for `progress_entries`, which has the same keying problem
-- [ ] Ship it alone, verify progress survives a content update, and only then
-      change the roster again
+- [x] `jmdict_id` on `vocabulary_entries`, populated from the roster — schema 29
+- [x] A row now answers to both keys, and the remap takes the first that
+      resolves, so the JMdict id wins where both databases have it and the
+      spelling still carries an upgrade from before 29
+- [x] `progress_entries` goes through the same remap, so it is covered too
+- [ ] Verify on a real device that history survives the 28 → 29 update
 
-This is a schema change, so it needs a matching content release. It is also the
-only one of these with a risk of losing user data, which is the argument for
-doing it before the next roster change rather than after.
+Shipped in schema 29. The keys are ordered, not swapped: an old database has
+only `(word, reading)` to offer, so that is what the upgrade into 29 matches on,
+and every upgrade after it matches on the id. `vocabulary_identity_test.dart`
+covers both directions, including the case that used to fail.
