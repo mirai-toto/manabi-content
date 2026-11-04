@@ -358,10 +358,6 @@ def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
         )
         vocabulary_id: int = cur.lastrowid
         db.executemany(
-            "INSERT OR REPLACE INTO vocabulary_translations VALUES (?, ?, ?)",
-            [(vocabulary_id, locale, meaning) for locale, meaning in meanings.items()],
-        )
-        db.executemany(
             "INSERT OR REPLACE INTO vocabulary_senses "
             "(vocabulary_id, locale, position, glosses, note, kind) "
             "VALUES (?, ?, ?, ?, ?, ?)",
