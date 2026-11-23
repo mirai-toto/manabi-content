@@ -4,74 +4,99 @@ How the content is owned, how it changes, and how the pipeline is held to
 that. Written 2026-11-23. This is the direction; "Status" at the end says what
 exists today.
 
+## The database is the source of truth
+
+`manabi_do_content.db` is committed and versioned. It is not rebuilt from
+scratch: scripts change it in place, and it can be opened and edited directly.
+
+- The **schema is fixed** and owned here. Sources are imported into it; they
+  never decide its shape.
+- The **sync** pulls changes from the sources and writes them into the
+  database, following the ownership rules below.
+- Pull requests review the **scripts and overrides**, not the data. The
+  database rides along as a binary; a readable diff is available locally
+  (`git diff` through `sqlite3`) and from the diff report.
+
+Binary rather than text, on purpose: the problem to solve is seeing and
+editing the data, and a database opens in a browser or an SQLite editor. Text
+files would only win at reviewing data in pull requests, which is not wanted.
+
 ## Three kinds of content
 
 Every value in the database belongs to exactly one of these.
 
 | Kind | What | Owner | Changes when |
 | --- | --- | --- | --- |
-| **Facts** | What a dictionary or corpus says: meanings, readings, translations, kanji data, sentences, stroke drawings | The sources | We choose to upgrade a source |
+| **Facts** | What a dictionary or corpus says: meanings, readings, translations, kanji data, sentences, stroke drawings | The sources | The sync runs |
 | **Curriculum** | Our teaching choices: which words, their level, their group, their order, which sentences illustrate a word | Us | We edit it |
-| **Authored** | Grammar lessons and exercises, kana | Us | We edit it |
+| **Authored** | Grammar lessons and exercises, kana | Us | We edit their files |
 
 The question to ask about any value: *if a source changed tomorrow, should this
 change with it?* Yes means fact. No means curriculum.
 
-## Facts: derived from pinned sources
+## Facts: written by the sync
 
-- Facts are always derived, never hand-maintained. JMdict and Tatoeba fix
+- Facts come from the sources, never from hand edits. JMdict and Tatoeba fix
   errors continuously, and 12,000 words in seven languages is not something
   one person can maintain.
-- Every source is pinned to a version and a checksum. A build uses the same
-  inputs every time; upgrading a source is a deliberate one-line change,
-  reviewed through the diff report.
-- A source that is wrong for **one** value gets an override, keyed on a stable
-  id. A source that is wrong for **a class** of values gets a rule fix.
+- Every source is pinned to a version and a checksum. Upgrading one is a
+  deliberate one-line change, followed by a sync and a look at the diff
+  report.
+- The sync overwrites fact columns, so a hand edit to a fact is lost. A source
+  wrong for **one** value gets an override; wrong for **a class** of values, a
+  rule fix in the sync.
 
-## Curriculum: generated once, then owned
+## Curriculum: edited directly
 
 - The rules (roster, difficulty, levels, groups) produced the current
-  curriculum. From now on it is committed data that we own, not build output.
-- A source upgrade never moves the curriculum on its own. The pipeline
-  *proposes* changes (new candidate words, words whose score would change
-  level, words gone from JMdict) and we accept or reject them.
+  curriculum once. From now on it is ours, and the sync never writes it.
+- A curriculum fix is a direct edit in the database: テレビ in the wrong level
+  is one cell.
+- The sync *proposes* curriculum changes and applies none: new candidate words,
+  words whose score would put them in another level, words gone from JMdict.
+  We accept or reject each one.
 - Reason: a learner's group should not reshuffle because a dictionary changed.
   Review history follows a word by its id; the place it is taught in should be
   as stable.
-- A curriculum fix is a direct edit: テレビ in the wrong level is one line.
+
+## Authored: files, loaded into the database
+
+- Grammar and kana stay in `content/` as JSON, edited by hand and reviewed in
+  pull requests like code. A load step writes them into their tables.
 
 ## Overrides
+
+Corrections to facts, as data files, not scripts.
 
 - Small committed files, one per table, keyed on stable ids (`jmdict_id`,
   kanji code point, Tatoeba sentence id). Each entry holds only the fields to
   replace, and a short reason.
-- Applied last in the build, so they survive every source upgrade.
-- The build fails when an override's key no longer exists, so a stale
+- Re-applied after every sync, so they survive source upgrades.
+- The sync fails when an override's key no longer exists, so a stale
   correction cannot silently stop applying.
 - If a file grows past a page, a rule is wrong. Fix the rule.
 
 ## The pipeline
 
-- **Python, plain scripts.** No orchestration framework; one entry point,
-  `pipeline/generate.py`.
-- **Steps with one job each**, each reading only the previous step's output:
-  fetch (sources → `data/`), facts (→ `content/`), build (→ the database).
-- **Checks after the build.** Rules that must hold, failing the build when
-  one breaks: every word has an English meaning, every curriculum word exists
-  in its source, no duplicate `(word, reading)`, every full group has 30
-  words, every override applies.
-- **A diff report** between two builds: words added, removed or moved, meanings
-  changed, sentences gained or lost. Read before every release.
-- **Browsable output.** The built database can be opened in a browser to look
-  at any table, so a question about the data is answered by looking, not by
-  reading code.
-- **Release tools stay out of the build.** Schema check, attribution and
-  release notes live apart from the steps that make the data.
+- **Python, plain scripts.** No orchestration framework.
+- **Steps with one job each:** fetch (pinned sources → `data/`), sync (facts
+  → the database, then overrides), load (authored files → the database),
+  propose (curriculum suggestions), check.
+- **Checks after every change.** Rules that must hold, failing loudly when one
+  breaks: every word has an English meaning, every curriculum word exists in
+  its source, no duplicate `(word, reading)`, every full group has 30 words,
+  every override applies.
+- **A diff report** between two versions of the database: words added, removed
+  or moved, meanings changed, sentences gained or lost.
+- **Browsable.** One command opens the database in a browser (Datasette), so a
+  question about the data is answered by looking, not by reading code.
+- **Release tools stay apart.** Schema check, attribution and release notes do
+  not change the data.
 
 ## Stable keys
 
-Anything a correction, a curriculum entry or the app's user data points at
-needs an id that survives a rebuild. Row ids do not.
+Anything an override, a curriculum entry or the app's user data points at
+needs an id that survives a sync. Row ids do not.
 
 | Thing | Key |
 | --- | --- |
@@ -82,22 +107,33 @@ needs an id that survives a rebuild. Row ids do not.
 
 ## Do not
 
-- Edit generated JSON by hand: the next sync overwrites it.
-- Edit the built database: the next build overwrites it.
+- Edit a fact in the database by hand: the next sync overwrites it. Use an
+  override.
 - Write a script to fix one value: use an override.
 - Write a rule that exists to catch one case: use an override.
-- Let a source upgrade change the curriculum without a review.
+- Let the sync change the curriculum: it proposes, we decide.
+- Let a source decide the schema.
+
+## Size
+
+The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
+100 MB; move it to Git LFS before it nears 50.
 
 ## Status
 
 | Piece | Today |
 | --- | --- |
-| Facts derived from sources | Yes |
+| Database committed and versioned | No: rebuilt from scratch, published as a release asset |
+| Schema owned here | No: the app owns `schema.drift`, this repo keeps a copy |
 | Sources pinned | No: `sources.py` lists URLs, not versions |
+| Sync writes into the database | No: it writes generated JSON in `content/`, then a build makes a new database |
 | Curriculum owned | No: regenerated by every `--sync` |
 | Overrides | No: designed in `notes/CORRECTING_CONTENT.md` |
-| One job per step | No: `sync_content.py` and `build_content_db.py` do several |
-| Checks after the build | Partly: schema and attribution only |
+| Checks | Partly: schema and attribution only |
 | Diff report | No |
-| Browsable output | No |
+| Browsable | No |
 | Stable keys | Kanji, words and lessons yes; sentences no |
+
+Once the database is the source of truth, the generated JSON in `content/`
+(`vocabulary.json`, `senses.json`, `coverage.json`, `kanji_n*.json`) has no
+reason to exist.
