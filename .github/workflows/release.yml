@@ -90,12 +90,13 @@ jobs:
 
       - name: Write the release notes
         run: |
-          args=""
-          if [ -f previous/manabi_do_content.db ]; then
-            args="--against previous/manabi_do_content.db"
-          fi
           {
-            python3 pipeline/release_notes.py dist/manabi_do_content.db $args
+            python3 pipeline/release_notes.py dist/manabi_do_content.db
+            # What changed since the previous release, matched on stable keys.
+            if [ -f previous/manabi_do_content.db ]; then
+              echo
+              python3 tools/diff.py previous/manabi_do_content.db dist/manabi_do_content.db
+            fi
             echo
             echo "---"
             echo

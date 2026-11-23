@@ -56,10 +56,13 @@ gave us.
 tools/setup.sh     # once per clone: Python env, readable database diffs
 tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:8001
 tools/check.py     # the rules the database must hold; fails when one breaks
+tools/diff.py      # what changed since the last commit, in words: words moved, meanings, sentences…
 ```
 
-`git diff` and `git log -p` show a database change as SQL rows, through
-`sqlite3 .dump`. GitHub still shows it as a binary file.
+`tools/diff.py dist/manabi_do_content.db` compares a fresh build with `db/`;
+`tools/diff.py old.db new.db` compares any two. Release notes include it against
+the previous release. For the raw rows, `git diff` shows a database change as
+SQL through `sqlite3 .dump`; GitHub still shows it as a binary file.
 
 `db/manabi_do_content.db` started as release v29.0, committed as is. The
 pipeline does not write to it yet: it builds a new database in `dist/`. To take
