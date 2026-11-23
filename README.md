@@ -101,6 +101,22 @@ Accepted, measured, and not planned to change. Faults to fix live in
   adds coverage up. 88 of the 401 study groups, holding 2,640 words, have no
   measurable share for this reason.
 
+## Protecting main
+
+`.github/repository-rulesets/main-ruleset.json` seals `main`: no deletion, no
+force push, changes through pull requests only, and no one can bypass it.
+Release tags are not branches, so the release workflow is unaffected.
+
+GitHub only enforces rulesets on a private repository with a paid plan, so it
+is not applied yet. Apply it once the repository is public:
+
+```bash
+gh api -X POST repos/mirai-toto/manabi-content/rulesets \
+  --input .github/repository-rulesets/main-ruleset.json
+```
+
+Add a `required_status_checks` rule once a CI workflow runs on pull requests.
+
 ## Releasing a database
 
 Tag `v<schema>.<revision>` and push the tag. The workflow builds, checksums,
