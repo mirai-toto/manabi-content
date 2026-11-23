@@ -41,8 +41,13 @@ tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:80
 `git diff` and `git log -p` show a database change as SQL rows, through
 `sqlite3 .dump`. GitHub still shows it as a binary file.
 
-`db/manabi_do_content.db` is release v29.0, committed as is. The pipeline does
-not write to it yet: it still builds a new database in `dist/`.
+`db/manabi_do_content.db` started as release v29.0, committed as is. The
+pipeline does not write to it yet: it builds a new database in `dist/`. To take
+a build, copy it over and commit:
+
+```bash
+cp dist/manabi_do_content.db db/ && git diff --stat
+```
 
 ## The schema is shared, so check it
 
@@ -134,8 +139,9 @@ Add a `required_status_checks` rule once a CI workflow runs on pull requests.
 
 ## Releasing a database
 
-Tag `v<schema>.<revision>` and push the tag. The workflow builds, checksums,
-writes the notes and publishes.
+Tag `v<schema>.<revision>` and push the tag. The workflow publishes the
+committed `db/manabi_do_content.db` as is, with a checksum and notes. It builds
+nothing, so what ships is exactly what was committed.
 
 ```bash
 git tag v27.1 && git push origin v27.1
@@ -146,12 +152,13 @@ git tag v27.1 && git push origin v27.1
 1. **The schema changed.** The app must ship a matching update.
 2. **The content changed and users should get it.** New revision.
 
-**Do not cut a release for anything else.** `generate.py` writes to `dist/`,
-and git ignores `dist/`. Rebuild as many times as you want while you tune a
-score. Nothing leaves your machine until you tag.
+**Do not cut a release for anything else.** Rebuild in `dist/` as often as
+you want while you tune a score; nothing ships until it is committed to `db/`
+and tagged.
 
 The workflow refuses a tag whose schema number does not match
-`schema/version.txt`, and it refuses a stale `ATTRIBUTION.md`.
+`schema/version.txt` or the database's own `user_version`, a stale
+`ATTRIBUTION.md`, and a database with a table emptied.
 
 The app pins one tag and one checksum in `manabi_do/content.lock` and fetches
 the asset with `scripts/content/fetch_content.sh`.
