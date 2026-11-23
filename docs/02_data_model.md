@@ -1,0 +1,179 @@
+# Data model
+
+What `manabi_do_content.db` holds, where each value comes from, and the rule
+that builds it. Schema 29. The tables are defined in `schema/content.drift`, a
+copy of the app's `schema.drift`; this doc explains them, it does not replace
+them.
+
+## Build flow
+
+```
+JMdict, KANJIDIC2, kanji-data, BCCWJ, KanjiVG   →  pipeline/sync_content.py
+                                                →  content/*.json (committed)
+content/*.json + Tatoeba                        →  pipeline/build_content_db.py
+                                                →  dist/manabi_do_content.db
+```
+
+Two kinds of JSON live in `content/`:
+
+- **Generated:** `vocabulary/*.json` and `characters/kanji_n*.json`. Committed,
+  but the next `--sync` overwrites them. Fix the rule, not the file.
+- **Authored:** `characters/kana.json` and `grammar/`. Edited by hand.
+
+## Kanji
+
+### `kanjis`
+
+The 2,211 kanji with a JLPT level: N5 79, N4 166, N3 367, N2 367, N1 1232.
+
+| Column | Source | Rule |
+| --- | --- | --- |
+| `id` | — | The character's Unicode code point. Stable across builds. |
+| `character` | kanji-data | |
+| `jlpt_level` | kanji-data `jlpt_new` | `N5`–`N1`. A kanji without one is not in the table. |
+| `meaning` | KANJIDIC2 | English meanings joined with `, `. |
+| `on_reading`, `kun_reading` | KANJIDIC2 | Joined with `、`. |
+| `grade` | KANJIDIC2 `misc/grade` | School year taught; null if not ranked. |
+| `freq` | KANJIDIC2 `misc/freq` | Newspaper rank 1–2501; null if not ranked. |
+| `svg` | KanjiVG | `content/characters/kanji_svg/<hex id>.svg`, embedded. Null if the file is missing. |
+
+### `kanji_translations`
+
+One row per kanji per language: `(kanji_id, locale, meaning)`. Locales are
+2-letter (`en`, `fr`, `de`…). English is duplicated here and in
+`kanjis.meaning`.
+
+## Kana
+
+### `kanas`
+
+From `content/characters/kana.json`, static. One row per hiragana and katakana.
+
+| Column | Meaning |
+| --- | --- |
+| `type` | `hiragana` or `katakana` |
+| `row` | Row label in the grid (`Vowels`, `K`, `S`…) |
+| `kana_group` | Section of the grid: `gojuuon` or `dakuten` |
+| `slot` | Column in the row; empty cells are skipped, so gaps keep their slot |
+
+## Vocabulary
+
+### `vocabulary_entries`
+
+12,000 words chosen from JMdict's `common` entries (22,649), cut by computed
+difficulty (`ROSTER_LIMIT` in `sync_content.py`).
+
+| Column | Source | Rule |
+| --- | --- | --- |
+| `id` | — | Autoincrement. **Moves between builds**; never key user data on it alone. |
+| `jmdict_id` | JMdict `ent_seq` | Stable. The key review history follows (with `(word, reading)` as fallback). |
+| `word` | JMdict | Kanji form only if JMdict marks that form common and the first sense isn't tagged `uk`; otherwise kana. A homograph collision writes the rarer word in kanji. |
+| `reading` | JMdict | Kana. |
+| `meaning` | JMdict | Every English gloss of every sense, joined with `; `. For search and one-line rows only. |
+| `part_of_speech` | JMdict | The first JMdict code that maps to a plain name (`noun`, `verb`…), else the raw code. |
+| `freq_band` | raw JMdict `nfXX` | 1–48 newspaper band, 49 = on a common list without a band, null = no evidence. |
+| `difficulty` | computed | 0–1000. Frequency (BCCWJ rank, else JMdict band) ~half, hardest kanji's school grade ~a third, kanji count the rest, plus a penalty for suffixes/particles/counters. `difficulty.py`. |
+| `difficulty_source` | computed | Which inputs fed the score, e.g. `bccwj_rank+kanjidic_grade+length`. |
+| `vocabulary_level` | computed | 1–5 by position in frequency order: first 750, then to 2,000, 4,000, 7,500, rest. Words with no measured rank all go to 5. |
+| `group_index` | computed | Group of 30 inside the level, 1-based. Study order. |
+
+Words with digits (`３０`, `１月`) are excluded. Of two kana homographs
+(コート "coat"/"court"), the lowest JMdict id keeps the form and the other is
+dropped (37 words).
+
+### `vocabulary_senses`
+
+A word's meanings as JMdict groups them, from `content/vocabulary/senses.json`.
+
+| Column | Rule |
+| --- | --- |
+| `vocabulary_id`, `locale`, `position` | Key. `position` counts per language, from 1. |
+| `glosses` | That sense's glosses in that language. |
+| `note` | JMdict `info`, verbatim. |
+| `kind` | `vt` / `vi` from that sense's own part of speech, else empty. |
+
+### `vocabulary_kanji`
+
+Which kanji a word is written with: one row per distinct kanji, `position` =
+first index in `word`. Only kanji present in `kanjis` are linked, so a word
+with a non-JLPT kanji (誰 is not linked) has fewer rows than kanji.
+
+### `coverage_groups`
+
+From `content/vocabulary/coverage.json`. What each group of 30 buys:
+`(vocabulary_level, group_index, word_count, corpus_share)`.
+`corpus_share` is the group's share of BCCWJ tokens. 0 for groups whose words
+the corpus can't attribute (mostly level 5), which is why the app says "at
+least". Per-word counts never leave the build machine (NINJAL licence).
+
+## Sentences
+
+### `sentences`
+
+Example sentences from Tatoeba, up to 3 per word. 1,181 words have none.
+
+| Column | Rule |
+| --- | --- |
+| `japanese` | Tatoeba text, at most 40 characters, with an English translation. |
+| `vocabulary_id`, `target_word` | The word it illustrates. A sentence matched by two words is stored twice. |
+| `furigana` | `{kanji\|reading}` markup from Janome over the whole sentence. 何 is corrected to なん before counters and だ/です/の. |
+| `furigana_before`, `furigana_after` | Never filled by the build (always null). |
+
+**Matching:** every usable sentence is tokenised once with Janome and indexed
+by surface, base form and (surface, reading). A word takes sentences matching
+its `(word, reading)`, else its spelling (which catches inflections). Words of
+2+ characters the tokeniser never emits whole (二十) fall back to a substring
+search. Candidates are ranked by number of translated languages, then by
+length.
+
+**Not stored:** which other words a sentence contains. Only the target word is
+linked.
+
+### `sentence_translations`
+
+`(sentence_id, locale, translation)`, one per language Tatoeba has, among
+`eng fra deu spa ita por rus`. **Locales are 3-letter here**, unlike every other
+table. English is always present.
+
+## Grammar
+
+### `grammar_lessons`
+
+From `content/grammar/`: `levels.json` → index files → `<path>.<locale>.json`.
+One row per lesson per locale that has a file; English always.
+
+| Column | Rule |
+| --- | --- |
+| `level` | `id` from `levels.json` (`basics`, `n5`…). |
+| `path` | Lesson file path without locale, the stable key. |
+| `theme_name`, `theme_description` | Empty for levels without themes. |
+| `chapter`, `title` | Localised from the index and lesson. |
+| `blocks_json` | The lesson's `blocks` array, verbatim. |
+| `order_index` | Position in its chapter. |
+| `difficulty` | From the index item, default 1. |
+
+### `grammar_exercises`
+
+From every `*.exercises.json` outside `basics/`: `(lesson_path, order_index,
+type, data_json)`, `data_json` being the exercise object verbatim. Not
+localised.
+
+## Empty tables
+
+Created by the shared schema, never filled by the build:
+
+- **User data**, filled on the device: `srs_cards`, `progress_entries`,
+  `grammar_lesson_progress`, `grammar_lesson_starts`,
+  `grammar_chapter_unlocks`. Keyed on `(item_type, item_id)` or lesson path;
+  the app remaps vocabulary ids through `jmdict_id` on a content update.
+- **`exercises`**: unused by both the pipeline and the app.
+
+## Keys at a glance
+
+| Thing | Stable key | Unstable |
+| --- | --- | --- |
+| Kanji | `kanjis.id` (code point) | — |
+| Word | `jmdict_id` | `vocabulary_entries.id` |
+| Sentence | none | `sentences.id` |
+| Grammar lesson | `path` | `grammar_lessons.id` |
+| Kana | `character` | `kanas.id` |
