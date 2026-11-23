@@ -3,19 +3,16 @@
 
 Steps (run from the repo root):
   1. (--sync)         Re-seed content/characters/ and content/vocabulary/ from online sources
-  2. (--translations) Refresh multilingual meanings on existing entries
-  3. Download missing KanjiVG SVGs into data/kanji_svg/
-  4. Build dist/manabi_do_content.db
+  2. Download missing KanjiVG SVGs into content/characters/kanji_svg/
+  3. Build dist/manabi_do_content.db
 
 Usage:
-    python3 pipeline/generate.py [--no-sentences] [--sync [--force]] [--translations]
+    python3 pipeline/generate.py [--no-sentences] [--sync [--force]]
 
 Flags:
     --no-sentences   Skip Tatoeba sentence import (much faster, good for grammar/kanji edits)
     --sync           Re-seed the kanji and vocabulary JSON from JMdict, KANJIDIC2,\n                     kanji-data and BCCWJ before building
     --force          With --sync: re-download source files even if already cached in data/
-    --translations   Refresh multilingual meanings from JMdict/KANJIDIC2 before building
-                     Requires data/jmdict.json and data/kanjidic2.xml (see content/README.md)
 """
 
 import argparse
@@ -61,11 +58,6 @@ def main() -> None:
         action="store_true",
         help="With --sync: re-download source files even if already cached",
     )
-    parser.add_argument(
-        "--translations",
-        action="store_true",
-        help="Refresh multilingual meanings from JMdict/KANJIDIC2 before building",
-    )
     args = parser.parse_args()
 
     if args.sync:
@@ -73,9 +65,6 @@ def main() -> None:
         if args.force:
             sync_cmd.append("--force")
         run(sync_cmd)
-
-    if args.translations:
-        run([sys.executable, str(HERE / "gen_translations.py")])
 
     run([sys.executable, str(HERE / "download_kanjivg.py")])
 

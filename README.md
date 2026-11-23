@@ -25,10 +25,9 @@ python3 pipeline/generate.py --sync          # download sources, rebuild everyth
 python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence import
 ```
 
-`generate.py` runs the four steps in order: `sync_content.py` re-seeds the JSON
-from the online sources, `gen_translations.py` refreshes the other languages,
-`download_kanjivg.py` fetches missing stroke drawings, and
-`build_content_db.py` writes the database.
+`generate.py` runs the three steps in order: `sync_content.py` re-seeds the
+JSON from the online sources, in every language, `download_kanjivg.py` fetches
+missing stroke drawings, and `build_content_db.py` writes the database.
 
 ## The schema is shared, so check it
 
