@@ -82,21 +82,11 @@ Scoring a sentence by its hardest word would throw away good exercises for a
 word the learner is ready for. The surrounding text stays readable regardless:
 every sentence ships with furigana over each kanji and a translation a tap away.
 
-## Known faults in the current data
+## Known limits
 
-These are measured, not guessed.
+Accepted, measured, and not planned to change. Faults to fix live in
+`docs/03_backlog.md`.
 
-- **何 is read by position, not by grammar.** The analyser carries one reading
-  per entry and offers なに, so 何ですか, 何人 and 何時 are corrected to なん by
-  the character that follows. 何で is なんで or なにで depending on what is
-  meant, and is left alone.
-- **A split compound falls back to a substring.** Sentences are matched by
-  tokenising them, so a word has to really occur in one to be an example of it.
-  The tokeniser splits numbers and counters, though — 二十 is 二 plus 十 — and
-  those words fall back to a plain substring test, which lets 二十 take a
-  sentence about 二十五. The fallback is limited to words of two characters or
-  more, because a single character matching a fragment is the whole reason the
-  substring test was retired.
 - **Only English is guaranteed.** A sentence is imported if it has an English
   translation, and the others come along when Tatoeba has them: French reaches
   42.6% of imported sentences, German 51.7%, Russian 33.0%, Spanish 36.3%,
@@ -104,19 +94,12 @@ These are measured, not guessed.
   given sentence is shown the English. Examples are ranked by how many
   languages they carry for this reason, so the gap is as small as the corpus
   allows rather than as small as the shortest match allowed.
-- **1,181 of the 12,000 words have no example sentence**, and the rest are
-  capped at three.
 - **8,086 of the 22,595 candidate words never match the corpus.** Mostly
   phrases UniDic splits into pieces — お願いします — and compounds counted in
   parts, like お菓子 as お plus 菓子. They keep their place on JMdict's evidence
   and carry no measurable share, which is why the app says "at least" when it
   adds coverage up. 88 of the 401 study groups, holding 2,640 words, have no
   measurable share for this reason.
-- **37 words lose their place to a homograph.** Two words can want the same
-  written form; the rarer one is written in its kanji instead, which separates
-  17 of them. The rest are kana on both sides — コート is both "coat" and
-  "court" — and Japanese really does write those the same, so one of each pair
-  is dropped and the lowest JMdict id keeps the form.
 
 ## Releasing a database
 

@@ -1,5 +1,45 @@
 # Backlog
 
+## Data faults
+
+Measured faults in the current data, moved from the README. Accepted limits
+stay there.
+
+### 何 is read by position, not by grammar
+
+The analyser (Janome, IPADIC) gives 何 one reading, なに. The build corrects it
+to なん before a counter and before だ, です, でしょ, の (何人, 何時, 何ですか).
+何で is なんで or なにで depending on meaning and is left alone.
+
+Idea: an analyser that reads by grammar (SudachiPy or UniDic-based) instead of
+a character list.
+
+### A split compound falls back to a substring
+
+Sentences are matched by tokenising them, but the tokeniser splits numbers and
+counters (二十 is 二 plus 十). Those words fall back to a plain substring test,
+so 二十 takes a sentence about 二十五. Limited to words of 2+ characters.
+
+Idea: Tatoeba's `jpn_indices`, which links sentences to the dictionary words
+they contain, decided by people rather than a tokeniser.
+
+### 1,181 words have no example sentence
+
+Out of 12,000; the rest are capped at three.
+
+Ideas: Tatoeba's `jpn_indices`; relaxing the 40-character limit for words
+that have nothing shorter.
+
+### 37 words lose their place to a homograph
+
+Two words can want the same written form. The rarer one is written in kanji
+instead, which separates 17. The other 20 are kana on both sides (コート is both
+"coat" and "court"), and the one with the higher JMdict id is dropped.
+
+Idea: keep both. Since schema 29 a word is keyed on `jmdict_id`, so two rows
+with the same `(word, reading)` no longer collide in review history once the
+app stops falling back to the spelling.
+
 ## Potential improvements
 
 Ideas worth keeping, not planned yet.
