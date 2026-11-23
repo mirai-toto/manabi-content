@@ -7,9 +7,6 @@ Run from the repo root:
 Commit the output file. The app copies it on first install — no runtime
 parsing or seeding loop.
 
-To add multilingual translations, run pipeline/gen_translations.py first,
-then re-run this script.
-
 Sentence exercises use Tatoeba (CC BY 2.0, tatoeba.org). The script
 downloads and caches the required dump files in data/tatoeba/ on first
 run (~60 MB total). Pass --no-sentences to skip the sentence step.

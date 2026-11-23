@@ -70,23 +70,6 @@ python3 pipeline/generate.py --no-sentences  # skip Tatoeba — faster, good for
 
 ---
 
-## Refresh multilingual meanings
-
-`pipeline/gen_translations.py` enriches **existing** entries in `content/characters/kanji_n*.json` and `content/vocabulary/vocabulary.json` with multilingual meanings from JMdict and KANJIDIC2. It does not create or remove entries.
-
-```bash
-python3 pipeline/generate.py --translations [--no-sentences]
-```
-
-This requires `data/jmdict.json` and `data/kanjidic2.xml` — they are downloaded automatically when running `--sync`. If you want to run translations without a full sync, place them manually:
-
-| File                 | Source                                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data/jmdict.json`   | [jmdict-simplified releases](https://github.com/scriptin/jmdict-simplified/releases) — download `jmdict-all-*.json.zip`, extract and rename |
-| `data/kanjidic2.xml` | [EDRDG](https://www.edrdg.org/kanjidic/kanjidic2.xml.gz) — decompress the `.gz`                                                             |
-
----
-
 ## Refresh kanji SVGs
 
 Downloads missing SVGs from KanjiVG into `content/characters/kanji_svg/`. Already-present files are skipped. `pipeline/generate.py` calls this automatically before building the DB.

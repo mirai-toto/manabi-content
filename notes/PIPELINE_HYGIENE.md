@@ -3,10 +3,6 @@
 What is left of the October 2026 cleanup notes. Checked 2026-11-04; everything
 that had been done was removed rather than ticked.
 
-- [ ] **`gen_translations.py` is redundant.** `sync_content.py` already writes
-      every language, and this script's own language map is older, so running
-      `--translations` narrows the set rather than widening it. Deleting it
-      removes 162 lines and one way to get a worse result.
 - [ ] **No `pipeline/__init__.py`**, so `python3 -m pipeline.x` fails. Every
       script is run by path instead.
 - [ ] **Language sets and level lists are declared more than once.** One
