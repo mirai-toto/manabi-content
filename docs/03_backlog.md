@@ -49,7 +49,7 @@ release time at the earliest. A `ci.yml` on pull requests would run:
 
 - `pipeline/gen_attribution.py --check`: `ATTRIBUTION.md` is not stale
 - `pipeline/check_schema.py`: the schema matches the app's
-- the data checks from `01_philosophy.md`, once they exist
+- `tools/check.py` on `db/manabi_do_content.db`
 
 Then add those jobs as a `required_status_checks` rule in
 `.github/repository-rulesets/main-ruleset.json`, as `manabi-do` does. Part of

@@ -55,6 +55,7 @@ gave us.
 ```bash
 tools/setup.sh     # once per clone: Python env, readable database diffs
 tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:8001
+tools/check.py     # the rules the database must hold; fails when one breaks
 ```
 
 `git diff` and `git log -p` show a database change as SQL rows, through
@@ -177,7 +178,8 @@ and tagged.
 
 The workflow refuses a tag whose schema number does not match
 `schema/version.txt` or the database's own `user_version`, a stale
-`ATTRIBUTION.md`, and a database with a table emptied.
+`ATTRIBUTION.md`, a database that fails `tools/check.py`, and a database with
+a table emptied.
 
 The app pins one tag and one checksum in `manabi_do/content.lock` and fetches
 the asset with `scripts/content/fetch_content.sh`.

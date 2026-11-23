@@ -63,6 +63,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # The rules in tools/check.py: schema, words, groups, kanji, sentences.
+      - name: Check the database
+        run: python3 tools/check.py "$DB"
+
       # A database that lost its content must not reach a release.
       - name: Refuse an empty database
         run: |

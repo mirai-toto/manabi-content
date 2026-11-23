@@ -12,7 +12,6 @@ by pipeline/fetch.py against sources.lock (~370 MB). Pass --no-sentences to
 skip the sentence step.
 """
 
-import re
 import json
 import sqlite3
 import os
@@ -23,23 +22,7 @@ from typing import Final
 
 from janome.tokenizer import Tokenizer
 import fetch
-
-SCHEMA_VERSION_PATH = "schema/version.txt"
-
-
-def _schema_version() -> int:
-    """Read the schema version this repo builds against.
-
-    The app owns the schema, because drift generates its code from
-    `schema.drift`. This repo vendors a copy under `schema/` and records the
-    version beside it. The app refuses a database whose version does not match
-    its own, so the two repos fail loudly instead of drifting apart.
-    """
-    with open(SCHEMA_VERSION_PATH, encoding="utf-8") as f:
-        raw = f.read().strip()
-    if not raw.isdigit():
-        raise SystemExit(f"{SCHEMA_VERSION_PATH} must hold a number, found {raw!r}")
-    return int(raw)
+import schema
 
 _tokenizer = Tokenizer()
 
@@ -241,30 +224,6 @@ SENSES_PATH: str = "content/vocabulary/senses.json"
 GRAMMAR_ROOT = "content/grammar"
 SVG_DIR = "content/characters/kanji_svg"
 LEVELS = [("n5", "N5"), ("n4", "N4"), ("n3", "N3"), ("n2", "N2"), ("n1", "N1")]
-
-
-SCHEMA_PATH = "schema/content.drift"
-
-
-def _to_plain_sql(drift_file: str) -> str:
-    """Turn a drift schema file into SQL plain sqlite3 can execute.
-
-    Mirrors `_toPlainSql` in manabi_do/test/schema_test.dart, which asserts the
-    two stay in agreement. Only two drift-isms need handling:
-      * a trailing `) AS RowName;` naming the generated Dart row class
-      * DATETIME / BOOLEAN, which drift stores as INTEGER
-    """
-    sql = re.sub(r"^\s*--.*$", "", drift_file, flags=re.MULTILINE)
-    sql = re.sub(r"\)\s*AS\s+\w+\s*;", ");", sql)
-    sql = re.sub(r"\bDATETIME\b", "INTEGER", sql)
-    sql = re.sub(r"\bBOOLEAN\b", "INTEGER", sql)
-    return sql
-
-
-def create_tables(db: sqlite3.Connection) -> None:
-    """Create the schema from the single source of truth shared with drift."""
-    with open(SCHEMA_PATH, encoding="utf-8") as f:
-        db.executescript(_to_plain_sql(f.read()))
 
 
 def insert_kanji(db: sqlite3.Connection, slug: str, jlpt: str) -> int:
@@ -695,8 +654,8 @@ def main() -> None:
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA foreign_keys=ON")
 
-    create_tables(db)
-    db.execute(f"PRAGMA user_version = {_schema_version()}")
+    schema.create_tables(db)
+    db.execute(f"PRAGMA user_version = {schema.version()}")
 
     for slug, jlpt in LEVELS:
         print(f"Inserting {jlpt} kanji… ", end="", flush=True)
