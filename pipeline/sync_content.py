@@ -12,10 +12,10 @@ Sources:
                  supply both and supplies neither now.
 
 Run from the repo root:
-    python3 pipeline/sync_content.py [--force]
+    python3 pipeline/sync_content.py
 
-Flags:
-    --force   Re-download source files even if already cached in data/
+Sources are downloaded and verified by pipeline/fetch.py, pinned in
+sources.lock.
 
 Note:
     content/characters/kana.json is static (kana never changes) and is not
@@ -28,38 +28,21 @@ After running, rebuild the DB:
 import argparse
 import glob
 import gzip
-import io
 import json
 import os
 import re
-import urllib.request
 import xml.etree.ElementTree as ET
-import zipfile
 from collections import defaultdict
 from pathlib import Path
 
 import difficulty
+import fetch
 import frequency
 import jmdict_roster
-from sources import download_url
 
-DATA_DIR   = "data"
 CHARS_DIR  = "content/characters"
 VOCABULARY_DIR  = "content/vocabulary"
 
-JMDICT_PATH     = os.path.join(DATA_DIR, "jmdict.json")
-KANJIDIC2_PATH  = os.path.join(DATA_DIR, "kanjidic2.xml")
-KANJI_DATA_PATH = os.path.join(DATA_DIR, "kanji_data.json")
-JMDICT_RAW_PATH = os.path.join(DATA_DIR, "jmdict_e.xml.gz")
-BCCWJ_PATH      = os.path.join(DATA_DIR, "bccwj_goihyo.zip")
-
-# Every URL comes from the registry, so a source cannot be downloaded without
-# being declared there with its licence and the credit it is owed.
-JMDICT_API_URL: str = download_url("jmdict", "release_api")
-KANJIDIC2_URL: str  = download_url("kanjidic2", "xml_gz")
-KANJI_DATA_URL: str = download_url("kanji_data", "json")
-JMDICT_RAW_URL: str = download_url("jmdict", "raw_xml")
-BCCWJ_URL: str      = download_url("bccwj", "main_goihyo")
 
 # davidluzgouveia/kanji-data jlpt_new: 5=N5, 4=N4, 3=N3, 2=N2, 1=N1
 JLPT_NEW_TO_STR: dict[int, str] = {5: "N5", 4: "N4", 3: "N3", 2: "N2", 1: "N1"}
@@ -115,72 +98,9 @@ def _normalise_pos(codes: list[str]) -> str:
 
 # ── Download helpers ──────────────────────────────────────────────────────────
 
-def _get_bytes(url: str, desc: str) -> bytes:
-    print(f"  ↓ {desc}")
-    req = urllib.request.Request(url, headers={"User-Agent": "manabi-do/sync-content"})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        total = int(r.headers.get("Content-Length", 0))
-        buf = io.BytesIO()
-        done = 0
-        while chunk := r.read(1 << 16):
-            buf.write(chunk)
-            done += len(chunk)
-            if total:
-                print(f"\r    {done * 100 // total:3d}%  {done // 1024} KB ", end="", flush=True)
-        print()
-    return buf.getvalue()
-
-
-def _ensure(path: str, force: bool, fetch_fn) -> None:
-    if os.path.exists(path) and not force:
-        print(f"  ✓ {os.path.basename(path)} (cached)")
-        return
-    fetch_fn(path)
-
-
-def _fetch_jmdict(dest: str) -> None:
-    api = json.loads(_get_bytes(JMDICT_API_URL, "jmdict-simplified release info"))
-    url = next(
-        (a["browser_download_url"] for a in api.get("assets", [])
-         if a.get("name", "").startswith("jmdict-all") and a["name"].endswith(".json.zip")),
-        None,
-    )
-    if url is None:
-        raise RuntimeError("Could not find jmdict-all .json.zip in latest release assets")
-    zip_bytes = _get_bytes(url, "jmdict-all.json.zip")
-    print("  Extracting…", end="", flush=True)
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-        json_name = next(n for n in zf.namelist() if n.endswith(".json"))
-        raw = zf.read(json_name)
-    with open(dest, "wb") as f:
-        f.write(raw)
-    print(f" {len(raw) // 1024} KB")
-
-
-def _fetch_kanjidic2(dest: str) -> None:
-    gz = _get_bytes(KANJIDIC2_URL, "kanjidic2.xml.gz")
-    print("  Decompressing…", end="", flush=True)
-    xml_bytes = gzip.decompress(gz)
-    with open(dest, "wb") as f:
-        f.write(xml_bytes)
-    print(f" {len(xml_bytes) // 1024} KB")
-
-
-def _fetch_kanji_data(dest: str) -> None:
-    data = _get_bytes(KANJI_DATA_URL, "davidluzgouveia/kanji-data")
-    with open(dest, "wb") as f:
-        f.write(data)
-
-
 # ── Kanji ─────────────────────────────────────────────────────────────────────
 
-def _fetch_jmdict_raw(dest: str) -> None:
-    data = _get_bytes(JMDICT_RAW_URL, "JMdict (raw, for frequency bands)")
-    with open(dest, "wb") as f:
-        f.write(data)
-
-
-def load_frequency_bands(force: bool) -> dict[str, int]:
+def load_frequency_bands() -> dict[str, int]:
     """surface form → JMdict frequency band, 1 (most common) to 50.
 
     JMdict tags a form with `nf01`-`nf48`, bands of about 500 words each from a
@@ -195,11 +115,11 @@ def load_frequency_bands(force: bool) -> dict[str, int]:
     The simplified JMdict export we use for meanings throws all of this away
     and keeps a single boolean, which marks 今日 and 薔薇 alike.
     """
-    _ensure(JMDICT_RAW_PATH, force, _fetch_jmdict_raw)
+    jmdict_raw: str = fetch.ensure("jmdict/raw_xml")
 
     print("  Reading JMdict frequency bands…", end="", flush=True)
     bands: dict[str, int] = {}
-    with gzip.open(JMDICT_RAW_PATH, "rb") as raw:
+    with gzip.open(jmdict_raw, "rb") as raw:
         context = ET.iterparse(raw, events=("end",))
         for _, element in context:
             if element.tag != "entry":
@@ -235,27 +155,21 @@ def load_frequency_bands(force: bool) -> dict[str, int]:
     return bands
 
 
-def _fetch_bccwj(dest: str) -> None:
-    data = _get_bytes(BCCWJ_URL, "BCCWJ word frequency list")
-    with open(dest, "wb") as f:
-        f.write(data)
-
-
-def load_corpus(force: bool) -> frequency.Corpus:
-    _ensure(BCCWJ_PATH, force, _fetch_bccwj)
+def load_corpus() -> frequency.Corpus:
+    bccwj: str = fetch.ensure("bccwj/main_goihyo")
     print("  Reading BCCWJ word counts…", end="", flush=True)
-    corpus: frequency.Corpus = frequency.load(Path(BCCWJ_PATH))
+    corpus: frequency.Corpus = frequency.load(Path(bccwj))
     print(f" {corpus.total:,} tokens")
     return corpus
 
 
-def generate_kanji(force: bool) -> tuple[set[int], dict[int, int | None]]:
+def generate_kanji() -> tuple[set[int], dict[int, int | None]]:
     print("\n── Kanji ────────────────────────────────────────────────────")
-    _ensure(KANJI_DATA_PATH, force, _fetch_kanji_data)
-    _ensure(KANJIDIC2_PATH, force, _fetch_kanjidic2)
+    kanji_data_path: str = fetch.ensure("kanji_data/json")
+    kanjidic2_path: str = fetch.ensure("kanjidic2/xml_gz")
 
     print("  Loading kanji level list…", end="", flush=True)
-    with open(KANJI_DATA_PATH, encoding="utf-8") as f:
+    with open(kanji_data_path, encoding="utf-8") as f:
         kanji_data: dict[str, dict] = json.load(f)
     # character → level string; skip entries with no modern JLPT level
     char_to_level: dict[str, str] = {}
@@ -266,7 +180,7 @@ def generate_kanji(force: bool) -> tuple[set[int], dict[int, int | None]]:
     print(f" {len(char_to_level)} kanji with JLPT level")
 
     print("  Parsing KANJIDIC2…", end="", flush=True)
-    root = ET.parse(KANJIDIC2_PATH).getroot()
+    root = ET.parse(kanjidic2_path).getroot()
     kanjidic2_index: dict[str, ET.Element] = {
         ch.findtext("literal") or "": ch for ch in root.findall("character")
     }
@@ -434,15 +348,14 @@ def _separate_homographs(
 def generate_vocabulary(
     kanji_ids: set[int],
     kanji_grades: dict[int, int | None],
-    force: bool,
     bands: dict[str, int],
     corpus: frequency.Corpus,
 ) -> None:
     print("\n── Vocabulary ───────────────────────────────────────────────")
-    _ensure(JMDICT_PATH, force, _fetch_jmdict)
+    jmdict_path: str = fetch.ensure("jmdict/json")
 
     print("  Loading JMdict…", end="", flush=True)
-    with open(JMDICT_PATH, encoding="utf-8") as f:
+    with open(jmdict_path, encoding="utf-8") as f:
         jmdict = json.load(f)
     print(" done")
 
@@ -718,19 +631,12 @@ def main() -> None:
         description="Re-seed kanji and vocabulary JSON from online sources.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Re-download source files even if already cached in data/",
-    )
-    args = parser.parse_args()
+    parser.parse_args()
 
-    os.makedirs(DATA_DIR, exist_ok=True)
-
-    kanji_ids, kanji_grades = generate_kanji(args.force)
-    bands: dict[str, int] = load_frequency_bands(args.force)
-    corpus: frequency.Corpus = load_corpus(args.force)
-    generate_vocabulary(kanji_ids, kanji_grades, args.force, bands, corpus)
+    kanji_ids, kanji_grades = generate_kanji()
+    bands: dict[str, int] = load_frequency_bands()
+    corpus: frequency.Corpus = load_corpus()
+    generate_vocabulary(kanji_ids, kanji_grades, bands, corpus)
 
     print("\nDone. Rebuild the DB:")
     print("  python3 pipeline/generate.py --no-sentences")

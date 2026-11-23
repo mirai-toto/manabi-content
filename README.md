@@ -31,6 +31,25 @@ python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence im
 JSON from the online sources, in every language, `download_kanjivg.py` fetches
 missing stroke drawings, and `build_content_db.py` writes the database.
 
+## Sources are pinned
+
+`sources.lock` records the version, URL and checksum of every source file in
+`data/`. `pipeline/fetch.py` downloads what is missing and verifies everything
+against it, so a source cannot change underneath a build: a mismatch stops the
+pipeline with an error.
+
+```bash
+python3 pipeline/fetch.py                     # fetch what is missing, verify all
+python3 pipeline/fetch.py --upgrade           # take the latest of every source
+python3 pipeline/fetch.py --upgrade tatoeba   # or just one
+```
+
+Taking a newer source is always an upgrade, reviewed as a diff of
+`sources.lock`. Raw JMdict, KANJIDIC2 and Tatoeba serve only their latest file,
+so once they publish a new one, a fresh clone cannot download the locked file
+and has to upgrade. That is accepted: the committed database holds what they
+gave us.
+
 ## See the data
 
 ```bash

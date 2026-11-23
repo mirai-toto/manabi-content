@@ -7,9 +7,9 @@ Run from the repo root:
 Commit the output file. The app copies it on first install — no runtime
 parsing or seeding loop.
 
-Sentence exercises use Tatoeba (CC BY 2.0, tatoeba.org). The script
-downloads and caches the required dump files in data/tatoeba/ on first
-run (~60 MB total). Pass --no-sentences to skip the sentence step.
+Sentence exercises use Tatoeba (CC BY 2.0, tatoeba.org), fetched and verified
+by pipeline/fetch.py against sources.lock (~370 MB). Pass --no-sentences to
+skip the sentence step.
 """
 
 import re
@@ -18,12 +18,11 @@ import sqlite3
 import os
 import sys
 import tarfile
-import urllib.request
 from collections import defaultdict
 from typing import Final
 
 from janome.tokenizer import Tokenizer
-from sources import download_url
+import fetch
 
 SCHEMA_VERSION_PATH = "schema/version.txt"
 
@@ -232,9 +231,6 @@ def _index_sentences(
     return by_form, by_reading
 
 
-TATOEBA_CACHE = "data/tatoeba"
-TATOEBA_SENTENCES_URL: str = download_url("tatoeba", "sentences")
-TATOEBA_LINKS_URL: str = download_url("tatoeba", "links")
 MAX_SENTENCES_PER_WORD = 3
 MAX_SENTENCE_LEN = 40
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
@@ -548,26 +544,9 @@ def insert_grammar_exercises(db: sqlite3.Connection) -> int:
     return total
 
 
-def _download(url: str, dest: str) -> None:
-    print(f"  Downloading {os.path.basename(dest)} …", end="", flush=True)
-    urllib.request.urlretrieve(url, dest)
-    size_mb = os.path.getsize(dest) / 1024 / 1024
-    print(f" {size_mb:.0f} MB")
-
-
-def _ensure_tatoeba() -> None:
-    os.makedirs(TATOEBA_CACHE, exist_ok=True)
-    sentences_path = os.path.join(TATOEBA_CACHE, "sentences.tar.bz2")
-    links_path = os.path.join(TATOEBA_CACHE, "links.tar.bz2")
-    if not os.path.exists(sentences_path):
-        _download(TATOEBA_SENTENCES_URL, sentences_path)
-    if not os.path.exists(links_path):
-        _download(TATOEBA_LINKS_URL, links_path)
-
-
 def _load_sentences() -> tuple[dict[int, str], dict[str, dict[int, str]]]:
     """Returns (jp_id→text, lang→{id→text}) for short JP sentences and all TARGET_LANGS."""
-    path = os.path.join(TATOEBA_CACHE, "sentences.tar.bz2")
+    path = fetch.ensure("tatoeba/sentences")
     jp: dict[int, str] = {}
     langs: dict[str, dict[int, str]] = {lang: {} for lang in TARGET_LANGS}
     with tarfile.open(path, "r:bz2") as tar:
@@ -589,7 +568,7 @@ def _load_sentences() -> tuple[dict[int, str], dict[str, dict[int, str]]]:
 
 def _load_links(jp_ids: set[int], trans_ids: set[int]) -> dict[int, list[int]]:
     """Returns jp_id → [trans_id, …] for known jp/translation sentence ID pairs."""
-    path = os.path.join(TATOEBA_CACHE, "links.tar.bz2")
+    path = fetch.ensure("tatoeba/links")
     result: dict[int, list[int]] = defaultdict(list)
     with tarfile.open(path, "r:bz2") as tar:
         member = tar.getmember("links.csv")
@@ -606,8 +585,6 @@ def _load_links(jp_ids: set[int], trans_ids: set[int]) -> dict[int, list[int]]:
 
 
 def populate_sentences(db: sqlite3.Connection) -> int:
-    _ensure_tatoeba()
-
     print("  Loading Tatoeba sentences…", flush=True)
     jp_sents, lang_sents = _load_sentences()
     jp_ids = set(jp_sents.keys())

@@ -2,17 +2,20 @@
 """Orchestrate the full content generation pipeline.
 
 Steps (run from the repo root):
-  1. (--sync)         Re-seed content/characters/ and content/vocabulary/ from online sources
+  1. (--sync)         Re-seed content/characters/ and content/vocabulary/ from the sources
   2. Download missing KanjiVG SVGs into content/characters/kanji_svg/
   3. Build dist/manabi_do_content.db
 
 Usage:
-    python3 pipeline/generate.py [--no-sentences] [--sync [--force]]
+    python3 pipeline/generate.py [--no-sentences] [--sync]
 
 Flags:
     --no-sentences   Skip Tatoeba sentence import (much faster, good for grammar/kanji edits)
-    --sync           Re-seed the kanji and vocabulary JSON from JMdict, KANJIDIC2,\n                     kanji-data and BCCWJ before building
-    --force          With --sync: re-download source files even if already cached in data/
+    --sync           Re-seed the kanji and vocabulary JSON from JMdict, KANJIDIC2,
+                     kanji-data and BCCWJ before building
+
+Sources are pinned in sources.lock and fetched on demand by pipeline/fetch.py.
+To take newer ones: python3 pipeline/fetch.py --upgrade [SOURCE...]
 """
 
 import argparse
@@ -53,18 +56,10 @@ def main() -> None:
         action="store_true",
         help="Re-seed kanji/vocabulary JSON from online sources before building",
     )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="With --sync: re-download source files even if already cached",
-    )
     args = parser.parse_args()
 
     if args.sync:
-        sync_cmd = [sys.executable, str(HERE / "sync_content.py")]
-        if args.force:
-            sync_cmd.append("--force")
-        run(sync_cmd)
+        run([sys.executable, str(HERE / "sync_content.py")])
 
     run([sys.executable, str(HERE / "download_kanjivg.py")])
 

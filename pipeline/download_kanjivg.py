@@ -7,11 +7,13 @@ import time
 import urllib.request
 import glob
 
-from sources import download_url
+import fetch
 
 CONTENT_DIR = os.path.join(os.path.dirname(__file__), '../content/characters')
 OUT_DIR     = os.path.join(os.path.dirname(__file__), '../content/characters/kanji_svg')
-BASE_URL: str = download_url('kanjivg', 'svg')
+# The KanjiVG release pinned in sources.lock, so a new drawing comes from a known
+# version rather than whatever master holds today.
+BASE_URL: str = fetch.kanjivg_url()
 
 os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -33,7 +35,7 @@ for cp in sorted(ids):
     if os.path.exists(out_path):
         skipped += 1
         continue
-    url = BASE_URL.format(hex_name)
+    url = BASE_URL.format(name=hex_name)
     try:
         urllib.request.urlretrieve(url, out_path)
         downloaded += 1

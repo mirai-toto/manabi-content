@@ -115,7 +115,9 @@ SOURCES: list[Source] = [
         reach=Reach.SHIPPED,
         provides=["stroke order drawings"],
         downloads={
-            "svg": "https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/{}.svg",
+            # {ref} is the release pinned in sources.lock, {name} the file.
+            "svg": "https://raw.githubusercontent.com/KanjiVG/kanjivg/{ref}/kanji/{name}.svg",
+            "release_api": "https://api.github.com/repos/KanjiVG/kanjivg/releases/latest",
         },
         credited=True,
         credit_line="Stroke order drawings from KanjiVG, © Ulrich Apel, CC BY-SA 3.0.",
@@ -145,7 +147,9 @@ SOURCES: list[Source] = [
         reach=Reach.SHIPPED,
         provides=["which kanji exist in the app", "kanji JLPT level"],
         downloads={
-            "json": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json",
+            # {ref} is the commit pinned in sources.lock.
+            "json": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/{ref}/kanji.json",
+            "commits_api": "https://api.github.com/repos/davidluzgouveia/kanji-data/commits/master",
         },
         credited=True,
         credit_line="Kanji level lists from davidluzgouveia/kanji-data, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.",
