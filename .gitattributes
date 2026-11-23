@@ -1,0 +1,2 @@
+# Readable diffs for the database (driver defined by tools/setup.sh).
+*.db diff=sqlite -merge -text

@@ -15,7 +15,9 @@ Dart and no UI.
 | `content/` | Authored content: grammar lessons and kana, plus the generated `vocabulary.json`, `senses.json`, `coverage.json` and kanji JSON |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
-| `dist/` | The built database. Git ignores this. It ships as a Release asset |
+| `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
+| `dist/` | A freshly built database. Git ignores this |
+| `tools/` | Setup, browsing and diffing; not part of the build |
 
 ## Run it
 
@@ -28,6 +30,19 @@ python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence im
 `generate.py` runs the three steps in order: `sync_content.py` re-seeds the
 JSON from the online sources, in every language, `download_kanjivg.py` fetches
 missing stroke drawings, and `build_content_db.py` writes the database.
+
+## See the data
+
+```bash
+tools/setup.sh     # once per clone: Python env, readable database diffs
+tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:8001
+```
+
+`git diff` and `git log -p` show a database change as SQL rows, through
+`sqlite3 .dump`. GitHub still shows it as a binary file.
+
+`db/manabi_do_content.db` is release v29.0, committed as is. The pipeline does
+not write to it yet: it still builds a new database in `dist/`.
 
 ## The schema is shared, so check it
 

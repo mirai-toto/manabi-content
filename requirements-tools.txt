@@ -1,0 +1,4 @@
+# Tools around the database, not needed to build it.
+
+# Browse the database in a web page: tools/browse.sh. Apache-2.0.
+datasette==0.65.6
