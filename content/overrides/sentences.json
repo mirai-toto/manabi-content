@@ -1,0 +1,17 @@
+[
+  {
+    "tatoeba_id": 4562327,
+    "furigana": "{土|つち}は{何|なに}{色|いろ}なの？",
+    "reason": "The analyser reads 土 as ど and 色 as しょく; here it is soil and colour"
+  },
+  {
+    "tatoeba_id": 2456853,
+    "furigana": "トムとの{間|あいだ}に{何|なに}かあったの？",
+    "reason": "The analyser reads 間 as ま; 〜との間 is あいだ"
+  },
+  {
+    "tatoeba_id": 4838,
+    "furigana": "{何|なに}か{他|ほか}の{言|い}い{方|かた}はある？",
+    "reason": "The analyser reads 他 as た; standing alone it is ほか"
+  }
+]
