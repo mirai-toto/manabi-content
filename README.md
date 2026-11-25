@@ -197,7 +197,8 @@ Accepted, measured, and not planned to change. Faults to fix live in
 ## Protecting main
 
 `.github/repository-rulesets/main-ruleset.json` seals `main`: no deletion, no
-force push, changes through pull requests only, and no one can bypass it.
+force push, changes through pull requests only, the CI jobs below must pass,
+and no one can bypass it.
 Release tags are not branches, so the release workflow is unaffected.
 
 GitHub only enforces rulesets on a private repository with a paid plan, so it
@@ -208,7 +209,16 @@ gh api -X POST repos/mirai-toto/manabi-content/rulesets \
   --input .github/repository-rulesets/main-ruleset.json
 ```
 
-Add a `required_status_checks` rule once a CI workflow runs on pull requests.
+`.github/workflows/ci.yml` runs on every pull request, in under a minute:
+
+| Job | Checks |
+| --- | --- |
+| Content checks | `tools/check.py` on `db/`, `gen_attribution.py --check`, `check_schema.py` against manabi-do's `main` |
+| Python lint | `pyflakes` on `pipeline/` and `tools/` |
+| Commit messages | commitlint with `@commitlint/config-conventional`, as in manabi-do (headers up to 100 characters) |
+
+No sync runs in CI: it checks what was committed, which is what ships. During
+a schema change, merge the app's pull request first, or the schema check fails.
 
 ## Releasing a database
 
