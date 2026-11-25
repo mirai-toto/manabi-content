@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+import overrides  # noqa: E402
 import schema  # noqa: E402
 
 DEFAULT_DB = "db/manabi_do_content.db"
@@ -177,7 +178,13 @@ def main() -> None:
             if len(rows) > SAMPLE:
                 print(f"        … and {len(rows) - SAMPLE} more")
 
-    total = len(RULES) + 1
+    faults = overrides.mismatches(db)
+    print(f"{'FAIL' if faults else 'ok  '}  every override in content/overrides/ holds")
+    for fault in faults[:SAMPLE]:
+        print(f"        {fault}")
+    failed += bool(faults)
+
+    total = len(RULES) + 2
     print(f"\n{total - failed} of {total} rules hold in {path}")
     sys.exit(1 if failed else 0)
 

@@ -23,9 +23,12 @@ class Report:
     warnings: list[str] = field(default_factory=list)
     proposals: list[str] = field(default_factory=list)
     """Curriculum changes the sources suggest. Printed, never applied."""
+    notes: list[str] = field(default_factory=list)
 
     def print(self) -> None:
         print(f"\n{self.summary}")
+        for note in self.notes:
+            print(f"  {note}")
         for warning in self.warnings:
             print(f"  warning: {warning}")
         if self.proposals:

@@ -130,7 +130,7 @@ The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
 | Sources pinned | Yes: `sources.lock`, verified by `pipeline/fetch.py` |
 | Sync writes into the database | Yes: kanji, vocabulary and sentences sync in place; kana and grammar load in place (`pipeline/generate.py`) |
 | Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Words change through `tools/curriculum.py`; kanji by hand for now. |
-| Overrides | No: designed in `notes/CORRECTING_CONTENT.md` |
+| Overrides | Yes: `content/overrides/`, applied by each sync, held by `tools/check.py` |
 | Checks | Yes: `tools/check.py`, run by the release |
 | Diff report | Yes: `tools/diff.py`, also in release notes |
 | Browsable | Yes: `tools/browse.sh` |

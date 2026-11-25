@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+import overrides  # noqa: E402
 import sync_vocabulary  # noqa: E402
 import vocabulary_rules  # noqa: E402
 from committed_db import Report, sync_on_copy  # noqa: E402
@@ -69,6 +70,7 @@ def add(db: sqlite3.Connection, by_id: dict[str, dict], jmdict_ids: list[str], l
             (jmdict_id, target, group),
         ).lastrowid
         sync_vocabulary.write_facts(db, new_id, entry, taught)
+        done += sync_vocabulary.apply_overrides(db, taught, {jmdict_id})
         done.append(f"added {entry['word']} ({jmdict_id}): level {target} group {group}")
     return done
 
@@ -80,6 +82,9 @@ def remove(db: sqlite3.Connection, jmdict_ids: list[str]) -> list[str]:
         if row is None:
             sys.exit(f"curriculum: {jmdict_id} is not taught")
         word_id, word, _ = row
+        if any(str(e["jmdict_id"]) == jmdict_id for e in overrides.load("vocabulary")):
+            sys.exit(f"curriculum: {word} ({jmdict_id}) has an override; delete it from "
+                     f"content/overrides/vocabulary.json first")
         db.execute(
             "DELETE FROM sentence_translations WHERE sentence_id IN "
             "(SELECT id FROM sentences WHERE vocabulary_id = ?)",

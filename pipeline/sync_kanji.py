@@ -24,6 +24,7 @@ import zipfile
 from dataclasses import dataclass
 
 import fetch
+import overrides
 from committed_db import Report, sync_on_copy
 
 # kanji-data's `jlpt_new`: 5 is N5, 1 is N1.
@@ -131,7 +132,7 @@ def sync(db: sqlite3.Connection) -> Report:
     for character in sorted(levels.keys() - ours):
         proposals.append(f"{character}: kanji-data lists it as {levels[character]}, we do not teach it")
 
-    return Report(f"Kanji: facts updated for {len(rows):,}", warnings, proposals)
+    return Report(f"Kanji: facts updated for {len(rows):,}", warnings, proposals, overrides.apply(db, "kanji"))
 
 
 def main() -> None:
