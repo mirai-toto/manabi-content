@@ -154,6 +154,10 @@ JMdict vouches for 22,649. That is 2.7x what shipped and includes
 proposals compare our words with the first ROSTER_LIMIT in frequency order.
 """
 
+GROUP_SIZE: int = 30
+"""Words per study group: the unit the app studies, and the finest grain a
+corpus share is published at, so no per-word count can be read back from it."""
+
 
 def _separate_homographs(
     candidates: list[dict], corpus: frequency.Corpus

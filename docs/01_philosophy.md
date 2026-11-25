@@ -50,11 +50,13 @@ change with it?* Yes means fact. No means curriculum.
 
 - The rules (roster, difficulty, levels, groups) produced the current
   curriculum once. From now on it is ours, and the sync never writes it.
-- A curriculum fix is a direct edit in the database: テレビ in the wrong level
-  is one cell.
+- A curriculum fix is one command: `tools/curriculum.py move <jmdict_id>
+  --level 4` puts テレビ in another level. `add` and `remove` work the same
+  way, and the result is checked like a sync.
 - The sync *proposes* curriculum changes and applies none: new candidate words,
   words whose score would put them in another level, words gone from JMdict.
-  We accept or reject each one.
+  We accept or reject each one: the sync prints each proposal as the
+  `tools/curriculum.py` command that accepts it.
 - Reason: a learner's group should not reshuffle because a dictionary changed.
   Review history follows a word by its id; the place it is taught in should be
   as stable.
@@ -127,7 +129,7 @@ The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
 | Schema owned here | No: the app owns `schema.drift`, this repo keeps a copy |
 | Sources pinned | Yes: `sources.lock`, verified by `pipeline/fetch.py` |
 | Sync writes into the database | Partly: kanji and vocabulary (`sync_kanji.py`, `sync_vocabulary.py`); sentences, kana and grammar still go through a build |
-| Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Accepting a proposal is still a hand edit |
+| Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Words change through `tools/curriculum.py`; kanji by hand for now. Removals and moves out of a full group wait for the app to stop slicing levels by thirty |
 | Overrides | No: designed in `notes/CORRECTING_CONTENT.md` |
 | Checks | Yes: `tools/check.py`, run by the release |
 | Diff report | Yes: `tools/diff.py`, also in release notes |

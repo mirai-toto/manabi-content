@@ -66,7 +66,13 @@ tools/setup.sh     # once per clone: Python env, readable database diffs
 tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:8001
 tools/check.py     # the rules the database must hold; fails when one breaks
 tools/diff.py      # what changed since the last commit, in words: words moved, meanings, sentences…
+tools/curriculum.py add|remove|move <jmdict_id>…   # change which words are taught, and where
 ```
+
+The syncs print their curriculum proposals as `tools/curriculum.py` commands;
+run a line to accept it. Until the app shows a group by its `group_index`,
+`tools/check.py` requires every group but a level's last to hold 30 words, so a
+removal or move out of a full group is refused.
 
 `tools/diff.py dist/manabi_do_content.db` compares a fresh build with `db/`;
 `tools/diff.py old.db new.db` compares any two. Release notes include it against

@@ -39,6 +39,29 @@ def link_kanji(db: sqlite3.Connection, vocabulary_id: int, word: str, kanji: set
     )
 
 
+def write_facts(db: sqlite3.Connection, vocabulary_id: int, entry: dict, taught: set[int]) -> None:
+    """Write one candidate's facts onto its row: the entry's fact columns, its
+    senses and its kanji links. Level and group are not touched."""
+    db.execute(
+        "UPDATE vocabulary_entries SET word = ?, reading = ?, meaning = ?, part_of_speech = ?, "
+        "freq_band = ?, difficulty = ?, difficulty_source = ? WHERE id = ?",
+        (
+            entry["word"], entry["reading"], entry["meanings"].get("en", ""), entry["pos"],
+            entry["freqBand"], entry["difficulty"], entry["difficultySource"], vocabulary_id,
+        ),
+    )
+    db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ?", (vocabulary_id,))
+    db.executemany(
+        "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, note, kind) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (vocabulary_id, s["locale"], s["position"], s["glosses"], s["note"], s["kind"])
+            for s in entry["senses"]
+        ],
+    )
+    link_kanji(db, vocabulary_id, entry["word"], taught)
+
+
 def update_coverage(db: sqlite3.Connection, by_id: dict[str, dict]) -> None:
     """Rewrite each group's word count and share of the corpus.
 
@@ -76,17 +99,19 @@ def propose(rows: list[tuple[int, str, str, int]], candidates: list[dict]) -> li
     by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
     ours: dict[str, tuple[str, int]] = {jmdict_id: (word, level) for _, jmdict_id, word, level in rows}
 
+    # Printed as the command that accepts each one.
+    tool = "tools/curriculum.py"
     proposals: list[str] = []
     for jmdict_id, (word, level) in ours.items():
         if jmdict_id not in by_id:
-            proposals.append(f"remove {word} ({jmdict_id}): no longer a common JMdict entry")
+            proposals.append(f"{tool} remove {jmdict_id}  # {word}: no longer a common JMdict entry")
         elif jmdict_id not in rule_levels:
-            proposals.append(f"remove {word} ({jmdict_id}): the rules would leave it out")
+            proposals.append(f"{tool} remove {jmdict_id}  # {word}: the rules would leave it out")
         elif rule_levels[jmdict_id] != level:
-            proposals.append(f"move {word} ({jmdict_id}): level {level} → {rule_levels[jmdict_id]}")
+            proposals.append(f"{tool} move {jmdict_id} --level {rule_levels[jmdict_id]}  # {word}: level {level} now")
     for jmdict_id, level in rule_levels.items():
         if jmdict_id not in ours:
-            proposals.append(f"add {by_id[jmdict_id]['word']} ({jmdict_id}): level {level}")
+            proposals.append(f"{tool} add {jmdict_id}  # {by_id[jmdict_id]['word']}, level {level}")
     return proposals
 
 
@@ -106,24 +131,7 @@ def sync(db: sqlite3.Connection) -> Report:
         if entry is None:
             warnings.append(f"{word} ({jmdict_id}): not a common JMdict entry any more, facts kept as they were")
             continue
-        db.execute(
-            "UPDATE vocabulary_entries SET word = ?, reading = ?, meaning = ?, part_of_speech = ?, "
-            "freq_band = ?, difficulty = ?, difficulty_source = ? WHERE id = ?",
-            (
-                entry["word"], entry["reading"], entry["meanings"].get("en", ""), entry["pos"],
-                entry["freqBand"], entry["difficulty"], entry["difficultySource"], vocabulary_id,
-            ),
-        )
-        db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ?", (vocabulary_id,))
-        db.executemany(
-            "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, note, kind) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            [
-                (vocabulary_id, s["locale"], s["position"], s["glosses"], s["note"], s["kind"])
-                for s in entry["senses"]
-            ],
-        )
-        link_kanji(db, vocabulary_id, entry["word"], taught)
+        write_facts(db, vocabulary_id, entry, taught)
 
     update_coverage(db, by_id)
     return Report(f"Vocabulary: facts updated for {len(rows) - len(warnings):,} of {len(rows):,}",
