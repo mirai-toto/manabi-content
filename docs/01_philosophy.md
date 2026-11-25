@@ -84,7 +84,7 @@ Corrections to facts, as data files, not scripts.
   propose (curriculum suggestions), check.
 - **Checks after every change.** Rules that must hold, failing loudly when one
   breaks: every word has an English meaning, every curriculum word exists in
-  its source, no duplicate `(word, reading)`, no group over 30 words,
+  its source, no duplicate `(word, reading)`, every full group has 30 words,
   every override applies.
 - **A diff report** between two versions of the database: words added, removed
   or moved, meanings changed, sentences gained or lost.
