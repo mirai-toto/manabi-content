@@ -1,33 +1,33 @@
 {
   "bccwj/main_goihyo": {
-    "version": "2026-10-31",
+    "version": "2026-11-25",
     "url": "https://clrd.ninjal.ac.jp/bccwj/data-files/frequency-list/BCCWJ-main_goihyo.zip",
     "sha256": "768b659b6d3fa512e426956f8784b2cb51e326f57c176cb31fc46d69fa4072db",
-    "fetched": "2026-10-31"
+    "fetched": "2026-11-25"
   },
   "jmdict/json": {
-    "version": "3.6.2+20261026175559",
-    "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261026175559/jmdict-all-3.6.2%2B20261026175559.json.zip",
-    "sha256": "881f74513c063ebe0ecec8d5232ce4c86d0a47c265f1bde6bb4dcfc3c8c59bd2",
-    "fetched": "2026-10-31"
+    "version": "3.6.2+20261123231529",
+    "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261123231529/jmdict-all-3.6.2%2B20261123231529.json.zip",
+    "sha256": "845960c8396dc2a22b49f30e2b438b9859fecdb1a12d7e86693924534ae684d9",
+    "fetched": "2026-11-25"
   },
   "jmdict/raw_xml": {
-    "version": "2026-10-31",
+    "version": "2026-11-25",
     "url": "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz",
-    "sha256": "7cbacefaf3264a72476327c7bff837348b239ea605ad7818d5cf79c7f5ea9dcb",
-    "fetched": "2026-10-31"
+    "sha256": "504b44e217be9c3630dd4b8e39ebb79d91e21ef12f01b5eaba617f9dacf89e06",
+    "fetched": "2026-11-25"
   },
   "kanji_data/json": {
     "version": "00fd7079c3890f430759536f91aa5e854ec0ca4f",
     "url": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/00fd7079c3890f430759536f91aa5e854ec0ca4f/kanji.json",
     "sha256": "561b72ea9df703c58fae0c68585812e172aaa7611d2fcee6719d55fd2dfd4fa4",
-    "fetched": "2026-10-31"
+    "fetched": "2026-11-25"
   },
   "kanjidic2/xml_gz": {
-    "version": "2026-10-31",
+    "version": "2026-11-25",
     "url": "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz",
-    "sha256": "6ff2f22b232bcb1da00172ae256d291af0d4066c5ae436f30afd2c250df9d036",
-    "fetched": "2026-10-31"
+    "sha256": "fd61e39a29b0ea52a69196a370da3648189b3fb3ac706158aef61da9f1b424b5",
+    "fetched": "2026-11-25"
   },
   "kanjivg/main_zip": {
     "version": "r20260714",
@@ -36,15 +36,15 @@
     "fetched": "2026-11-25"
   },
   "tatoeba/links": {
-    "version": "2026-10-31",
+    "version": "2026-11-25",
     "url": "https://downloads.tatoeba.org/exports/links.tar.bz2",
-    "sha256": "69a55057566127a4c2f5cd618ae47167cb66972d67a3f8f39f368c106cd6f50c",
-    "fetched": "2026-10-31"
+    "sha256": "7a6e0438fe8f1b083ffadf45150ff7ed22404a86ab70b72d7d67eba8873fb427",
+    "fetched": "2026-11-25"
   },
   "tatoeba/sentences": {
-    "version": "2026-10-31",
+    "version": "2026-11-25",
     "url": "https://downloads.tatoeba.org/exports/sentences.tar.bz2",
-    "sha256": "7821ce661c3c093c32cd864c7e1d089c528a3de8a3f6ab6a2127f1eff5ebf36a",
-    "fetched": "2026-10-31"
+    "sha256": "5aa3d226e4cb7652db5d462b245410f19e996c9b12f4ddaf05014f813c53d215",
+    "fetched": "2026-11-25"
   }
 }

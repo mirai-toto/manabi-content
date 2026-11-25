@@ -115,7 +115,7 @@ least". Per-word counts never leave the build machine (NINJAL licence).
 
 ### `sentences`
 
-Example sentences from Tatoeba, up to 3 per word. 1,182 words have none.
+Example sentences from Tatoeba, up to 3 per word. 1,183 words have none.
 Which sentences illustrate a word is curriculum: `sync_sentences.py` keeps
 every pick, refreshes its facts by `tatoeba_id`, fills a word's empty slots
 with the best matches, and removes a sentence Tatoeba no longer offers.

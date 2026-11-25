@@ -27,9 +27,17 @@ so 二十 takes a sentence about 二十五. Limited to words of 2+ characters.
 Idea: Tatoeba's `jpn_indices`, which links sentences to the dictionary words
 they contain, decided by people rather than a tokeniser.
 
-### 1,182 words have no example sentence
+### A noun that spells a verb stem takes the verb's sentences
 
-Out of 12,000; the rest are capped at three.
+Matching by surface cannot tell the noun 引き ("pull, influence") from the
+stem of 引く in 風邪を引きやすい, so 引き took three sentences about the verb.
+It was left out of the curriculum for that reason (2026-11-25).
+
+Idea: match on part of speech as well as surface; or Tatoeba's `jpn_indices`.
+
+### 1,183 words have no example sentence
+
+Out of 12,004; the rest are capped at three.
 
 Ideas: Tatoeba's `jpn_indices`; relaxing the 40-character limit for words
 that have nothing shorter.
