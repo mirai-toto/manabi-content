@@ -12,7 +12,7 @@ Dart and no UI.
 | Path | Holds |
 | --- | --- |
 | `pipeline/` | The Python that downloads, joins and builds |
-| `content/` | Authored content: grammar lessons and kana, plus the generated `vocabulary.json`, `senses.json` and `coverage.json` |
+| `content/` | Authored content: grammar lessons and kana |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
 | `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
@@ -27,15 +27,18 @@ python3 pipeline/generate.py --sync          # download sources, rebuild everyth
 python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence import
 ```
 
-With `--sync`, `generate.py` first runs `sync_kanji.py`, which writes the kanji
-facts straight into `db/manabi_do_content.db`, and `sync_content.py`, which
-re-seeds the vocabulary JSON. Then `build_content_db.py` builds a database in
-`dist/`, copying the kanji from `db/`.
+With `--sync`, `generate.py` first runs `sync_kanji.py` then
+`sync_vocabulary.py`, which write the facts straight into
+`db/manabi_do_content.db`. Then `build_content_db.py` builds a database in
+`dist/`, copying the kanji and vocabulary from `db/` and adding sentences, kana
+and grammar. Until those sync in place too, copy `dist/` over `db/` to update
+them.
 
-Kanji sync into the committed database: facts (meanings, readings, grade,
-frequency, drawings) are updated, while which kanji exist and their JLPT level
-are ours and never change on their own. When kanji-data disagrees, the sync
-prints a proposal instead.
+Facts are updated: kanji meanings, readings, grade, frequency and drawings;
+word spelling, meanings, senses, frequency band and difficulty. The curriculum
+is ours and never changes on its own: which kanji and words exist, kanji JLPT
+levels, word levels and groups. When a source or the vocabulary rules
+disagree, the sync prints a proposal instead.
 
 ## Sources are pinned
 

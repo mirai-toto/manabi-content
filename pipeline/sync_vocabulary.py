@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Write the vocabulary facts from the pinned sources into the committed database.
+
+Run from the repo root, after pipeline/sync_kanji.py (the difficulty reads the
+kanji grades):
+    python3 pipeline/sync_vocabulary.py
+
+Follows the ownership rules in docs/01_philosophy.md:
+
+- **Facts are updated**, per word found by its `jmdict_id`: spelling, meaning,
+  part of speech, frequency band and senses from JMdict; difficulty from the
+  band, the BCCWJ rank and the kanji grades; the kanji links; and each
+  group's share of the corpus.
+- **The curriculum is left alone**: which words exist, their level and their
+  group are ours. The rules in pipeline/vocabulary_rules.py chose them once;
+  when the rules disagree now, the difference is printed as a proposal and
+  nothing changes.
+
+The database is changed on a copy, checked with tools/check.py, and only then
+swapped in, so a sync that breaks a rule leaves db/ untouched.
+"""
+
+import sqlite3
+
+import vocabulary_rules
+from committed_db import Report, sync_on_copy
+
+
+def link_kanji(db: sqlite3.Connection, vocabulary_id: int, word: str, kanji: set[int]) -> None:
+    """One row per distinct taught kanji in `word`, at its first position."""
+    links: dict[int, int] = {}
+    for position, ch in enumerate(word):
+        if ord(ch) in kanji and ord(ch) not in links:
+            links[ord(ch)] = position
+    db.execute("DELETE FROM vocabulary_kanji WHERE vocabulary_id = ?", (vocabulary_id,))
+    db.executemany(
+        "INSERT INTO vocabulary_kanji (vocabulary_id, kanji_id, position) VALUES (?, ?, ?)",
+        [(vocabulary_id, code, position) for code, position in links.items()],
+    )
+
+
+def update_coverage(db: sqlite3.Connection, by_id: dict[str, dict]) -> None:
+    """Rewrite each group's word count and share of the corpus.
+
+    The share is summed in the rules' frequency order, ranked words before
+    unranked ones, the order the groups were first cut in, so an unchanged
+    group gets the very same float.
+    """
+    groups: dict[tuple[int, int], list[dict]] = {}
+    counts: dict[tuple[int, int], int] = {}
+    for jmdict_id, level, group in db.execute(
+        "SELECT jmdict_id, vocabulary_level, group_index FROM vocabulary_entries"
+    ):
+        counts[(level, group)] = counts.get((level, group), 0) + 1
+        if jmdict_id in by_id:
+            groups.setdefault((level, group), []).append(by_id[jmdict_id])
+
+    db.execute("DELETE FROM coverage_groups")
+    rows: list[tuple[int, int, int, float]] = []
+    for key in sorted(counts):
+        words = sorted(
+            groups.get(key, []),
+            key=lambda c: (not vocabulary_rules.has_position(c), vocabulary_rules.study_order(c)),
+        )
+        rows.append((*key, counts[key], sum(c["corpusShare"] for c in words)))
+    db.executemany(
+        "INSERT INTO coverage_groups (vocabulary_level, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
+        rows,
+    )
+
+
+def propose(rows: list[tuple[int, str, str, int]], candidates: list[dict]) -> list[str]:
+    """Where the rules disagree with our curriculum: words they would add or
+    leave out, and words they would put in another level."""
+    rule_levels: dict[str, int] = vocabulary_rules.rule_levels(candidates)
+    by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
+    ours: dict[str, tuple[str, int]] = {jmdict_id: (word, level) for _, jmdict_id, word, level in rows}
+
+    proposals: list[str] = []
+    for jmdict_id, (word, level) in ours.items():
+        if jmdict_id not in by_id:
+            proposals.append(f"remove {word} ({jmdict_id}): no longer a common JMdict entry")
+        elif jmdict_id not in rule_levels:
+            proposals.append(f"remove {word} ({jmdict_id}): the rules would leave it out")
+        elif rule_levels[jmdict_id] != level:
+            proposals.append(f"move {word} ({jmdict_id}): level {level} → {rule_levels[jmdict_id]}")
+    for jmdict_id, level in rule_levels.items():
+        if jmdict_id not in ours:
+            proposals.append(f"add {by_id[jmdict_id]['word']} ({jmdict_id}): level {level}")
+    return proposals
+
+
+def sync(db: sqlite3.Connection) -> Report:
+    """Update the facts of every word in `db`."""
+    kanji: dict[int, int | None] = vocabulary_rules.kanji_grades(db)
+    candidates: list[dict] = vocabulary_rules.read_candidates(kanji)
+    by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
+
+    rows: list[tuple[int, str, str, int]] = db.execute(
+        "SELECT id, jmdict_id, word, vocabulary_level FROM vocabulary_entries ORDER BY id"
+    ).fetchall()
+    taught: set[int] = set(kanji)
+    warnings: list[str] = []
+    for vocabulary_id, jmdict_id, word, _ in rows:
+        entry = by_id.get(jmdict_id)
+        if entry is None:
+            warnings.append(f"{word} ({jmdict_id}): not a common JMdict entry any more, facts kept as they were")
+            continue
+        db.execute(
+            "UPDATE vocabulary_entries SET word = ?, reading = ?, meaning = ?, part_of_speech = ?, "
+            "freq_band = ?, difficulty = ?, difficulty_source = ? WHERE id = ?",
+            (
+                entry["word"], entry["reading"], entry["meanings"].get("en", ""), entry["pos"],
+                entry["freqBand"], entry["difficulty"], entry["difficultySource"], vocabulary_id,
+            ),
+        )
+        db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ?", (vocabulary_id,))
+        db.executemany(
+            "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, note, kind) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (vocabulary_id, s["locale"], s["position"], s["glosses"], s["note"], s["kind"])
+                for s in entry["senses"]
+            ],
+        )
+        link_kanji(db, vocabulary_id, entry["word"], taught)
+
+    update_coverage(db, by_id)
+    return Report(f"Vocabulary: facts updated for {len(rows) - len(warnings):,} of {len(rows):,}",
+                  warnings, propose(rows, candidates))
+
+
+def main() -> None:
+    sync_on_copy("sync_vocabulary", sync)
+
+
+if __name__ == "__main__":
+    main()

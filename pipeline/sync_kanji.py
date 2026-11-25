@@ -18,18 +18,13 @@ swapped in, so a sync that breaks a rule leaves db/ untouched.
 """
 
 import json
-import os
-import shutil
 import sqlite3
-import subprocess
-import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
-from pathlib import Path
 
 import fetch
-import schema
+from committed_db import Report, sync_on_copy
 
 # kanji-data's `jlpt_new`: 5 is N5, 1 is N1.
 JLPT_NEW: dict[int, str] = {5: "N5", 4: "N4", 3: "N3", 2: "N2", 1: "N1"}
@@ -89,9 +84,8 @@ def read_kanji_data_levels(path: str) -> dict[str, str]:
     }
 
 
-def sync(db: sqlite3.Connection) -> tuple[int, list[str], list[str]]:
-    """Update the facts of every kanji in `db`. Returns (kanji updated,
-    warnings, curriculum proposals)."""
+def sync(db: sqlite3.Connection) -> Report:
+    """Update the facts of every kanji in `db`."""
     kanjidic2 = read_kanjidic2(fetch.ensure("kanjidic2/xml_gz"))
     drawings = zipfile.ZipFile(fetch.ensure("kanjivg/main_zip"))
     drawing_names = set(drawings.namelist())
@@ -137,42 +131,11 @@ def sync(db: sqlite3.Connection) -> tuple[int, list[str], list[str]]:
     for character in sorted(levels.keys() - ours):
         proposals.append(f"{character}: kanji-data lists it as {levels[character]}, we do not teach it")
 
-    return len(rows), warnings, proposals
+    return Report(f"Kanji: facts updated for {len(rows):,}", warnings, proposals)
 
 
 def main() -> None:
-    db_path = Path(schema.DB_PATH)
-    work = db_path.with_suffix(".sync.db")
-    shutil.copyfile(db_path, work)
-    try:
-        db = sqlite3.connect(work)
-        with db:
-            count, warnings, proposals = sync(db)
-        # A rollback journal instead of WAL, so opening the committed file
-        # leaves no -wal/-shm beside it; VACUUM keeps it compact after the
-        # rewrite.
-        db.execute("PRAGMA journal_mode = DELETE")
-        db.execute("VACUUM")
-        db.close()
-
-        print(f"\nKanji: facts updated for {count:,}")
-        for warning in warnings:
-            print(f"  warning: {warning}")
-        if proposals:
-            print(f"\nCurriculum proposals ({len(proposals)}), not applied:")
-            for proposal in proposals:
-                print(f"  {proposal}")
-
-        print("\nChecking…")
-        check = subprocess.run([sys.executable, "tools/check.py", str(work)], capture_output=True, text=True)
-        if check.returncode != 0:
-            print(check.stdout)
-            sys.exit(f"sync_kanji: the synced database breaks a rule; {db_path} is unchanged")
-        os.replace(work, db_path)
-        print("Done. Review with: python3 tools/diff.py")
-    finally:
-        for leftover in (work, Path(f"{work}-wal"), Path(f"{work}-shm")):
-            leftover.unlink(missing_ok=True)
+    sync_on_copy("sync_kanji", sync)
 
 
 if __name__ == "__main__":

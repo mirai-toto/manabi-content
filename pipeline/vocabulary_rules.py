@@ -1,34 +1,20 @@
-#!/usr/bin/env python3
-"""
-Re-seed content/vocabulary/ from the sources, downloaded by pipeline/fetch.py.
+"""The vocabulary rules: how JMdict and BCCWJ turn into words, scores and levels.
 
-Kanji are no longer handled here: pipeline/sync_kanji.py writes them into the
-committed database, and this script reads the kanji ids and grades from there.
+Used by pipeline/sync_vocabulary.py for two different jobs:
 
-Sources:
-  - Vocabulary:  JMdict-simplified — the roster is its `common` entries,
-                 the difficulty is computed. Bluskyo/JLPT_Vocabulary used to
-                 supply both and supplies neither now.
+- **Facts**: each word's spelling, meanings, senses, frequency band and
+  difficulty, recomputed from the pinned sources on every sync.
+- **Proposals**: which words the rules would teach, and at which level. The
+  rules chose the current curriculum once; now they only suggest changes to
+  it, and docs/01_philosophy.md says why.
 
-Run from the repo root:
-    python3 pipeline/sync_content.py
-
-Sources are downloaded and verified by pipeline/fetch.py, pinned in
-sources.lock.
-
-Note:
-    content/characters/kana.json is static (kana never changes) and is not
-    touched by this script.
-
-After running, rebuild the DB:
-    python3 pipeline/generate.py --no-sentences
+BCCWJ counts are NINJAL's (see pipeline/frequency.py): a per-word count or rank
+never leaves this module's callers. Only the difficulty and the share of a
+group of thirty words reach the database.
 """
 
-import argparse
-import glob
 import gzip
 import json
-import os
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
@@ -36,13 +22,9 @@ from collections import defaultdict
 from pathlib import Path
 
 import difficulty
-import schema
 import fetch
 import frequency
 import jmdict_roster
-
-VOCABULARY_DIR  = "content/vocabulary"
-
 
 # JMdict ISO 639-2/3 → BCP-47
 LANG_MAP: dict[str, str] = {
@@ -92,10 +74,6 @@ def _normalise_pos(codes: list[str]) -> str:
             return "verb"
     return codes[0] if codes else ""
 
-
-# ── Download helpers ──────────────────────────────────────────────────────────
-
-# ── Kanji ─────────────────────────────────────────────────────────────────────
 
 def load_frequency_bands() -> dict[str, int]:
     """surface form → JMdict frequency band, 1 (most common) to 50.
@@ -160,58 +138,20 @@ def load_corpus() -> frequency.Corpus:
     return corpus
 
 
-def kanji_from_db() -> tuple[set[int], dict[int, int | None]]:
-    """The kanji the app teaches and each one's school grade.
+def kanji_grades(db: sqlite3.Connection) -> dict[int, int | None]:
+    """The kanji the app teaches, by code point, and each one's school grade.
 
-    Read from the committed database, which owns them now (see
-    pipeline/sync_kanji.py). A word links to, and is scored by, only these.
+    A word links to, and is scored by, only these.
     """
-    db = sqlite3.connect(f"file:{schema.DB_PATH}?mode=ro", uri=True)
-    try:
-        rows = db.execute("SELECT id, grade FROM kanjis").fetchall()
-    finally:
-        db.close()
-    return {kanji_id for kanji_id, _ in rows}, {kanji_id: grade for kanji_id, grade in rows}
+    return dict(db.execute("SELECT id, grade FROM kanjis").fetchall())
 
-
-# ── Vocabulary ─────────────────────────────────────────────────────────────────────
 
 ROSTER_LIMIT: int = 12_000
-"""How many words the app teaches.
+"""How many words the rules would teach.
 
 JMdict vouches for 22,649. That is 2.7x what shipped and includes
-アメリカ合衆国 and シーア派 — common is not the same as worth teaching. The cut
-is by computed difficulty, so lowering or raising this number changes where the
-list stops, never what the easy end contains. One number to move.
-"""
-
-GROUP_SIZE: int = 30
-"""Words per study group.
-
-The groups are the unit the app studies and the finest grain any corpus figure
-is published at: `coverage.json` gives a share of running Japanese per group,
-never per word: a per-word count or rank never leaves this repository, and a
-share of thirty words together cannot be turned back into one. NINJAL is
-credited for the lists the figures come from."""
-
-COVERAGE_PATH: str = os.path.join(VOCABULARY_DIR, "coverage.json")
-"""What each study group buys, in share of running Japanese."""
-
-SENSES_PATH: str = os.path.join(VOCABULARY_DIR, "senses.json")
-"""Each word's meanings, one entry per sense per language.
-
-A file of its own, keyed by JMdict id, rather than a field inside
-`vocabulary.json`. That file is already 11 MB and every build rewrites it, so
-folding another nine megabytes of glosses into it would double the churn on a
-tracked file for no gain. `coverage.json` set the precedent."""
-
-VOCABULARY_PATH: str = os.path.join(VOCABULARY_DIR, "vocabulary.json")
-"""One file, not five.
-
-The level used to be the file name — `vocabulary_n5.json` through `_n1.json` —
-so a word could not change difficulty without moving between files, could not
-have no difficulty, and had nowhere to record why it had the one it did.
-Difficulty is a column now, so the roster is one file.
+アメリカ合衆国 and シーア派 — common is not the same as worth teaching. The
+proposals compare our words with the first ROSTER_LIMIT in frequency order.
 """
 
 
@@ -271,14 +211,18 @@ def _separate_homographs(
     return separated, len(doomed)
 
 
-def generate_vocabulary(
-    kanji_ids: set[int],
-    kanji_grades: dict[int, int | None],
-    bands: dict[str, int],
-    corpus: frequency.Corpus,
-) -> None:
-    print("\n── Vocabulary ───────────────────────────────────────────────")
+
+def read_candidates(kanji: dict[int, int | None]) -> list[dict]:
+    """Every common JMdict entry, with its facts and its scores.
+
+    Each candidate holds `word`, `reading`, `pos`, `jmdictId`, `meanings`
+    (locale to glosses), `senses`, `freqBand`, `difficulty` and
+    `difficultySource`, plus `freqRank` and `corpusShare`, which are NINJAL's
+    and stay off the database. `kanji` is `kanji_grades()`.
+    """
     jmdict_path: str = fetch.ensure("jmdict/json")
+    bands: dict[str, int] = load_frequency_bands()
+    corpus: frequency.Corpus = load_corpus()
 
     print("  Loading JMdict…", end="", flush=True)
     with open(jmdict_path, encoding="utf-8") as f:
@@ -318,10 +262,8 @@ def generate_vocabulary(
                 per_language.setdefault(lang, []).append(gloss["text"])
                 meanings.setdefault(lang, []).append(gloss["text"])
 
-            # JMdict's own usage note, verbatim. "as 〜にする,〜とする" is the
-            # editors' text, not something inferred here, and it is the most
-            # teachable part of an entry: 1,713 of them across the roster were
-            # read and thrown away on every build until now.
+            # JMdict's own usage note, verbatim: "as 〜にする,〜とする" is the
+            # editors' text, and the most teachable part of an entry.
             note: str = "; ".join(sense.get("info", []))
             kinds: list[str] = [
                 p for p in sense.get("partOfSpeech", []) if p in ("vt", "vi")
@@ -355,7 +297,7 @@ def generate_vocabulary(
             "pos": pos_str,
             "jmdictId": word["id"],
             "meanings": merged,
-            "_senses": senses,
+            "senses": senses,
             "_kanjiForm": jmdict_roster.kanji_form(word),
             "_measureAs": jmdict_roster.any_kanji(word) or surface,
         })
@@ -384,9 +326,9 @@ def generate_vocabulary(
         has_unknown_kanji = False
         for ch in dict.fromkeys(surface):
             code = ord(ch)
-            if code in kanji_ids:
-                grades.append(kanji_grades.get(code))
-            elif "\u4e00" <= ch <= "\u9fff":
+            if code in kanji:
+                grades.append(kanji[code])
+            elif "一" <= ch <= "鿿":
                 has_unknown_kanji = True
         entry["_grades"] = grades
         entry["_unknownKanji"] = has_unknown_kanji
@@ -416,157 +358,50 @@ def generate_vocabulary(
         entry["difficultySource"] = difficulty.source_of(
             entry["freqBand"], entry["_grades"], entry["freqRank"], entry["pos"]
         )
+    return candidates
 
-    def implied_rank(entry: dict) -> int:
-        """Where a word sits in one frequency order, measured or not."""
-        rank: int | None = entry["freqRank"]
-        return rank if rank is not None else difficulty.equivalent_rank(
-            entry["freqBand"]
-        )
 
-    # Cut by frequency evidence, with the difficulty score breaking ties.
-    #
-    # Cutting by the difficulty score was wrong, and wrong in a way that was
-    # hard to see. That score blends frequency with the school grade of each
-    # kanji, and the kanji term is worth up to 350 of 1000 — comparable to the
-    # whole frequency range. A kana-only loanword has no kanji to pay for, so
-    # ジュエリー and メソポタミア outscored 7,919 words the corpus had measured,
-    # and took their place in the roster.
-    #
-    # The score still decides how hard a word is to learn, and still orders the
-    # dictionary. It is the wrong question for "does this word belong in the
-    # app at all", which is a question about frequency alone.
-    candidates.sort(key=lambda c: (implied_rank(c), c["difficulty"], c["word"]))
-    entries: list[dict] = candidates[:ROSTER_LIMIT]
+def implied_rank(entry: dict) -> int:
+    """Where a word sits in one frequency order, measured or not."""
+    rank: int | None = entry["freqRank"]
+    return rank if rank is not None else difficulty.equivalent_rank(entry["freqBand"])
 
-    # Levels are cut on the frequency order of the roster, not on the difficulty
-    # order, because a level claims a share of running Japanese.
-    #
-    # One frequency order covers the whole roster. A measured word uses its
-    # corpus rank; a word the corpus cannot attribute uses the rank its JMdict
-    # list implies, on the same scale. Sorting the unmeasured ones to the end
-    # instead looks tidier and is wrong: it put 一つ, 四月 and 日本人, which
-    # UniDic counts in pieces, in the rarest level.
-    def study_order(entry: dict) -> tuple[int, int, str]:
-        """Commonest first. The score breaks ties, not the spelling."""
-        return implied_rank(entry), entry["difficulty"], entry["word"]
 
-    # A word has a real position when the corpus measured it or JMdict bands
-    # it. Common-list membership alone gives every such word the same implied
-    # rank, so it is not a position and those words go to the last level.
-    def has_position(entry: dict) -> bool:
-        band: int | None = entry["freqBand"]
-        return entry["freqRank"] is not None or (
-            band is not None and band <= difficulty.FREQ_BANDS
-        )
+def study_order(entry: dict) -> tuple[int, int, str]:
+    """Commonest first. The score breaks ties, not the spelling."""
+    return implied_rank(entry), entry["difficulty"], entry["word"]
 
-    ranked: list[dict] = sorted(
-        (c for c in entries if has_position(c)), key=study_order
+
+def has_position(entry: dict) -> bool:
+    """A word has a real position when the corpus measured it or JMdict bands
+    it. Common-list membership alone gives every such word the same implied
+    rank, so it is not a position and those words go to the last level."""
+    band: int | None = entry["freqBand"]
+    return entry["freqRank"] is not None or (
+        band is not None and band <= difficulty.FREQ_BANDS
     )
-    unranked: list[dict] = sorted(
-        (c for c in entries if not has_position(c)), key=study_order
-    )
-    by_frequency: list[dict] = ranked + unranked
-    level_of: dict[tuple[str, str], int] = difficulty.assign_levels(
+
+
+def rule_levels(candidates: list[dict]) -> dict[str, int]:
+    """The words the rules would teach, by JMdict id, with the level they would
+    give each.
+
+    The roster is cut by frequency evidence, with the difficulty score breaking
+    ties. Cutting by the score was wrong: its kanji term is worth up to 350 of
+    1000, so a kana-only loanword (ジュエリー, メソポタミア) outscored thousands of
+    words the corpus had measured. The score decides how hard a word is to
+    learn; whether it belongs in the app is a question about frequency alone.
+
+    Levels are cut on one frequency order over the whole roster: a measured
+    word uses its corpus rank, an unmeasured one the rank its JMdict band
+    implies. Sorting the unmeasured ones to the end instead put 一つ, 四月 and
+    日本人, which UniDic counts in pieces, in the rarest level.
+    """
+    roster: list[dict] = sorted(candidates, key=study_order)[:ROSTER_LIMIT]
+    ranked: list[dict] = [c for c in roster if has_position(c)]
+    unranked: list[dict] = [c for c in roster if not has_position(c)]
+    by_form: dict[tuple[str, str], int] = difficulty.assign_levels(
         [(c["word"], c["reading"]) for c in ranked],
         [(c["word"], c["reading"]) for c in unranked],
     )
-
-    for entry in entries:
-        entry["vocabularyLevel"] = level_of[(entry["word"], entry["reading"])]
-
-    # Groups of thirty, cut in the same frequency order, numbered from one
-    # inside each level. This is the finest grain the shipped database sees.
-    groups: list[dict] = []
-    for level in range(1, difficulty.LEVEL_COUNT + 1):
-        in_level: list[dict] = [
-            c for c in by_frequency if c["vocabularyLevel"] == level
-        ]
-        for offset in range(0, len(in_level), GROUP_SIZE):
-            chunk: list[dict] = in_level[offset:offset + GROUP_SIZE]
-            number: int = offset // GROUP_SIZE + 1
-            for entry in chunk:
-                entry["groupIndex"] = number
-            groups.append({
-                "level": level,
-                "group": number,
-                "words": len(chunk),
-                "share": sum(c["corpusShare"] for c in chunk),
-            })
-
-    reached: float = sum(c["corpusShare"] for c in entries)
-    measured: int = sum(1 for c in entries if c["corpusShare"] > 0)
-    print(
-        f"  Roster covers at least {reached:.1%} of the corpus "
-        f"({measured:,} of {len(entries):,} words measured)"
-    )
-    running: float = 0.0
-    for level in range(1, difficulty.LEVEL_COUNT + 1):
-        in_level = [c for c in entries if c["vocabularyLevel"] == level]
-        share: float = sum(c["corpusShare"] for c in in_level)
-        running += share
-        count: int = sum(1 for g in groups if g["level"] == level)
-        print(
-            f"    level {level}: {len(in_level):>6,} words  {count:>4} groups  "
-            f"+{share:>5.1%}  reaches {running:.1%}"
-        )
-
-    # The senses travel in their own file, keyed by JMdict id.
-    senses_by_id: dict[str, list[dict]] = {
-        entry["jmdictId"]: entry["_senses"]
-        for entry in entries
-        if entry["_senses"]
-    }
-
-    # Per-word corpus figures stop here. They are what the licence asks us not
-    # to republish, and the group shares above carry everything the app shows.
-    # Per-word corpus figures stop here, and so does every working field.
-    # Anything named with a leading underscore was scaffolding for the build;
-    # `_kanjiForm` and `_measureAs` rode out into the committed file once and
-    # this is what stops the next one doing the same.
-    for entry in entries:
-        del entry["corpusShare"]
-        del entry["freqRank"]
-        for key in [k for k in entry if k.startswith("_")]:
-            del entry[key]
-
-    os.makedirs(VOCABULARY_DIR, exist_ok=True)
-    for stale in glob.glob(os.path.join(VOCABULARY_DIR, "vocabulary_n*.json")):
-        os.remove(stale)
-        print(f"    removed {os.path.basename(stale)}")
-    with open(VOCABULARY_PATH, "w", encoding="utf-8") as f:
-        json.dump(entries, f, ensure_ascii=False, indent=2)
-    print(f"  vocabulary.json: {len(entries):,} entries of {len(candidates):,}")
-    with open(COVERAGE_PATH, "w", encoding="utf-8") as f:
-        json.dump(groups, f, ensure_ascii=False, indent=2)
-    print(f"  coverage.json: {len(groups):,} groups")
-    with open(SENSES_PATH, "w", encoding="utf-8") as f:
-        json.dump(senses_by_id, f, ensure_ascii=False)
-    rows: int = sum(len(v) for v in senses_by_id.values())
-    notes: int = sum(1 for v in senses_by_id.values() for x in v if x["note"])
-    print(
-        f"  senses.json: {rows:,} senses over {len(senses_by_id):,} words, "
-        f"{notes:,} with a usage note"
-    )
-
-
-# ── Main ──────────────────────────────────────────────────────────────────────
-
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Re-seed the vocabulary JSON from online sources.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.parse_args()
-
-    kanji_ids, kanji_grades = kanji_from_db()
-    bands: dict[str, int] = load_frequency_bands()
-    corpus: frequency.Corpus = load_corpus()
-    generate_vocabulary(kanji_ids, kanji_grades, bands, corpus)
-
-    print("\nDone. Rebuild the DB:")
-    print("  python3 pipeline/generate.py --no-sentences")
-
-
-if __name__ == "__main__":
-    main()
+    return {c["jmdictId"]: by_form[(c["word"], c["reading"])] for c in roster}

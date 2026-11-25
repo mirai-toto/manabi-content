@@ -2,17 +2,16 @@
 """Orchestrate the full content generation pipeline.
 
 Steps (run from the repo root):
-  1. (--sync)         Write the kanji facts into db/ (sync_kanji.py), then
-                      re-seed content/vocabulary/ from the sources
-  2. Build dist/manabi_do_content.db, kanji copied from db/
+  1. (--sync)         Write the kanji facts, then the vocabulary facts, into db/
+                      (sync_kanji.py, sync_vocabulary.py)
+  2. Build dist/manabi_do_content.db, kanji and vocabulary copied from db/
 
 Usage:
     python3 pipeline/generate.py [--no-sentences] [--sync]
 
 Flags:
     --no-sentences   Skip Tatoeba sentence import (much faster, good for grammar edits)
-    --sync           Sync the kanji into db/ and re-seed the vocabulary JSON from
-                     JMdict and BCCWJ before building
+    --sync           Sync the kanji and vocabulary facts into db/ before building
 
 Sources are pinned in sources.lock and fetched on demand by pipeline/fetch.py.
 To take newer ones: python3 pipeline/fetch.py --upgrade [SOURCE...]
@@ -54,13 +53,13 @@ def main() -> None:
     parser.add_argument(
         "--sync",
         action="store_true",
-        help="Sync kanji into db/ and re-seed the vocabulary JSON before building",
+        help="Sync the kanji and vocabulary facts into db/ before building",
     )
     args = parser.parse_args()
 
     if args.sync:
         run([sys.executable, str(HERE / "sync_kanji.py")])
-        run([sys.executable, str(HERE / "sync_content.py")])
+        run([sys.executable, str(HERE / "sync_vocabulary.py")])
 
     build_cmd = [sys.executable, str(HERE / "build_content_db.py")]
     if args.no_sentences:

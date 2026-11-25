@@ -42,12 +42,11 @@ RULES: list[tuple[str, str]] = [
      "SELECT id, word, difficulty FROM vocabulary_entries WHERE difficulty NOT BETWEEN 0 AND 1000"),
 
     # Groups
-    ("every group but a level's last has 30 words",
-     "SELECT vocabulary_level, group_index, n FROM ("
-     "  SELECT vocabulary_level, group_index, count(*) AS n,"
-     "    max(group_index) OVER (PARTITION BY vocabulary_level) AS last"
-     "  FROM vocabulary_entries GROUP BY 1, 2"
-     ") WHERE n <> 30 AND group_index < last"),
+    # At most, not exactly: removing a word leaves its group one short rather
+    # than reshuffling every learner's groups after it.
+    ("no group has more than 30 words",
+     "SELECT vocabulary_level, group_index, count(*) FROM vocabulary_entries "
+     "GROUP BY 1, 2 HAVING count(*) > 30"),
     ("groups are numbered 1 to n with no gap",
      "SELECT vocabulary_level, count(DISTINCT group_index), max(group_index) "
      "FROM vocabulary_entries GROUP BY 1 HAVING count(DISTINCT group_index) <> max(group_index) "

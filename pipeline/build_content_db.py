@@ -1,11 +1,12 @@
 """
-Generates dist/manabi_do_content.db from the JSON source files.
+Builds dist/manabi_do_content.db: the kanji and vocabulary copied from the
+committed database, kana and grammar from content/, sentences from Tatoeba.
 
 Run from the repo root:
     python3 pipeline/build_content_db.py
 
-Commit the output file. The app copies it on first install — no runtime
-parsing or seeding loop.
+The sentences, kana and grammar are not synced in place yet, so this build is
+still how they reach db/: copy dist/manabi_do_content.db over it.
 
 Sentence exercises use Tatoeba (CC BY 2.0, tatoeba.org), fetched and verified
 by pipeline/fetch.py against sources.lock (~370 MB). Pass --no-sentences to
@@ -218,107 +219,28 @@ MAX_SENTENCES_PER_WORD = 3
 MAX_SENTENCE_LEN = 40
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
 OUT_PATH: str = "dist/manabi_do_content.db"
-VOCABULARY_PATH: str = "content/vocabulary/vocabulary.json"
-COVERAGE_PATH: str = "content/vocabulary/coverage.json"
-SENSES_PATH: str = "content/vocabulary/senses.json"
 GRAMMAR_ROOT = "content/grammar"
 
 
-def copy_kanji(db: sqlite3.Connection) -> int:
-    """Copy the kanji from the committed database, which owns them.
+COMMITTED_TABLES: Final[list[str]] = [
+    "kanjis", "kanji_translations",
+    "vocabulary_entries", "vocabulary_senses", "vocabulary_kanji", "coverage_groups",
+]
+"""The tables the committed database owns, kept current there by
+pipeline/sync_kanji.py and pipeline/sync_vocabulary.py."""
 
-    pipeline/sync_kanji.py keeps their facts current there; a build in dist/
-    only carries them across so the other tables have something to link to.
+
+def copy_committed(db: sqlite3.Connection) -> None:
+    """Copy the kanji and the vocabulary from the committed database.
+
+    A build in dist/ only carries them across, ids included, so the sentences
+    have something to link to.
     """
     db.execute("ATTACH DATABASE ? AS committed", (schema.DB_PATH,))
-    db.execute("INSERT INTO kanjis SELECT * FROM committed.kanjis")
-    db.execute("INSERT INTO kanji_translations SELECT * FROM committed.kanji_translations")
+    for table in COMMITTED_TABLES:
+        db.execute(f"INSERT INTO {table} SELECT * FROM committed.{table}")
     db.commit()
     db.execute("DETACH DATABASE committed")
-    return db.execute("SELECT count(*) FROM kanjis").fetchone()[0]
-
-
-def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
-    """Insert the whole roster from one file.
-
-    There used to be five files, one per JLPT level, and the level came from
-    the file name. A word could not change difficulty without moving between
-    files and nothing recorded why it had the level it did. The roster is one
-    file now and the difficulty is computed.
-
-    The score, its provenance, the coverage band and the study group are read
-    from the roster rather than recomputed here. They used to be recomputed,
-    which meant two places held the same formula; worse, the frequency rank
-    that feeds the score no longer ships with the roster, so recomputing it
-    here would now get a different answer from the one the bands were cut on.
-
-    Nothing here writes a JLPT level. A word has no exam level to write: the
-    JLPT publishes no vocabulary list, so every "N5 word" in any dataset is
-    somebody's guess. The app shows the coverage band instead.
-    """
-    with open(VOCABULARY_PATH, encoding="utf-8") as f:
-        entries = json.load(f)
-    with open(SENSES_PATH, encoding="utf-8") as f:
-        senses_by_id: dict[str, list[dict]] = json.load(f)
-
-    inserted = 0
-    for v in entries:
-        meanings = v["meanings"]
-
-        cur = db.execute(
-            "INSERT INTO vocabulary_entries (jmdict_id, word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, vocabulary_level, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                v["jmdictId"],
-                v["word"], v["reading"], meanings.get("en", ""), v["pos"],
-                v.get("freqBand"), v["difficulty"], v["difficultySource"],
-                v["vocabularyLevel"], v["groupIndex"],
-            ),
-        )
-        vocabulary_id: int = cur.lastrowid
-        db.executemany(
-            "INSERT OR REPLACE INTO vocabulary_senses "
-            "(vocabulary_id, locale, position, glosses, note, kind) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    vocabulary_id,
-                    sense["locale"],
-                    sense["position"],
-                    sense["glosses"],
-                    sense["note"],
-                    sense["kind"],
-                )
-                for sense in senses_by_id.get(v["jmdictId"], [])
-            ],
-        )
-
-        links: dict[int, int] = {}
-        for position, ch in enumerate(v["word"]):
-            code = ord(ch)
-            if code in kanji_ids and code not in links:
-                links[code] = position
-        if links:
-            db.executemany(
-                "INSERT OR REPLACE INTO vocabulary_kanji (vocabulary_id, kanji_id, position) VALUES (?, ?, ?)",
-                [(vocabulary_id, code, pos) for code, pos in links.items()],
-            )
-        inserted += 1
-
-    return inserted
-
-
-def insert_coverage_groups(db: sqlite3.Connection) -> int:
-    """What each study group buys, as a share of running Japanese.
-
-    Computed by the roster build, which is the only step that sees the corpus.
-    """
-    with open(COVERAGE_PATH, encoding="utf-8") as f:
-        groups = json.load(f)
-    db.executemany(
-        "INSERT OR REPLACE INTO coverage_groups (vocabulary_level, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
-        [(g["level"], g["group"], g["words"], g["share"]) for g in groups],
-    )
-    return len(groups)
 
 
 def _is_kanji(ch: str) -> bool:
@@ -622,19 +544,9 @@ def main() -> None:
     schema.create_tables(db)
     db.execute(f"PRAGMA user_version = {schema.version()}")
 
-    print(f"Copying kanji from {schema.DB_PATH}… ", end="", flush=True)
-    print(f"{copy_kanji(db)} entries")
-
-    known_kanji: set[int] = {
-        row[0] for row in db.execute("SELECT id FROM kanjis")
-    }
-    print("Inserting vocabulary… ", end="", flush=True)
-    n = insert_vocabulary(db, known_kanji)
-    print(f"{n} entries")
-
-    print("Inserting coverage groups… ", end="", flush=True)
-    n = insert_coverage_groups(db)
-    print(f"{n} groups")
+    print(f"Copying kanji and vocabulary from {schema.DB_PATH}… ", end="", flush=True)
+    copy_committed(db)
+    print("done")
 
     print("Inserting kana… ", end="", flush=True)
     n = insert_kana(db)
