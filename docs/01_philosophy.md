@@ -86,7 +86,7 @@ Corrections to facts, as data files, not scripts.
   propose (curriculum suggestions), check.
 - **Checks after every change.** Rules that must hold, failing loudly when one
   breaks: every word has an English meaning, every curriculum word exists in
-  its source, no duplicate `(word, reading)`, every full group has 30 words,
+  its source, no duplicate `(word, reading)`, no group over 30 words,
   every override applies.
 - **A diff report** between two versions of the database: words added, removed
   or moved, meanings changed, sentences gained or lost.
@@ -128,13 +128,13 @@ The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
 | Database committed and versioned | Yes: `db/manabi_do_content.db`, published as is |
 | Schema owned here | No: the app owns `schema.drift`, this repo keeps a copy |
 | Sources pinned | Yes: `sources.lock`, verified by `pipeline/fetch.py` |
-| Sync writes into the database | Partly: kanji and vocabulary (`sync_kanji.py`, `sync_vocabulary.py`); sentences, kana and grammar still go through a build |
-| Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Words change through `tools/curriculum.py`; kanji by hand for now. Removals and moves out of a full group wait for the app to stop slicing levels by thirty |
+| Sync writes into the database | Yes: kanji, vocabulary and sentences sync in place; kana and grammar load in place (`pipeline/generate.py`) |
+| Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Words change through `tools/curriculum.py`; kanji by hand for now. |
 | Overrides | No: designed in `notes/CORRECTING_CONTENT.md` |
 | Checks | Yes: `tools/check.py`, run by the release |
 | Diff report | Yes: `tools/diff.py`, also in release notes |
 | Browsable | Yes: `tools/browse.sh` |
-| Stable keys | Kanji, words and lessons yes; sentences no |
+| Stable keys | Yes: kanji, words, sentences (`tatoeba_id`, schema 30) and lessons |
 
 The generated JSON that used to sit in `content/` (kanji, `vocabulary.json`,
 `senses.json`, `coverage.json`) is gone: the database holds it.

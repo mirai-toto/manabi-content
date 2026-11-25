@@ -16,29 +16,34 @@ Dart and no UI.
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
 | `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
-| `dist/` | A freshly built database. Git ignores this |
-| `tools/` | Setup, browsing and diffing; not part of the build |
+| `dist/` | Where the release workflow stages the published file. Git ignores this |
+| `tools/` | Setup, browsing, diffing and curriculum edits |
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python3 pipeline/generate.py --sync          # download sources, rebuild everything
-python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence import
+python3 pipeline/generate.py                 # every step below, in order
+python3 pipeline/generate.py --no-sentences  # skip the sentence sync (~5 min)
 ```
 
-With `--sync`, `generate.py` first runs `sync_kanji.py` then
-`sync_vocabulary.py`, which write the facts straight into
-`db/manabi_do_content.db`. Then `build_content_db.py` builds a database in
-`dist/`, copying the kanji and vocabulary from `db/` and adding sentences, kana
-and grammar. Until those sync in place too, copy `dist/` over `db/` to update
-them.
+Every step writes straight into `db/manabi_do_content.db`, on a copy that
+`tools/check.py` must pass before it replaces the file. Each can run alone:
+
+| Step | Writes |
+| --- | --- |
+| `sync_kanji.py` | kanji facts from KANJIDIC2 and KanjiVG |
+| `sync_vocabulary.py` | word facts from JMdict and BCCWJ |
+| `sync_sentences.py` | example sentences from Tatoeba |
+| `load_authored.py` | kana and grammar from `content/` |
 
 Facts are updated: kanji meanings, readings, grade, frequency and drawings;
-word spelling, meanings, senses, frequency band and difficulty. The curriculum
-is ours and never changes on its own: which kanji and words exist, kanji JLPT
-levels, word levels and groups. When a source or the vocabulary rules
-disagree, the sync prints a proposal instead.
+word spelling, meanings, senses, frequency band and difficulty; sentence text,
+translations and furigana. The curriculum is ours and never changes on its
+own: which kanji and words exist, kanji JLPT levels, word levels and groups,
+and which sentences illustrate a word. When a source or the vocabulary rules
+disagree, the sync prints a proposal instead. A word short of three sentences
+gets new ones; a sentence Tatoeba drops is removed and listed.
 
 ## Sources are pinned
 
@@ -70,22 +75,15 @@ tools/curriculum.py add|remove|move <jmdict_id>…   # change which words are ta
 ```
 
 The syncs print their curriculum proposals as `tools/curriculum.py` commands;
-run a line to accept it. Until the app shows a group by its `group_index`,
-`tools/check.py` requires every group but a level's last to hold 30 words, so a
-removal or move out of a full group is refused.
+run a line to accept it. A removal leaves its group short rather than
+reshuffling the groups after it.
 
-`tools/diff.py dist/manabi_do_content.db` compares a fresh build with `db/`;
+`tools/diff.py other.db` compares a file with `db/`;
 `tools/diff.py old.db new.db` compares any two. Release notes include it against
 the previous release. For the raw rows, `git diff` shows a database change as
 SQL through `sqlite3 .dump`; GitHub still shows it as a binary file.
 
-`db/manabi_do_content.db` started as release v29.0, committed as is. The
-pipeline does not write to it yet: it builds a new database in `dist/`. To take
-a build, copy it over and commit:
-
-```bash
-cp dist/manabi_do_content.db db/ && git diff --stat
-```
+`db/manabi_do_content.db` started as release v29.0, committed as is.
 
 ## The schema is shared, so check it
 
@@ -98,6 +96,16 @@ python3 pipeline/check_schema.py --app ../manabi-do
 ```
 
 It compares the file and the version number, and it fails when either differs.
+
+After the app changes the schema, copy its `schema.drift` over
+`schema/content.drift`, put the new number in `schema/version.txt`, and bring
+`db/` across:
+
+```bash
+python3 pipeline/migrate.py   # rebuild db/ on the new schema, keeping every shared column
+```
+
+A new column starts empty; the sync that owns it fills it.
 
 ## Sources and credits
 
@@ -190,9 +198,8 @@ git tag v27.1 && git push origin v27.1
 1. **The schema changed.** The app must ship a matching update.
 2. **The content changed and users should get it.** New revision.
 
-**Do not cut a release for anything else.** Rebuild in `dist/` as often as
-you want while you tune a score; nothing ships until it is committed to `db/`
-and tagged.
+**Do not cut a release for anything else.** Sync as often as you want while
+you tune a score; nothing ships until it is committed to `db/` and tagged.
 
 The workflow refuses a tag whose schema number does not match
 `schema/version.txt` or the database's own `user_version`, a stale

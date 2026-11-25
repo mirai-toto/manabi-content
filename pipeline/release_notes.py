@@ -6,8 +6,8 @@ Row counts are the cheapest check that a build went right. Seeing
 before anyone downloads it.
 
 Run from the repo root:
-    python3 pipeline/release_notes.py dist/manabi_do_content.db
-    python3 pipeline/release_notes.py dist/new.db --against dist/previous.db
+    python3 pipeline/release_notes.py db/manabi_do_content.db
+    python3 pipeline/release_notes.py new.db --against previous.db
 """
 
 import argparse

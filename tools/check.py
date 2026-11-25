@@ -3,7 +3,7 @@
 
 Run from the repo root:
     python3 tools/check.py                         # db/manabi_do_content.db
-    python3 tools/check.py dist/manabi_do_content.db
+    python3 tools/check.py other.db
 
 Exits non-zero when any rule breaks, and prints a few of the offending rows so
 the fault can be found without guessing. The release workflow runs it before
@@ -42,15 +42,12 @@ RULES: list[tuple[str, str]] = [
      "SELECT id, word, difficulty FROM vocabulary_entries WHERE difficulty NOT BETWEEN 0 AND 1000"),
 
     # Groups
-    # Exactly 30 for now: the app slices a level thirty words at a time, so a
-    # short group would shift every group after it. Relax to "at most 30" once
-    # the app shows a group by its group_index.
-    ("every group but a level's last has 30 words",
-     "SELECT vocabulary_level, group_index, n FROM ("
-     "  SELECT vocabulary_level, group_index, count(*) AS n,"
-     "    max(group_index) OVER (PARTITION BY vocabulary_level) AS last"
-     "  FROM vocabulary_entries GROUP BY 1, 2"
-     ") WHERE n <> 30 AND group_index < last"),
+    # At most, not exactly: removing a word leaves its group one short rather
+    # than reshuffling every learner's groups after it. The app shows a group
+    # by its group_index (manabi-do #35), so a short group shifts nothing.
+    ("no group has more than 30 words",
+     "SELECT vocabulary_level, group_index, count(*) FROM vocabulary_entries "
+     "GROUP BY 1, 2 HAVING count(*) > 30"),
     ("groups are numbered 1 to n with no gap",
      "SELECT vocabulary_level, count(DISTINCT group_index), max(group_index) "
      "FROM vocabulary_entries GROUP BY 1 HAVING count(DISTINCT group_index) <> max(group_index) "
@@ -90,6 +87,10 @@ RULES: list[tuple[str, str]] = [
      "(SELECT 1 FROM sentence_translations t WHERE t.sentence_id = s.id AND t.locale = 'eng')"),
     ("every sentence has furigana",
      "SELECT id, japanese FROM sentences WHERE furigana IS NULL OR furigana = ''"),
+    ("every sentence has a Tatoeba id",
+     "SELECT id, japanese FROM sentences WHERE tatoeba_id IS NULL"),
+    ("no word has the same Tatoeba sentence twice",
+     "SELECT vocabulary_id, tatoeba_id, count(*) FROM sentences GROUP BY 1, 2 HAVING count(*) > 1"),
     ("no word has more than 3 sentences",
      "SELECT vocabulary_id, count(*) FROM sentences GROUP BY 1 HAVING count(*) > 3"),
 
