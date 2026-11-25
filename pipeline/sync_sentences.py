@@ -25,6 +25,7 @@ translations are the ones stored.
 
 import sqlite3
 
+import overrides
 import tatoeba
 from committed_db import Report, sync_on_copy
 
@@ -108,6 +109,7 @@ def sync(db: sqlite3.Connection) -> Report:
         f"Sentences: {refreshed:,} refreshed, {len(warnings):,} dropped, {added:,} added; "
         f"{without:,} words have none",
         warnings,
+        notes=overrides.apply(db, "sentences"),
     )
 
 

@@ -22,6 +22,7 @@ swapped in, so a sync that breaks a rule leaves db/ untouched.
 
 import sqlite3
 
+import overrides
 import vocabulary_rules
 from committed_db import Report, sync_on_copy
 
@@ -60,6 +61,19 @@ def write_facts(db: sqlite3.Connection, vocabulary_id: int, entry: dict, taught:
         ],
     )
     link_kanji(db, vocabulary_id, entry["word"], taught)
+
+
+def apply_overrides(db: sqlite3.Connection, taught: set[int], keys: set[str] | None = None) -> list[str]:
+    """Apply content/overrides/vocabulary.json, then relink the kanji of any
+    word whose spelling it changed."""
+    notes: list[str] = overrides.apply(db, "vocabulary", keys)
+    for entry in overrides.load("vocabulary"):
+        if "word" in entry and (keys is None or str(entry["jmdict_id"]) in keys):
+            for (vocabulary_id,) in db.execute(
+                "SELECT id FROM vocabulary_entries WHERE jmdict_id = ?", (str(entry["jmdict_id"]),)
+            ).fetchall():
+                link_kanji(db, vocabulary_id, entry["word"], taught)
+    return notes
 
 
 def update_coverage(db: sqlite3.Connection, by_id: dict[str, dict]) -> None:
@@ -133,9 +147,10 @@ def sync(db: sqlite3.Connection) -> Report:
             continue
         write_facts(db, vocabulary_id, entry, taught)
 
+    notes: list[str] = apply_overrides(db, taught)
     update_coverage(db, by_id)
     return Report(f"Vocabulary: facts updated for {len(rows) - len(warnings):,} of {len(rows):,}",
-                  warnings, propose(rows, candidates))
+                  warnings, propose(rows, candidates), notes)
 
 
 def main() -> None:

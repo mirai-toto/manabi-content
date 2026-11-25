@@ -85,6 +85,33 @@ SQL through `sqlite3 .dump`; GitHub still shows it as a binary file.
 
 `db/manabi_do_content.db` started as release v29.0, committed as is.
 
+## Fix one wrong value
+
+When a source is wrong for one value (a misleading gloss, a misread kanji in
+a sentence's furigana), add an override in `content/overrides/`, not a script
+and not a hand edit, which the next sync would undo:
+
+```json
+[
+  {"tatoeba_id": 2456853, "furigana": "トムとの{間|あいだ}に{何|なに}かあったの？",
+   "reason": "The analyser reads 間 as ま; 〜との間 is あいだ"}
+]
+```
+
+| File | Key | Fields |
+| --- | --- | --- |
+| `kanji.json` | `character` | `meaning`, `on_reading`, `kun_reading`, `translations` (language → text) |
+| `vocabulary.json` | `jmdict_id` | `word`, `reading`, `meaning`, `part_of_speech`, `senses` (language → list of glosses) |
+| `sentences.json` | `tatoeba_id` | `furigana`, `translations` (language → text) |
+
+Then run the sync that owns the table. It applies the file after writing the
+facts and fails, leaving `db/` unchanged, when a key is gone, a field is not
+allowed, a `reason` is missing or a furigana no longer spells its sentence. It
+says when the source has caught up and an override can go. `tools/check.py`
+fails when the database does not hold an override.
+
+When the same mistake shows up in many rows, fix the rule instead.
+
 ## The schema is shared, so check it
 
 The app owns `schema.drift`, because drift generates its Dart code from that

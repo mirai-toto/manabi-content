@@ -8,9 +8,11 @@ The files the database is built from. Run every command from the **repo root**.
 content/
   characters/   kana.json          authored, static
   grammar/      levels.json + lesson tree (index.json + lesson files), authored
+  overrides/    kanji.json, vocabulary.json, sentences.json: corrections to source facts
 ```
 
-Both are edited by hand and reviewed in pull requests.
+All of it is edited by hand and reviewed in pull requests. The overrides are
+applied by the syncs; the README's "Fix one wrong value" says how.
 
 Kanji and vocabulary are not here: `pipeline/sync_kanji.py` and
 `pipeline/sync_vocabulary.py` write their facts into
