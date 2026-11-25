@@ -1,0 +1,69 @@
+name: ci
+
+# Checks what was committed, which is what a release publishes. No sync runs
+# here: the syncs need ~400 MB of sources and minutes of tokenising, and they
+# run on the maintainer's machine. Each job is a required check on main once
+# the ruleset in .github/repository-rulesets/ is applied.
+on:
+  pull_request:
+  # Scoped to main: an unscoped push trigger runs every job a second time on
+  # branches that already have a pull request open.
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  content:
+    name: Content checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # The app owns schema.drift; this repo's copy must match its main.
+      # During a schema change the app pull request merges first.
+      - uses: actions/checkout@v5
+        with:
+          repository: mirai-toto/manabi-do
+          path: manabi-do
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: The database holds every rule
+        run: python3 tools/check.py
+
+      - name: The attribution file is current
+        run: python3 pipeline/gen_attribution.py --check
+
+      - name: The schema matches the app's
+        run: python3 pipeline/check_schema.py --app manabi-do
+
+  lint:
+    name: Python lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Pyflakes
+        run: |
+          pip install pyflakes==4.1.0
+          python3 -m pyflakes pipeline tools
+
+  commitlint:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Lint commit messages
+        uses: wagoid/commitlint-github-action@v6
