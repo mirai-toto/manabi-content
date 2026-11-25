@@ -52,6 +52,32 @@ class Report:
         self.lines.append(line)
 
 
+def _changed(old: str, new: str, width: int = 50) -> str:
+    """`"old" → "new"`, cut to where they differ.
+
+    Cutting both to their first characters hid a gloss added at the end: 思う
+    read the same on both sides. The shared start and end are elided instead,
+    keeping a little context before the change.
+    """
+    prefix = 0
+    while prefix < min(len(old), len(new)) and old[prefix] == new[prefix]:
+        prefix += 1
+    suffix = 0
+    while suffix < min(len(old), len(new)) - prefix and old[-1 - suffix] == new[-1 - suffix]:
+        suffix += 1
+    start = max(0, prefix - 15)
+    lead = "…" if start else ""
+    trail = "…" if suffix else ""
+
+    def cut(text: str) -> str:
+        middle = text[start:len(text) - suffix]
+        if len(middle) > width:
+            return f'"{lead}{middle[:width]}…"'
+        return f'"{lead}{middle}{trail}"'
+
+    return f"{cut(old)} → {cut(new)}"
+
+
 def _q(db: sqlite3.Connection, sql: str) -> list[Row]:
     return db.execute(sql).fetchall()
 
@@ -116,7 +142,7 @@ def words(db: sqlite3.Connection, r: Report) -> None:
         for k in both if old[k][2] == new[k][2] and old[k][3] != new[k][3]
     ])
     r.items("English meaning changed", [
-        f"{new[k][0]}: \"{old[k][4][:50]}\" → \"{new[k][4][:50]}\"" for k in both if old[k][4] != new[k][4]
+        f"{new[k][0]}: {_changed(old[k][4], new[k][4])}" for k in both if old[k][4] != new[k][4]
     ])
     r.items("Part of speech changed", [
         f"{new[k][0]}: {old[k][5]} → {new[k][5]}" for k in both if old[k][5] != new[k][5]
@@ -148,7 +174,7 @@ def kanji(db: sqlite3.Connection, r: Report) -> None:
     r.items("Removed", [f"{old[k][0]} was {old[k][1]}" for k in removed])
     r.items("JLPT level changed", [f"{new[k][0]}: {old[k][1]} → {new[k][1]}" for k in both if old[k][1] != new[k][1]])
     r.items("Meaning changed", [
-        f"{new[k][0]}: \"{old[k][2][:40]}\" → \"{new[k][2][:40]}\"" for k in both if old[k][2] != new[k][2]
+        f"{new[k][0]}: {_changed(old[k][2], new[k][2])}" for k in both if old[k][2] != new[k][2]
     ])
     r.items("Readings changed", [
         f"{new[k][0]}: {old[k][3]} / {old[k][4]} → {new[k][3]} / {new[k][4]}"
