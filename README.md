@@ -124,13 +124,17 @@ python3 pipeline/check_schema.py --app ../manabi-do
 
 It compares the file and the version number, and it fails when either differs.
 
-After the app changes the schema, copy its `schema.drift` over
-`schema/content.drift`, put the new number in `schema/version.txt`, and bring
-`db/` across:
+After an app schema change has merged, take it:
 
 ```bash
-python3 pipeline/migrate.py   # rebuild db/ on the new schema, keeping every shared column
+tools/take_schema.sh   # copy schema.drift and its version, migrate db/, check
 ```
+
+It copies the app's `schema.drift` over `schema/content.drift`, writes the
+app's `schemaVersion` to `schema/version.txt`, rebuilds `db/` on the new schema
+keeping every shared column (`pipeline/migrate.py`), and checks the result.
+The app keeps owning the schema on purpose: the same file defines the
+learners' own tables, and the app holds the migrations that upgrade them.
 
 A new column starts empty; the sync that owns it fills it.
 

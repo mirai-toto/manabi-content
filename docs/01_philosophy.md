@@ -9,7 +9,8 @@ exists today.
 `manabi_do_content.db` is committed and versioned. It is not rebuilt from
 scratch: scripts change it in place, and it can be opened and edited directly.
 
-- The **schema is fixed** and owned here. Sources are imported into it; they
+- The **schema is fixed**, owned by the app (it also defines the learners'
+  tables and their migrations) and copied here. Sources are imported into it; they
   never decide its shape.
 - The **sync** pulls changes from the sources and writes them into the
   database, following the ownership rules below.
@@ -126,7 +127,7 @@ The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
 | Piece | Today |
 | --- | --- |
 | Database committed and versioned | Yes: `db/manabi_do_content.db`, published as is |
-| Schema owned here | No: the app owns `schema.drift`, this repo keeps a copy |
+| Schema | The app owns `schema.drift` by design; `tools/take_schema.sh` takes a change, CI checks the copy |
 | Sources pinned | Yes: `sources.lock`, verified by `pipeline/fetch.py` |
 | Sync writes into the database | Yes: kanji, vocabulary and sentences sync in place; kana and grammar load in place (`pipeline/generate.py`) |
 | Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Words change through `tools/curriculum.py`; kanji by hand for now. |
