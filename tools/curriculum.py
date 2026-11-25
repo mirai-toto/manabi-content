@@ -11,8 +11,7 @@ proposals as these very commands, so accepting one is running its line.
 
 - **add** fills the word's facts the way the sync does, at the level the rules
   give it unless `--level` says otherwise. Only common JMdict entries can be
-  added. The word has no example sentences until the next build is copied over
-  db/, since sentences are not synced in place yet.
+  added. It gets example sentences on the next pipeline/sync_sentences.py.
 - **remove** deletes the word with its senses, kanji links and sentences.
 - **move** changes its level.
 
