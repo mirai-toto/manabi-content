@@ -29,10 +29,11 @@
     "sha256": "6ff2f22b232bcb1da00172ae256d291af0d4066c5ae436f30afd2c250df9d036",
     "fetched": "2026-10-31"
   },
-  "kanjivg/svg": {
+  "kanjivg/main_zip": {
     "version": "r20260714",
-    "url": "https://raw.githubusercontent.com/KanjiVG/kanjivg/r20260714/kanji/{name}.svg",
-    "fetched": "2026-11-24"
+    "url": "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714-main.zip",
+    "sha256": "b5df6cd2bc249dd49b8041eb99e38ba9f8dc6b9ea57962a80084b4a315d1a7fc",
+    "fetched": "2026-11-25"
   },
   "tatoeba/links": {
     "version": "2026-10-31",

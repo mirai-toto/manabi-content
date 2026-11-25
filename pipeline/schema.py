@@ -7,6 +7,9 @@ with the ones the schema file declares.
 import re
 import sqlite3
 
+DB_PATH = "db/manabi_do_content.db"
+"""The committed database, the source of truth."""
+
 SCHEMA_VERSION_PATH = "schema/version.txt"
 
 

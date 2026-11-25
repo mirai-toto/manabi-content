@@ -8,16 +8,21 @@ them.
 ## Build flow
 
 ```
-JMdict, KANJIDIC2, kanji-data, BCCWJ, KanjiVG   →  pipeline/sync_content.py
-                                                →  content/*.json (committed)
-content/*.json + Tatoeba                        →  pipeline/build_content_db.py
+KANJIDIC2, KanjiVG (+ kanji-data, compared)     →  pipeline/sync_kanji.py
+                                                →  db/manabi_do_content.db, in place
+JMdict, BCCWJ                                   →  pipeline/sync_content.py
+                                                →  content/vocabulary/*.json
+content/*.json + Tatoeba + kanji from db/       →  pipeline/build_content_db.py
                                                 →  dist/manabi_do_content.db
 ```
 
+The kanji live only in the committed database. The other tables are still
+built in `dist/` and copied to `db/` until they sync in place too.
+
 Two kinds of JSON live in `content/`:
 
-- **Generated:** `vocabulary/*.json` and `characters/kanji_n*.json`. Committed,
-  but the next `--sync` overwrites them. Fix the rule, not the file.
+- **Generated:** `vocabulary/*.json`. Committed, but the next `--sync`
+  overwrites it. Fix the rule, not the file.
 - **Authored:** `characters/kana.json` and `grammar/`. Edited by hand.
 
 ## Kanji
@@ -35,7 +40,7 @@ The 2,211 kanji with a JLPT level: N5 79, N4 166, N3 367, N2 367, N1 1232.
 | `on_reading`, `kun_reading` | KANJIDIC2 | Joined with `、`. |
 | `grade` | KANJIDIC2 `misc/grade` | School year taught; null if not ranked. |
 | `freq` | KANJIDIC2 `misc/freq` | Newspaper rank 1–2501; null if not ranked. |
-| `svg` | KanjiVG | `content/characters/kanji_svg/<hex id>.svg`, embedded. Null if the file is missing. |
+| `svg` | KanjiVG | `kanji/<hex id>.svg` from the pinned release's `-main.zip`, embedded. |
 
 ### `kanji_translations`
 

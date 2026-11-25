@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """
-Re-seed content/characters/kanji_n*.json and content/vocabulary/vocabulary_n*.json
-from online sources, downloading and caching raw data to data/.
+Re-seed content/vocabulary/ from the sources, downloaded by pipeline/fetch.py.
+
+Kanji are no longer handled here: pipeline/sync_kanji.py writes them into the
+committed database, and this script reads the kanji ids and grades from there.
 
 Sources:
-  - Kanji levels:    davidluzgouveia/kanji-data (GitHub) — modern N1–N5 assignment
-                     (based on Jonathan Waller's JLPT lists, jlpt_new field)
-  - Kanji readings/meanings: KANJIDIC2 (EDRDG)
   - Vocabulary:  JMdict-simplified — the roster is its `common` entries,
                  the difficulty is computed. Bluskyo/JLPT_Vocabulary used to
                  supply both and supplies neither now.
@@ -31,21 +30,19 @@ import gzip
 import json
 import os
 import re
+import sqlite3
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
 import difficulty
+import schema
 import fetch
 import frequency
 import jmdict_roster
 
-CHARS_DIR  = "content/characters"
 VOCABULARY_DIR  = "content/vocabulary"
 
-
-# davidluzgouveia/kanji-data jlpt_new: 5=N5, 4=N4, 3=N3, 2=N2, 1=N1
-JLPT_NEW_TO_STR: dict[int, str] = {5: "N5", 4: "N4", 3: "N3", 2: "N2", 1: "N1"}
 
 # JMdict ISO 639-2/3 → BCP-47
 LANG_MAP: dict[str, str] = {
@@ -163,89 +160,18 @@ def load_corpus() -> frequency.Corpus:
     return corpus
 
 
-def generate_kanji() -> tuple[set[int], dict[int, int | None]]:
-    print("\n── Kanji ────────────────────────────────────────────────────")
-    kanji_data_path: str = fetch.ensure("kanji_data/json")
-    kanjidic2_path: str = fetch.ensure("kanjidic2/xml_gz")
+def kanji_from_db() -> tuple[set[int], dict[int, int | None]]:
+    """The kanji the app teaches and each one's school grade.
 
-    print("  Loading kanji level list…", end="", flush=True)
-    with open(kanji_data_path, encoding="utf-8") as f:
-        kanji_data: dict[str, dict] = json.load(f)
-    # character → level string; skip entries with no modern JLPT level
-    char_to_level: dict[str, str] = {}
-    for char, info in kanji_data.items():
-        lvl = JLPT_NEW_TO_STR.get(info.get("jlpt_new"))
-        if lvl:
-            char_to_level[char] = lvl
-    print(f" {len(char_to_level)} kanji with JLPT level")
-
-    print("  Parsing KANJIDIC2…", end="", flush=True)
-    root = ET.parse(kanjidic2_path).getroot()
-    kanjidic2_index: dict[str, ET.Element] = {
-        ch.findtext("literal") or "": ch for ch in root.findall("character")
-    }
-    print(f" {len(kanjidic2_index)} entries")
-
-    by_level: dict[str, list[dict]] = {l: [] for l in ["N5", "N4", "N3", "N2", "N1"]}
-    kanji_ids: set[int] = set()
-    kanji_grades: dict[int, int | None] = {}
-
-    for char, level in char_to_level.items():
-        kanji_id = ord(char)
-        kanji_ids.add(kanji_id)
-
-        on_readings: list[str] = []
-        kun_readings: list[str] = []
-        meanings: dict[str, list[str]] = {}
-
-        grade: int | None = None
-        freq: int | None = None
-
-        character = kanjidic2_index.get(char)
-        if character is not None:
-            # Measured difficulty, downloaded since the start and discarded:
-            # `grade` is the Ministry of Education school year a kanji is
-            # taught in, `freq` its rank in a newspaper corpus, 1-2501.
-            grade_node = character.find("misc/grade")
-            if grade_node is not None and (grade_node.text or "").isdigit():
-                grade = int(grade_node.text)
-            freq_node = character.find("misc/freq")
-            if freq_node is not None and (freq_node.text or "").isdigit():
-                freq = int(freq_node.text)
-            for rmgroup in character.findall("reading_meaning/rmgroup"):
-                for reading in rmgroup.findall("reading"):
-                    r_type = reading.get("r_type", "")
-                    text = reading.text or ""
-                    if r_type == "ja_on":
-                        on_readings.append(text)
-                    elif r_type == "ja_kun":
-                        kun_readings.append(text)
-                for meaning in rmgroup.findall("meaning"):
-                    lang_attr = meaning.get("m_lang", "")
-                    lang = "en" if lang_attr == "" else LANG_MAP.get(lang_attr, lang_attr)
-                    meanings.setdefault(lang, []).append(meaning.text or "")
-
-        kanji_grades[kanji_id] = grade
-        by_level[level].append({
-            "id": kanji_id,
-            "character": char,
-            "jlpt": level,
-            "grade": grade,
-            "freq": freq,
-            "on": on_readings,
-            "kun": kun_readings,
-            "meanings": {lang: ", ".join(texts) for lang, texts in meanings.items()},
-        })
-
-    os.makedirs(CHARS_DIR, exist_ok=True)
-    for level in ["N5", "N4", "N3", "N2", "N1"]:
-        path = os.path.join(CHARS_DIR, f"kanji_{level.lower()}.json")
-        entries = sorted(by_level[level], key=lambda e: e["id"])
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(entries, f, ensure_ascii=False, indent=2)
-        print(f"  kanji_{level.lower()}.json: {len(entries)} entries")
-
-    return kanji_ids, kanji_grades
+    Read from the committed database, which owns them now (see
+    pipeline/sync_kanji.py). A word links to, and is scored by, only these.
+    """
+    db = sqlite3.connect(f"file:{schema.DB_PATH}?mode=ro", uri=True)
+    try:
+        rows = db.execute("SELECT id, grade FROM kanjis").fetchall()
+    finally:
+        db.close()
+    return {kanji_id for kanji_id, _ in rows}, {kanji_id: grade for kanji_id, grade in rows}
 
 
 # ── Vocabulary ─────────────────────────────────────────────────────────────────────
@@ -628,12 +554,12 @@ def generate_vocabulary(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Re-seed kanji and vocabulary JSON from online sources.",
+        description="Re-seed the vocabulary JSON from online sources.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.parse_args()
 
-    kanji_ids, kanji_grades = generate_kanji()
+    kanji_ids, kanji_grades = kanji_from_db()
     bands: dict[str, int] = load_frequency_bands()
     corpus: frequency.Corpus = load_corpus()
     generate_vocabulary(kanji_ids, kanji_grades, bands, corpus)

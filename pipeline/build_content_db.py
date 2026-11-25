@@ -222,55 +222,20 @@ VOCABULARY_PATH: str = "content/vocabulary/vocabulary.json"
 COVERAGE_PATH: str = "content/vocabulary/coverage.json"
 SENSES_PATH: str = "content/vocabulary/senses.json"
 GRAMMAR_ROOT = "content/grammar"
-SVG_DIR = "content/characters/kanji_svg"
-LEVELS = [("n5", "N5"), ("n4", "N4"), ("n3", "N3"), ("n2", "N2"), ("n1", "N1")]
 
 
-def insert_kanji(db: sqlite3.Connection, slug: str, jlpt: str) -> int:
-    path = f"content/characters/kanji_{slug}.json"
-    with open(path, encoding="utf-8") as f:
-        entries = json.load(f)
+def copy_kanji(db: sqlite3.Connection) -> int:
+    """Copy the kanji from the committed database, which owns them.
 
-    kanji_rows = []
-    tr_rows = []
-    for k in entries:
-        kanji_id = k["id"]
-        meanings = k["meanings"]
-        on  = "、".join(k.get("on", []))
-        kun = "、".join(k.get("kun", []))
-        kanji_rows.append((
-            kanji_id, k["character"], meanings.get("en", ""), on, kun, jlpt,
-            k.get("grade"), k.get("freq"),
-        ))
-        for locale, meaning in meanings.items():
-            tr_rows.append((kanji_id, locale, meaning))
-
-    db.executemany(
-        "INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level, grade, freq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        kanji_rows,
-    )
-    db.executemany(
-        "INSERT OR REPLACE INTO kanji_translations VALUES (?, ?, ?)",
-        tr_rows,
-    )
-    return len(entries)
-
-
-def insert_svgs(db: sqlite3.Connection) -> tuple[int, int]:
-    """Embed SVG content from SVG_DIR into kanjis.svg. Returns (inserted, missing)."""
-    ids: list[int] = [row[0] for row in db.execute("SELECT id FROM kanjis")]
-    inserted = 0
-    missing = 0
-    for kanji_id in ids:
-        path = os.path.join(SVG_DIR, f"{kanji_id:05x}.svg")
-        if not os.path.exists(path):
-            missing += 1
-            continue
-        with open(path, encoding="utf-8") as f:
-            svg = f.read()
-        db.execute("UPDATE kanjis SET svg = ? WHERE id = ?", (svg, kanji_id))
-        inserted += 1
-    return inserted, missing
+    pipeline/sync_kanji.py keeps their facts current there; a build in dist/
+    only carries them across so the other tables have something to link to.
+    """
+    db.execute("ATTACH DATABASE ? AS committed", (schema.DB_PATH,))
+    db.execute("INSERT INTO kanjis SELECT * FROM committed.kanjis")
+    db.execute("INSERT INTO kanji_translations SELECT * FROM committed.kanji_translations")
+    db.commit()
+    db.execute("DETACH DATABASE committed")
+    return db.execute("SELECT count(*) FROM kanjis").fetchone()[0]
 
 
 def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
@@ -657,16 +622,8 @@ def main() -> None:
     schema.create_tables(db)
     db.execute(f"PRAGMA user_version = {schema.version()}")
 
-    for slug, jlpt in LEVELS:
-        print(f"Inserting {jlpt} kanji… ", end="", flush=True)
-        n = insert_kanji(db, slug, jlpt)
-        print(f"{n} entries")
-
-    print("Embedding kanji SVGs… ", end="", flush=True)
-    inserted, missing = insert_svgs(db)
-    print(f"{inserted} embedded, {missing} missing")
-    if missing:
-        print(f"  (run python3 pipeline/download_kanjivg.py to fetch missing SVGs)")
+    print(f"Copying kanji from {schema.DB_PATH}… ", end="", flush=True)
+    print(f"{copy_kanji(db)} entries")
 
     known_kanji: set[int] = {
         row[0] for row in db.execute("SELECT id FROM kanjis")

@@ -4,11 +4,10 @@ This module exists because of a real failure. Until October 2026 the app shipped
 data from six sources and credited four of them. Nothing recorded where a value
 came from, so tracing one wrong JLPT level took a full day.
 
-A source that is not declared here cannot be used. `sync_content.py`,
-`build_content_db.py` and `download_kanjivg.py` all take their URLs from
-`download_url()`, and `gen_attribution.py` renders ATTRIBUTION.md from the same
-list. So adding a download means declaring it here, with its licence and the
-credit it is owed, or the lookup fails.
+A source that is not declared here cannot be used. `pipeline/fetch.py` takes
+every URL from `download_url()`, and `gen_attribution.py` renders
+ATTRIBUTION.md from the same list. So adding a download means declaring it
+here, with its licence and the credit it is owed, or the lookup fails.
 """
 
 from dataclasses import dataclass, field
@@ -115,8 +114,7 @@ SOURCES: list[Source] = [
         reach=Reach.SHIPPED,
         provides=["stroke order drawings"],
         downloads={
-            # {ref} is the release pinned in sources.lock, {name} the file.
-            "svg": "https://raw.githubusercontent.com/KanjiVG/kanjivg/{ref}/kanji/{name}.svg",
+            # The release's `-main.zip`, pinned in sources.lock.
             "release_api": "https://api.github.com/repos/KanjiVG/kanjivg/releases/latest",
         },
         credited=True,

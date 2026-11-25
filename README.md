@@ -12,7 +12,7 @@ Dart and no UI.
 | Path | Holds |
 | --- | --- |
 | `pipeline/` | The Python that downloads, joins and builds |
-| `content/` | Authored content: grammar lessons and kana, plus the generated `vocabulary.json`, `senses.json`, `coverage.json` and kanji JSON |
+| `content/` | Authored content: grammar lessons and kana, plus the generated `vocabulary.json`, `senses.json` and `coverage.json` |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
 | `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
@@ -27,9 +27,15 @@ python3 pipeline/generate.py --sync          # download sources, rebuild everyth
 python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence import
 ```
 
-`generate.py` runs the three steps in order: `sync_content.py` re-seeds the
-JSON from the online sources, in every language, `download_kanjivg.py` fetches
-missing stroke drawings, and `build_content_db.py` writes the database.
+With `--sync`, `generate.py` first runs `sync_kanji.py`, which writes the kanji
+facts straight into `db/manabi_do_content.db`, and `sync_content.py`, which
+re-seeds the vocabulary JSON. Then `build_content_db.py` builds a database in
+`dist/`, copying the kanji from `db/`.
+
+Kanji sync into the committed database: facts (meanings, readings, grade,
+frequency, drawings) are updated, while which kanji exist and their JLPT level
+are ours and never change on their own. When kanji-data disagrees, the sync
+prints a proposal instead.
 
 ## Sources are pinned
 

@@ -93,8 +93,9 @@ def _kanji_data_latest() -> tuple[str, str]:
 
 
 def _kanjivg_latest() -> tuple[str, str]:
-    tag: str = _github("kanjivg", "release_api")["tag_name"]
-    return tag, download_url("kanjivg", "svg").format(ref=tag, name="{name}")
+    release = _github("kanjivg", "release_api")
+    url = next(a["browser_download_url"] for a in release["assets"] if a["name"].endswith("-main.zip"))
+    return release["tag_name"], url
 
 
 def _unzip_json(raw: bytes) -> bytes:
@@ -110,14 +111,9 @@ DOWNLOADS: dict[str, Download] = {
     "bccwj/main_goihyo": Download(f"{DATA_DIR}/bccwj_goihyo.zip", _unversioned("bccwj", "main_goihyo")),
     "tatoeba/sentences": Download(f"{DATA_DIR}/tatoeba/sentences.tar.bz2", _unversioned("tatoeba", "sentences")),
     "tatoeba/links": Download(f"{DATA_DIR}/tatoeba/links.tar.bz2", _unversioned("tatoeba", "links")),
+    "kanjivg/main_zip": Download(f"{DATA_DIR}/kanjivg-main.zip", _kanjivg_latest),
 }
 """Every cached file. The key is `<source>/<download>` from `sources.py`."""
-
-KANJIVG = "kanjivg/svg"
-"""Pinned to a release but not cached: the drawings are committed in
-`content/characters/kanji_svg/`, so the lock holds the version new ones come
-from and no checksum."""
-
 
 def _sha256(path: str) -> str:
     h = hashlib.sha256()
@@ -181,14 +177,6 @@ def ensure(key: str) -> str:
     return download.path
 
 
-def kanjivg_url() -> str:
-    """The locked KanjiVG URL, with a `{name}` field for the file name."""
-    entry = load_lock().get(KANJIVG)
-    if entry is None:
-        raise SystemExit(f"fetch: {KANJIVG} is not in {LOCK_PATH}. Run: python3 pipeline/fetch.py --upgrade kanjivg")
-    return entry["url"]
-
-
 def upgrade(sources: set[str]) -> None:
     lock = load_lock()
     for key, download in DOWNLOADS.items():
@@ -204,10 +192,6 @@ def upgrade(sources: set[str]) -> None:
             "fetched": date.today().isoformat(),
         }
         print(f"  {'unchanged' if old == lock[key]['sha256'] else 'updated'}: {key} {version}")
-    if not sources or "kanjivg" in sources:
-        version, url = _kanjivg_latest()
-        lock[KANJIVG] = {"version": version, "url": url, "fetched": date.today().isoformat()}
-        print(f"  pinned: {KANJIVG} {version}")
     save_lock(lock)
 
 
@@ -222,7 +206,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.upgrade is not None:
-        known = {key.split("/")[0] for key in DOWNLOADS} | {"kanjivg"}
+        known = {key.split("/")[0] for key in DOWNLOADS}
         unknown = set(args.upgrade) - known
         if unknown:
             sys.exit(f"fetch: unknown source {', '.join(sorted(unknown))}; known: {', '.join(sorted(known))}")
