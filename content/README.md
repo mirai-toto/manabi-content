@@ -1,81 +1,45 @@
 # Content
 
-Source files for all app content. Run from the **repo root** in all cases.
+The files the database is built from. Run every command from the **repo root**.
 
-## Content model
-
-```
-Online sources (Bluskyo, JMdict, KANJIDIC2, KanjiVG)
-        ↓  download & cache  →  data/  (gitignored)
-content/  ← versioned JSON snapshot, committed to git
-        ↓  pipeline/generate.py
-dist/manabi_do_content.db  ← gitignored; published as a release asset
-```
-
-`content/` JSON files are committed as a versioned snapshot. They can diverge from upstream as manual edits accumulate — that divergence is intentional as the app's content matures.
-
----
-
-## Directory layout
+## What lives here
 
 ```
 content/
-  characters/   kanji_n1-n5.json, kana.json
-                kanji_svg/  SVG stroke order files (KanjiVG), committed
-  vocabulary/   vocabulary.json  the 12,000 words, with level and group
-                senses.json      each word's meanings, per sense per language
-                coverage.json    what each group of thirty words buys
-  grammar/      levels.json + recursive lesson tree (index.json + lesson files)
-
-data/  (gitignored — raw downloads, re-fetchable)
-  tatoeba/         Sentence corpus, downloaded by pipeline/build_content_db.py on first run
-  bccwj_goihyo.zip    BCCWJ word frequency lists (NINJAL)
-  jmdict.json         JMdict-simplified (meanings in all languages)
-  kanjidic2.xml       KANJIDIC2 (readings, meanings, JLPT levels)
-  kanji_data.json     davidluzgouveia/kanji-data (JLPT level assignment)
+  characters/   kana.json          authored, static
+  grammar/      levels.json + lesson tree (index.json + lesson files), authored
 ```
 
----
+Both are edited by hand and reviewed in pull requests.
 
-## Full rebuild from scratch
+Kanji and vocabulary are not here: `pipeline/sync_kanji.py` and
+`pipeline/sync_vocabulary.py` write their facts into
+`db/manabi_do_content.db`, which owns them.
 
-To completely re-seed `content/characters/` and `content/vocabulary/` from online sources and rebuild the DB:
+## Sources
+
+Downloaded into `data/` (gitignored) by `pipeline/fetch.py` and verified against
+`sources.lock`:
+
+```
+data/
+  jmdict.json          JMdict-simplified: word meanings in every language
+  jmdict_e.xml.gz      raw JMdict: frequency bands
+  kanjidic2.xml        KANJIDIC2: kanji meanings, readings, grade, frequency
+  kanji_data.json      kanji-data: JLPT levels, compared with ours by sync_kanji.py
+  kanjivg-main.zip     KanjiVG: stroke drawings
+  bccwj_goihyo.zip     BCCWJ: word frequency (NINJAL)
+  tatoeba/             sentences and their translations
+```
+
+## Commands
 
 ```bash
-python3 pipeline/generate.py --sync [--no-sentences]
+python3 pipeline/sync_kanji.py               # kanji facts into db/
+python3 pipeline/sync_vocabulary.py          # vocabulary facts into db/, after the kanji
+python3 pipeline/generate.py --sync          # both syncs, then a build in dist/
+python3 pipeline/generate.py --no-sentences  # build only, skip Tatoeba (faster)
 ```
 
-This runs `pipeline/sync_content.py` (download + regenerate JSON), then builds the DB.
-
-Use `--force` to re-download source files even if already cached:
-
-```bash
-python3 pipeline/generate.py --sync --force --no-sentences
-```
-
-**Kanji levels come from `davidluzgouveia/kanji-data`,** not KANJIDIC2. KANJIDIC2 supplies readings and meanings only. A sync reproduces the committed split exactly — N1 1232, N2 367, N3 367, N4 166, N5 79 — so there is nothing to redistribute by hand.
-
-**Note:** `content/characters/kana.json` is static (kana never changes) and is not touched by `sync_content.py`.
-
----
-
-## Rebuild the database only
-
-When `content/` JSON is already correct and you only need to recompile the DB:
-
-```bash
-python3 pipeline/generate.py                 # full rebuild (downloads Tatoeba on first run)
-python3 pipeline/generate.py --no-sentences  # skip Tatoeba — faster, good for grammar/kanji edits
-```
-
----
-
-## Refresh kanji SVGs
-
-Downloads missing SVGs from KanjiVG into `content/characters/kanji_svg/`. Already-present files are skipped. `pipeline/generate.py` calls this automatically before building the DB.
-
-```bash
-python3 pipeline/download_kanjivg.py
-```
-
-SVGs are embedded into the DB — they are not bundled as individual asset files.
+A build in `dist/` copies the kanji and vocabulary from `db/`. `tools/diff.py
+dist/manabi_do_content.db` shows how it differs from the committed database.

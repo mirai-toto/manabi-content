@@ -8,17 +8,18 @@ them.
 ## Build flow
 
 ```
-JMdict, KANJIDIC2, kanji-data, BCCWJ, KanjiVG   →  pipeline/sync_content.py
-                                                →  content/*.json (committed)
+KANJIDIC2, KanjiVG (+ kanji-data, compared)     →  pipeline/sync_kanji.py
+                                                →  db/manabi_do_content.db, in place
+JMdict, BCCWJ                                   →  pipeline/sync_vocabulary.py
+                                                →  db/manabi_do_content.db, in place
 content/*.json + Tatoeba                        →  pipeline/build_content_db.py
-                                                →  dist/manabi_do_content.db
+  + kanji and vocabulary from db/               →  dist/manabi_do_content.db
 ```
 
-Two kinds of JSON live in `content/`:
-
-- **Generated:** `vocabulary/*.json` and `characters/kanji_n*.json`. Committed,
-  but the next `--sync` overwrites them. Fix the rule, not the file.
-- **Authored:** `characters/kana.json` and `grammar/`. Edited by hand.
+The kanji and vocabulary live only in the committed database. Sentences, kana
+and grammar are still built in `dist/` and copied to `db/` until they sync in
+place too. `content/` holds only authored JSON: `characters/kana.json` and
+`grammar/`.
 
 ## Kanji
 
@@ -35,7 +36,7 @@ The 2,211 kanji with a JLPT level: N5 79, N4 166, N3 367, N2 367, N1 1232.
 | `on_reading`, `kun_reading` | KANJIDIC2 | Joined with `、`. |
 | `grade` | KANJIDIC2 `misc/grade` | School year taught; null if not ranked. |
 | `freq` | KANJIDIC2 `misc/freq` | Newspaper rank 1–2501; null if not ranked. |
-| `svg` | KanjiVG | `content/characters/kanji_svg/<hex id>.svg`, embedded. Null if the file is missing. |
+| `svg` | KanjiVG | `kanji/<hex id>.svg` from the pinned release's `-main.zip`, embedded. |
 
 ### `kanji_translations`
 
@@ -60,12 +61,15 @@ From `content/characters/kana.json`, static. One row per hiragana and katakana.
 
 ### `vocabulary_entries`
 
-12,000 words chosen from JMdict's `common` entries (22,649), cut by computed
-difficulty (`ROSTER_LIMIT` in `sync_content.py`).
+12,000 words, first chosen from JMdict's `common` entries (22,649) by
+frequency (`ROSTER_LIMIT` in `vocabulary_rules.py`). Which words, their level
+and their group are curriculum: `sync_vocabulary.py` updates every other column
+and only proposes changes to those. The rules below say how they were first
+set.
 
 | Column | Source | Rule |
 | --- | --- | --- |
-| `id` | — | Autoincrement. **Moves between builds**; never key user data on it alone. |
+| `id` | — | Autoincrement. Kept by the sync now, but a word removed and added back gets a new one; never key user data on it alone. |
 | `jmdict_id` | JMdict `ent_seq` | Stable. The key review history follows (with `(word, reading)` as fallback). |
 | `word` | JMdict | Kanji form only if JMdict marks that form common and the first sense isn't tagged `uk`; otherwise kana. A homograph collision writes the rarer word in kanji. |
 | `reading` | JMdict | Kana. |
@@ -75,7 +79,7 @@ difficulty (`ROSTER_LIMIT` in `sync_content.py`).
 | `difficulty` | computed | 0–1000. Frequency (BCCWJ rank, else JMdict band) ~half, hardest kanji's school grade ~a third, kanji count the rest, plus a penalty for suffixes/particles/counters. `difficulty.py`. |
 | `difficulty_source` | computed | Which inputs fed the score, e.g. `bccwj_rank+kanjidic_grade+length`. |
 | `vocabulary_level` | computed | 1–5 by position in frequency order: first 750, then to 2,000, 4,000, 7,500, rest. Words with no measured rank all go to 5. |
-| `group_index` | computed | Group of 30 inside the level, 1-based. Study order. |
+| `group_index` | computed | Group of 30 inside the level, 1-based. Study order. Only a level's last group may be short, because the app slices a level 30 words at a time. |
 
 Words with digits (`３０`, `１月`) are excluded. Of two kana homographs
 (コート "coat"/"court"), the lowest JMdict id keeps the form and the other is
@@ -83,7 +87,7 @@ dropped (37 words).
 
 ### `vocabulary_senses`
 
-A word's meanings as JMdict groups them, from `content/vocabulary/senses.json`.
+A word's meanings as JMdict groups them, rewritten by every sync.
 
 | Column | Rule |
 | --- | --- |
@@ -100,7 +104,7 @@ with a non-JLPT kanji (誰 is not linked) has fewer rows than kanji.
 
 ### `coverage_groups`
 
-From `content/vocabulary/coverage.json`. What each group of 30 buys:
+Recomputed by every sync from our groups. What each group buys:
 `(vocabulary_level, group_index, word_count, corpus_share)`.
 `corpus_share` is the group's share of BCCWJ tokens. 0 for groups whose words
 the corpus can't attribute (mostly level 5), which is why the app says "at
@@ -173,7 +177,7 @@ Created by the shared schema, never filled by the build:
 | Thing | Stable key | Unstable |
 | --- | --- | --- |
 | Kanji | `kanjis.id` (code point) | — |
-| Word | `jmdict_id` | `vocabulary_entries.id` |
+| Word | `jmdict_id` | `vocabulary_entries.id` (kept by the sync, not across a removal) |
 | Sentence | none | `sentences.id` |
 | Grammar lesson | `path` | `grammar_lessons.id` |
 | Kana | `character` | `kanas.id` |

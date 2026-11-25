@@ -1,46 +1,29 @@
 """
-Generates dist/manabi_do_content.db from the JSON source files.
+Builds dist/manabi_do_content.db: the kanji and vocabulary copied from the
+committed database, kana and grammar from content/, sentences from Tatoeba.
 
 Run from the repo root:
     python3 pipeline/build_content_db.py
 
-Commit the output file. The app copies it on first install — no runtime
-parsing or seeding loop.
+The sentences, kana and grammar are not synced in place yet, so this build is
+still how they reach db/: copy dist/manabi_do_content.db over it.
 
-Sentence exercises use Tatoeba (CC BY 2.0, tatoeba.org). The script
-downloads and caches the required dump files in data/tatoeba/ on first
-run (~60 MB total). Pass --no-sentences to skip the sentence step.
+Sentence exercises use Tatoeba (CC BY 2.0, tatoeba.org), fetched and verified
+by pipeline/fetch.py against sources.lock (~370 MB). Pass --no-sentences to
+skip the sentence step.
 """
 
-import re
 import json
 import sqlite3
 import os
 import sys
 import tarfile
-import urllib.request
 from collections import defaultdict
 from typing import Final
 
 from janome.tokenizer import Tokenizer
-from sources import download_url
-
-SCHEMA_VERSION_PATH = "schema/version.txt"
-
-
-def _schema_version() -> int:
-    """Read the schema version this repo builds against.
-
-    The app owns the schema, because drift generates its code from
-    `schema.drift`. This repo vendors a copy under `schema/` and records the
-    version beside it. The app refuses a database whose version does not match
-    its own, so the two repos fail loudly instead of drifting apart.
-    """
-    with open(SCHEMA_VERSION_PATH, encoding="utf-8") as f:
-        raw = f.read().strip()
-    if not raw.isdigit():
-        raise SystemExit(f"{SCHEMA_VERSION_PATH} must hold a number, found {raw!r}")
-    return int(raw)
+import fetch
+import schema
 
 _tokenizer = Tokenizer()
 
@@ -232,173 +215,32 @@ def _index_sentences(
     return by_form, by_reading
 
 
-TATOEBA_CACHE = "data/tatoeba"
-TATOEBA_SENTENCES_URL: str = download_url("tatoeba", "sentences")
-TATOEBA_LINKS_URL: str = download_url("tatoeba", "links")
 MAX_SENTENCES_PER_WORD = 3
 MAX_SENTENCE_LEN = 40
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
 OUT_PATH: str = "dist/manabi_do_content.db"
-VOCABULARY_PATH: str = "content/vocabulary/vocabulary.json"
-COVERAGE_PATH: str = "content/vocabulary/coverage.json"
-SENSES_PATH: str = "content/vocabulary/senses.json"
 GRAMMAR_ROOT = "content/grammar"
-SVG_DIR = "content/characters/kanji_svg"
-LEVELS = [("n5", "N5"), ("n4", "N4"), ("n3", "N3"), ("n2", "N2"), ("n1", "N1")]
 
 
-SCHEMA_PATH = "schema/content.drift"
+COMMITTED_TABLES: Final[list[str]] = [
+    "kanjis", "kanji_translations",
+    "vocabulary_entries", "vocabulary_senses", "vocabulary_kanji", "coverage_groups",
+]
+"""The tables the committed database owns, kept current there by
+pipeline/sync_kanji.py and pipeline/sync_vocabulary.py."""
 
 
-def _to_plain_sql(drift_file: str) -> str:
-    """Turn a drift schema file into SQL plain sqlite3 can execute.
+def copy_committed(db: sqlite3.Connection) -> None:
+    """Copy the kanji and the vocabulary from the committed database.
 
-    Mirrors `_toPlainSql` in manabi_do/test/schema_test.dart, which asserts the
-    two stay in agreement. Only two drift-isms need handling:
-      * a trailing `) AS RowName;` naming the generated Dart row class
-      * DATETIME / BOOLEAN, which drift stores as INTEGER
+    A build in dist/ only carries them across, ids included, so the sentences
+    have something to link to.
     """
-    sql = re.sub(r"^\s*--.*$", "", drift_file, flags=re.MULTILINE)
-    sql = re.sub(r"\)\s*AS\s+\w+\s*;", ");", sql)
-    sql = re.sub(r"\bDATETIME\b", "INTEGER", sql)
-    sql = re.sub(r"\bBOOLEAN\b", "INTEGER", sql)
-    return sql
-
-
-def create_tables(db: sqlite3.Connection) -> None:
-    """Create the schema from the single source of truth shared with drift."""
-    with open(SCHEMA_PATH, encoding="utf-8") as f:
-        db.executescript(_to_plain_sql(f.read()))
-
-
-def insert_kanji(db: sqlite3.Connection, slug: str, jlpt: str) -> int:
-    path = f"content/characters/kanji_{slug}.json"
-    with open(path, encoding="utf-8") as f:
-        entries = json.load(f)
-
-    kanji_rows = []
-    tr_rows = []
-    for k in entries:
-        kanji_id = k["id"]
-        meanings = k["meanings"]
-        on  = "、".join(k.get("on", []))
-        kun = "、".join(k.get("kun", []))
-        kanji_rows.append((
-            kanji_id, k["character"], meanings.get("en", ""), on, kun, jlpt,
-            k.get("grade"), k.get("freq"),
-        ))
-        for locale, meaning in meanings.items():
-            tr_rows.append((kanji_id, locale, meaning))
-
-    db.executemany(
-        "INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level, grade, freq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        kanji_rows,
-    )
-    db.executemany(
-        "INSERT OR REPLACE INTO kanji_translations VALUES (?, ?, ?)",
-        tr_rows,
-    )
-    return len(entries)
-
-
-def insert_svgs(db: sqlite3.Connection) -> tuple[int, int]:
-    """Embed SVG content from SVG_DIR into kanjis.svg. Returns (inserted, missing)."""
-    ids: list[int] = [row[0] for row in db.execute("SELECT id FROM kanjis")]
-    inserted = 0
-    missing = 0
-    for kanji_id in ids:
-        path = os.path.join(SVG_DIR, f"{kanji_id:05x}.svg")
-        if not os.path.exists(path):
-            missing += 1
-            continue
-        with open(path, encoding="utf-8") as f:
-            svg = f.read()
-        db.execute("UPDATE kanjis SET svg = ? WHERE id = ?", (svg, kanji_id))
-        inserted += 1
-    return inserted, missing
-
-
-def insert_vocabulary(db: sqlite3.Connection, kanji_ids: set[int]) -> int:
-    """Insert the whole roster from one file.
-
-    There used to be five files, one per JLPT level, and the level came from
-    the file name. A word could not change difficulty without moving between
-    files and nothing recorded why it had the level it did. The roster is one
-    file now and the difficulty is computed.
-
-    The score, its provenance, the coverage band and the study group are read
-    from the roster rather than recomputed here. They used to be recomputed,
-    which meant two places held the same formula; worse, the frequency rank
-    that feeds the score no longer ships with the roster, so recomputing it
-    here would now get a different answer from the one the bands were cut on.
-
-    Nothing here writes a JLPT level. A word has no exam level to write: the
-    JLPT publishes no vocabulary list, so every "N5 word" in any dataset is
-    somebody's guess. The app shows the coverage band instead.
-    """
-    with open(VOCABULARY_PATH, encoding="utf-8") as f:
-        entries = json.load(f)
-    with open(SENSES_PATH, encoding="utf-8") as f:
-        senses_by_id: dict[str, list[dict]] = json.load(f)
-
-    inserted = 0
-    for v in entries:
-        meanings = v["meanings"]
-
-        cur = db.execute(
-            "INSERT INTO vocabulary_entries (jmdict_id, word, reading, meaning, part_of_speech, freq_band, difficulty, difficulty_source, vocabulary_level, group_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                v["jmdictId"],
-                v["word"], v["reading"], meanings.get("en", ""), v["pos"],
-                v.get("freqBand"), v["difficulty"], v["difficultySource"],
-                v["vocabularyLevel"], v["groupIndex"],
-            ),
-        )
-        vocabulary_id: int = cur.lastrowid
-        db.executemany(
-            "INSERT OR REPLACE INTO vocabulary_senses "
-            "(vocabulary_id, locale, position, glosses, note, kind) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    vocabulary_id,
-                    sense["locale"],
-                    sense["position"],
-                    sense["glosses"],
-                    sense["note"],
-                    sense["kind"],
-                )
-                for sense in senses_by_id.get(v["jmdictId"], [])
-            ],
-        )
-
-        links: dict[int, int] = {}
-        for position, ch in enumerate(v["word"]):
-            code = ord(ch)
-            if code in kanji_ids and code not in links:
-                links[code] = position
-        if links:
-            db.executemany(
-                "INSERT OR REPLACE INTO vocabulary_kanji (vocabulary_id, kanji_id, position) VALUES (?, ?, ?)",
-                [(vocabulary_id, code, pos) for code, pos in links.items()],
-            )
-        inserted += 1
-
-    return inserted
-
-
-def insert_coverage_groups(db: sqlite3.Connection) -> int:
-    """What each study group buys, as a share of running Japanese.
-
-    Computed by the roster build, which is the only step that sees the corpus.
-    """
-    with open(COVERAGE_PATH, encoding="utf-8") as f:
-        groups = json.load(f)
-    db.executemany(
-        "INSERT OR REPLACE INTO coverage_groups (vocabulary_level, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
-        [(g["level"], g["group"], g["words"], g["share"]) for g in groups],
-    )
-    return len(groups)
+    db.execute("ATTACH DATABASE ? AS committed", (schema.DB_PATH,))
+    for table in COMMITTED_TABLES:
+        db.execute(f"INSERT INTO {table} SELECT * FROM committed.{table}")
+    db.commit()
+    db.execute("DETACH DATABASE committed")
 
 
 def _is_kanji(ch: str) -> bool:
@@ -548,26 +390,9 @@ def insert_grammar_exercises(db: sqlite3.Connection) -> int:
     return total
 
 
-def _download(url: str, dest: str) -> None:
-    print(f"  Downloading {os.path.basename(dest)} …", end="", flush=True)
-    urllib.request.urlretrieve(url, dest)
-    size_mb = os.path.getsize(dest) / 1024 / 1024
-    print(f" {size_mb:.0f} MB")
-
-
-def _ensure_tatoeba() -> None:
-    os.makedirs(TATOEBA_CACHE, exist_ok=True)
-    sentences_path = os.path.join(TATOEBA_CACHE, "sentences.tar.bz2")
-    links_path = os.path.join(TATOEBA_CACHE, "links.tar.bz2")
-    if not os.path.exists(sentences_path):
-        _download(TATOEBA_SENTENCES_URL, sentences_path)
-    if not os.path.exists(links_path):
-        _download(TATOEBA_LINKS_URL, links_path)
-
-
 def _load_sentences() -> tuple[dict[int, str], dict[str, dict[int, str]]]:
     """Returns (jp_id→text, lang→{id→text}) for short JP sentences and all TARGET_LANGS."""
-    path = os.path.join(TATOEBA_CACHE, "sentences.tar.bz2")
+    path = fetch.ensure("tatoeba/sentences")
     jp: dict[int, str] = {}
     langs: dict[str, dict[int, str]] = {lang: {} for lang in TARGET_LANGS}
     with tarfile.open(path, "r:bz2") as tar:
@@ -589,7 +414,7 @@ def _load_sentences() -> tuple[dict[int, str], dict[str, dict[int, str]]]:
 
 def _load_links(jp_ids: set[int], trans_ids: set[int]) -> dict[int, list[int]]:
     """Returns jp_id → [trans_id, …] for known jp/translation sentence ID pairs."""
-    path = os.path.join(TATOEBA_CACHE, "links.tar.bz2")
+    path = fetch.ensure("tatoeba/links")
     result: dict[int, list[int]] = defaultdict(list)
     with tarfile.open(path, "r:bz2") as tar:
         member = tar.getmember("links.csv")
@@ -606,8 +431,6 @@ def _load_links(jp_ids: set[int], trans_ids: set[int]) -> dict[int, list[int]]:
 
 
 def populate_sentences(db: sqlite3.Connection) -> int:
-    _ensure_tatoeba()
-
     print("  Loading Tatoeba sentences…", flush=True)
     jp_sents, lang_sents = _load_sentences()
     jp_ids = set(jp_sents.keys())
@@ -718,30 +541,12 @@ def main() -> None:
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA foreign_keys=ON")
 
-    create_tables(db)
-    db.execute(f"PRAGMA user_version = {_schema_version()}")
+    schema.create_tables(db)
+    db.execute(f"PRAGMA user_version = {schema.version()}")
 
-    for slug, jlpt in LEVELS:
-        print(f"Inserting {jlpt} kanji… ", end="", flush=True)
-        n = insert_kanji(db, slug, jlpt)
-        print(f"{n} entries")
-
-    print("Embedding kanji SVGs… ", end="", flush=True)
-    inserted, missing = insert_svgs(db)
-    print(f"{inserted} embedded, {missing} missing")
-    if missing:
-        print(f"  (run python3 pipeline/download_kanjivg.py to fetch missing SVGs)")
-
-    known_kanji: set[int] = {
-        row[0] for row in db.execute("SELECT id FROM kanjis")
-    }
-    print("Inserting vocabulary… ", end="", flush=True)
-    n = insert_vocabulary(db, known_kanji)
-    print(f"{n} entries")
-
-    print("Inserting coverage groups… ", end="", flush=True)
-    n = insert_coverage_groups(db)
-    print(f"{n} groups")
+    print(f"Copying kanji and vocabulary from {schema.DB_PATH}… ", end="", flush=True)
+    copy_committed(db)
+    print("done")
 
     print("Inserting kana… ", end="", flush=True)
     n = insert_kana(db)

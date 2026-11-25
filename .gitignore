@@ -9,3 +9,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# SQLite side files, created when a database is opened.
+*.db-wal
+*.db-shm

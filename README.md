@@ -12,10 +12,12 @@ Dart and no UI.
 | Path | Holds |
 | --- | --- |
 | `pipeline/` | The Python that downloads, joins and builds |
-| `content/` | Authored content: grammar lessons and kana, plus the generated `vocabulary.json`, `senses.json`, `coverage.json` and kanji JSON |
+| `content/` | Authored content: grammar lessons and kana |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
-| `dist/` | The built database. Git ignores this. It ships as a Release asset |
+| `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
+| `dist/` | A freshly built database. Git ignores this |
+| `tools/` | Setup, browsing and diffing; not part of the build |
 
 ## Run it
 
@@ -25,9 +27,65 @@ python3 pipeline/generate.py --sync          # download sources, rebuild everyth
 python3 pipeline/generate.py --no-sentences  # faster, skips the 20k sentence import
 ```
 
-`generate.py` runs the three steps in order: `sync_content.py` re-seeds the
-JSON from the online sources, in every language, `download_kanjivg.py` fetches
-missing stroke drawings, and `build_content_db.py` writes the database.
+With `--sync`, `generate.py` first runs `sync_kanji.py` then
+`sync_vocabulary.py`, which write the facts straight into
+`db/manabi_do_content.db`. Then `build_content_db.py` builds a database in
+`dist/`, copying the kanji and vocabulary from `db/` and adding sentences, kana
+and grammar. Until those sync in place too, copy `dist/` over `db/` to update
+them.
+
+Facts are updated: kanji meanings, readings, grade, frequency and drawings;
+word spelling, meanings, senses, frequency band and difficulty. The curriculum
+is ours and never changes on its own: which kanji and words exist, kanji JLPT
+levels, word levels and groups. When a source or the vocabulary rules
+disagree, the sync prints a proposal instead.
+
+## Sources are pinned
+
+`sources.lock` records the version, URL and checksum of every source file in
+`data/`. `pipeline/fetch.py` downloads what is missing and verifies everything
+against it, so a source cannot change underneath a build: a mismatch stops the
+pipeline with an error.
+
+```bash
+python3 pipeline/fetch.py                     # fetch what is missing, verify all
+python3 pipeline/fetch.py --upgrade           # take the latest of every source
+python3 pipeline/fetch.py --upgrade tatoeba   # or just one
+```
+
+Taking a newer source is always an upgrade, reviewed as a diff of
+`sources.lock`. Raw JMdict, KANJIDIC2 and Tatoeba serve only their latest file,
+so once they publish a new one, a fresh clone cannot download the locked file
+and has to upgrade. That is accepted: the committed database holds what they
+gave us.
+
+## See the data
+
+```bash
+tools/setup.sh     # once per clone: Python env, readable database diffs
+tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:8001
+tools/check.py     # the rules the database must hold; fails when one breaks
+tools/diff.py      # what changed since the last commit, in words: words moved, meanings, sentences…
+tools/curriculum.py add|remove|move <jmdict_id>…   # change which words are taught, and where
+```
+
+The syncs print their curriculum proposals as `tools/curriculum.py` commands;
+run a line to accept it. Until the app shows a group by its `group_index`,
+`tools/check.py` requires every group but a level's last to hold 30 words, so a
+removal or move out of a full group is refused.
+
+`tools/diff.py dist/manabi_do_content.db` compares a fresh build with `db/`;
+`tools/diff.py old.db new.db` compares any two. Release notes include it against
+the previous release. For the raw rows, `git diff` shows a database change as
+SQL through `sqlite3 .dump`; GitHub still shows it as a binary file.
+
+`db/manabi_do_content.db` started as release v29.0, committed as is. The
+pipeline does not write to it yet: it builds a new database in `dist/`. To take
+a build, copy it over and commit:
+
+```bash
+cp dist/manabi_do_content.db db/ && git diff --stat
+```
 
 ## The schema is shared, so check it
 
@@ -119,8 +177,9 @@ Add a `required_status_checks` rule once a CI workflow runs on pull requests.
 
 ## Releasing a database
 
-Tag `v<schema>.<revision>` and push the tag. The workflow builds, checksums,
-writes the notes and publishes.
+Tag `v<schema>.<revision>` and push the tag. The workflow publishes the
+committed `db/manabi_do_content.db` as is, with a checksum and notes. It builds
+nothing, so what ships is exactly what was committed.
 
 ```bash
 git tag v27.1 && git push origin v27.1
@@ -131,12 +190,14 @@ git tag v27.1 && git push origin v27.1
 1. **The schema changed.** The app must ship a matching update.
 2. **The content changed and users should get it.** New revision.
 
-**Do not cut a release for anything else.** `generate.py` writes to `dist/`,
-and git ignores `dist/`. Rebuild as many times as you want while you tune a
-score. Nothing leaves your machine until you tag.
+**Do not cut a release for anything else.** Rebuild in `dist/` as often as
+you want while you tune a score; nothing ships until it is committed to `db/`
+and tagged.
 
 The workflow refuses a tag whose schema number does not match
-`schema/version.txt`, and it refuses a stale `ATTRIBUTION.md`.
+`schema/version.txt` or the database's own `user_version`, a stale
+`ATTRIBUTION.md`, a database that fails `tools/check.py`, and a database with
+a table emptied.
 
 The app pins one tag and one checksum in `manabi_do/content.lock` and fetches
 the asset with `scripts/content/fetch_content.sh`.

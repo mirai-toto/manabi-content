@@ -18,30 +18,22 @@ on:
 permissions:
   contents: write
 
+# Publishes the committed database as is. Nothing is rebuilt here: the
+# database in db/ is the source of truth (docs/01_philosophy.md), so what was
+# reviewed and committed is exactly what ships.
+env:
+  DB: db/manabi_do_content.db
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      # The sources are large and rarely change. JMdict alone is 260 MB, so a
-      # cache miss costs most of the build time.
-      - name: Cache downloaded sources
-        uses: actions/cache@v4
-        with:
-          path: data
-          key: sources-${{ hashFiles('pipeline/sources.py') }}-${{ github.run_id }}
-          restore-keys: |
-            sources-${{ hashFiles('pipeline/sources.py') }}-
-            sources-
 
       - name: Check the attribution file is current
         run: python3 pipeline/gen_attribution.py --check
@@ -56,6 +48,11 @@ jobs:
             exit 1
           fi
           echo "tag $tag matches schema $file_schema"
+          db_schema="$(sqlite3 "$DB" 'PRAGMA user_version')"
+          if [ "$db_schema" != "$file_schema" ]; then
+            echo "::error::$DB is schema $db_schema, schema/version.txt says $file_schema"
+            exit 1
+          fi
 
       - name: Download the previous release, to diff against
         continue-on-error: true
@@ -66,17 +63,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      # No --sync. A release builds the content that is committed and
-      # reviewed. Re-seeding from upstream is a separate, deliberate commit.
-      - name: Build the database
-        run: python3 pipeline/generate.py
+      # The rules in tools/check.py: schema, words, groups, kanji, sentences.
+      - name: Check the database
+        run: python3 tools/check.py "$DB"
 
-      # A build that silently produced nothing must not reach a release.
-      - name: Refuse an empty build
+      # A database that lost its content must not reach a release.
+      - name: Refuse an empty database
         run: |
           for pair in kanjis:2000 vocabulary_entries:5000 sentences:15000 kanas:100; do
             table="${pair%%:*}"; floor="${pair##*:}"
-            n="$(sqlite3 dist/manabi_do_content.db "select count(*) from $table")"
+            n="$(sqlite3 "$DB" "select count(*) from $table")"
             if [ "$n" -lt "$floor" ]; then
               echo "::error::$table has $n rows, expected at least $floor"
               exit 1
@@ -86,18 +82,21 @@ jobs:
 
       - name: Checksum
         run: |
+          mkdir -p dist
+          cp "$DB" dist/manabi_do_content.db
           cd dist
           sha256sum manabi_do_content.db > manabi_do_content.db.sha256
           cat manabi_do_content.db.sha256
 
       - name: Write the release notes
         run: |
-          args=""
-          if [ -f previous/manabi_do_content.db ]; then
-            args="--against previous/manabi_do_content.db"
-          fi
           {
-            python3 pipeline/release_notes.py dist/manabi_do_content.db $args
+            python3 pipeline/release_notes.py dist/manabi_do_content.db
+            # What changed since the previous release, matched on stable keys.
+            if [ -f previous/manabi_do_content.db ]; then
+              echo
+              python3 tools/diff.py previous/manabi_do_content.db dist/manabi_do_content.db
+            fi
             echo
             echo "---"
             echo

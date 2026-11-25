@@ -2,17 +2,19 @@
 """Orchestrate the full content generation pipeline.
 
 Steps (run from the repo root):
-  1. (--sync)         Re-seed content/characters/ and content/vocabulary/ from online sources
-  2. Download missing KanjiVG SVGs into content/characters/kanji_svg/
-  3. Build dist/manabi_do_content.db
+  1. (--sync)         Write the kanji facts, then the vocabulary facts, into db/
+                      (sync_kanji.py, sync_vocabulary.py)
+  2. Build dist/manabi_do_content.db, kanji and vocabulary copied from db/
 
 Usage:
-    python3 pipeline/generate.py [--no-sentences] [--sync [--force]]
+    python3 pipeline/generate.py [--no-sentences] [--sync]
 
 Flags:
-    --no-sentences   Skip Tatoeba sentence import (much faster, good for grammar/kanji edits)
-    --sync           Re-seed the kanji and vocabulary JSON from JMdict, KANJIDIC2,\n                     kanji-data and BCCWJ before building
-    --force          With --sync: re-download source files even if already cached in data/
+    --no-sentences   Skip Tatoeba sentence import (much faster, good for grammar edits)
+    --sync           Sync the kanji and vocabulary facts into db/ before building
+
+Sources are pinned in sources.lock and fetched on demand by pipeline/fetch.py.
+To take newer ones: python3 pipeline/fetch.py --upgrade [SOURCE...]
 """
 
 import argparse
@@ -51,22 +53,13 @@ def main() -> None:
     parser.add_argument(
         "--sync",
         action="store_true",
-        help="Re-seed kanji/vocabulary JSON from online sources before building",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="With --sync: re-download source files even if already cached",
+        help="Sync the kanji and vocabulary facts into db/ before building",
     )
     args = parser.parse_args()
 
     if args.sync:
-        sync_cmd = [sys.executable, str(HERE / "sync_content.py")]
-        if args.force:
-            sync_cmd.append("--force")
-        run(sync_cmd)
-
-    run([sys.executable, str(HERE / "download_kanjivg.py")])
+        run([sys.executable, str(HERE / "sync_kanji.py")])
+        run([sys.executable, str(HERE / "sync_vocabulary.py")])
 
     build_cmd = [sys.executable, str(HERE / "build_content_db.py")]
     if args.no_sentences:

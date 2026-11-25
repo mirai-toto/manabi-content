@@ -4,11 +4,10 @@ This module exists because of a real failure. Until October 2026 the app shipped
 data from six sources and credited four of them. Nothing recorded where a value
 came from, so tracing one wrong JLPT level took a full day.
 
-A source that is not declared here cannot be used. `sync_content.py`,
-`build_content_db.py` and `download_kanjivg.py` all take their URLs from
-`download_url()`, and `gen_attribution.py` renders ATTRIBUTION.md from the same
-list. So adding a download means declaring it here, with its licence and the
-credit it is owed, or the lookup fails.
+A source that is not declared here cannot be used. `pipeline/fetch.py` takes
+every URL from `download_url()`, and `gen_attribution.py` renders
+ATTRIBUTION.md from the same list. So adding a download means declaring it
+here, with its licence and the credit it is owed, or the lookup fails.
 """
 
 from dataclasses import dataclass, field
@@ -115,7 +114,8 @@ SOURCES: list[Source] = [
         reach=Reach.SHIPPED,
         provides=["stroke order drawings"],
         downloads={
-            "svg": "https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/{}.svg",
+            # The release's `-main.zip`, pinned in sources.lock.
+            "release_api": "https://api.github.com/repos/KanjiVG/kanjivg/releases/latest",
         },
         credited=True,
         credit_line="Stroke order drawings from KanjiVG, © Ulrich Apel, CC BY-SA 3.0.",
@@ -145,7 +145,9 @@ SOURCES: list[Source] = [
         reach=Reach.SHIPPED,
         provides=["which kanji exist in the app", "kanji JLPT level"],
         downloads={
-            "json": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json",
+            # {ref} is the commit pinned in sources.lock.
+            "json": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/{ref}/kanji.json",
+            "commits_api": "https://api.github.com/repos/davidluzgouveia/kanji-data/commits/master",
         },
         credited=True,
         credit_line="Kanji level lists from davidluzgouveia/kanji-data, built on the JLPT lists of Jonathan Waller (tanos.co.uk), CC BY.",
