@@ -12,6 +12,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Read-only. pull-requests: read lets commitlint list a pull request's
+# commits; a private repository's default token cannot.
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   content:
     name: Content checks
