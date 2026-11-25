@@ -79,7 +79,7 @@ set.
 | `difficulty` | computed | 0–1000. Frequency (BCCWJ rank, else JMdict band) ~half, hardest kanji's school grade ~a third, kanji count the rest, plus a penalty for suffixes/particles/counters. `difficulty.py`. |
 | `difficulty_source` | computed | Which inputs fed the score, e.g. `bccwj_rank+kanjidic_grade+length`. |
 | `vocabulary_level` | computed | 1–5 by position in frequency order: first 750, then to 2,000, 4,000, 7,500, rest. Words with no measured rank all go to 5. |
-| `group_index` | computed | Group of 30 inside the level, 1-based. Study order. Only a level's last group may be short, because the app slices a level 30 words at a time. |
+| `group_index` | computed | Group of at most 30 inside the level, 1-based. Study order. A removed word leaves its group short; nothing reshuffles. |
 
 Words with digits (`３０`, `１月`) are excluded. Of two kana homographs
 (コート "coat"/"court"), the lowest JMdict id keeps the form and the other is
