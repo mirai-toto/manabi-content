@@ -34,30 +34,42 @@ class Report:
                 print(f"  {proposal}")
 
 
+WORK_PATH = Path(schema.DB_PATH).with_suffix(".sync.db")
+
+
+def install(name: str, db: sqlite3.Connection, report: Report) -> None:
+    """Compact the work copy `db`, check it, and swap it in for db/.
+
+    Leaves db/ untouched when tools/check.py fails.
+    """
+    # A rollback journal instead of WAL, so opening the committed file leaves
+    # no -wal/-shm beside it; VACUUM keeps it compact after the rewrite.
+    db.execute("PRAGMA journal_mode = DELETE")
+    db.execute("VACUUM")
+    db.close()
+    report.print()
+
+    print("\nChecking…")
+    check = subprocess.run([sys.executable, "tools/check.py", str(WORK_PATH)], capture_output=True, text=True)
+    if check.returncode != 0:
+        print(check.stdout)
+        sys.exit(f"{name}: the new database breaks a rule; {schema.DB_PATH} is unchanged")
+    os.replace(WORK_PATH, schema.DB_PATH)
+    print("Done. Review with: python3 tools/diff.py")
+
+
+def clean_up() -> None:
+    for leftover in (WORK_PATH, Path(f"{WORK_PATH}-wal"), Path(f"{WORK_PATH}-shm")):
+        leftover.unlink(missing_ok=True)
+
+
 def sync_on_copy(name: str, sync: Callable[[sqlite3.Connection], Report]) -> None:
     """Run `sync` in one transaction on a copy of db/, check it, swap it in."""
-    db_path = Path(schema.DB_PATH)
-    work = db_path.with_suffix(".sync.db")
-    shutil.copyfile(db_path, work)
+    shutil.copyfile(schema.DB_PATH, WORK_PATH)
     try:
-        db = sqlite3.connect(work)
+        db = sqlite3.connect(WORK_PATH)
         with db:
             report = sync(db)
-        # A rollback journal instead of WAL, so opening the committed file
-        # leaves no -wal/-shm beside it; VACUUM keeps it compact after the
-        # rewrite.
-        db.execute("PRAGMA journal_mode = DELETE")
-        db.execute("VACUUM")
-        db.close()
-        report.print()
-
-        print("\nChecking…")
-        check = subprocess.run([sys.executable, "tools/check.py", str(work)], capture_output=True, text=True)
-        if check.returncode != 0:
-            print(check.stdout)
-            sys.exit(f"{name}: the synced database breaks a rule; {db_path} is unchanged")
-        os.replace(work, db_path)
-        print("Done. Review with: python3 tools/diff.py")
+        install(name, db, report)
     finally:
-        for leftover in (work, Path(f"{work}-wal"), Path(f"{work}-shm")):
-            leftover.unlink(missing_ok=True)
+        clean_up()
