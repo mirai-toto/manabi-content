@@ -4,7 +4,7 @@
 # filters, sorting, foreign keys followed, and SQL.
 #
 #   tools/browse.sh              db/manabi_do_content.db
-#   tools/browse.sh other.db     any other database, e.g. dist/manabi_do_content.db
+#   tools/browse.sh other.db     any other database, e.g. a previous release
 #
 # Opened immutable, so browsing never writes to the committed file.
 set -euo pipefail

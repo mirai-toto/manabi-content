@@ -3,7 +3,7 @@
 
 Run from the repo root:
     python3 tools/check.py                         # db/manabi_do_content.db
-    python3 tools/check.py dist/manabi_do_content.db
+    python3 tools/check.py other.db
 
 Exits non-zero when any rule breaks, and prints a few of the offending rows so
 the fault can be found without guessing. The release workflow runs it before
@@ -87,6 +87,10 @@ RULES: list[tuple[str, str]] = [
      "(SELECT 1 FROM sentence_translations t WHERE t.sentence_id = s.id AND t.locale = 'eng')"),
     ("every sentence has furigana",
      "SELECT id, japanese FROM sentences WHERE furigana IS NULL OR furigana = ''"),
+    ("every sentence has a Tatoeba id",
+     "SELECT id, japanese FROM sentences WHERE tatoeba_id IS NULL"),
+    ("no word has the same Tatoeba sentence twice",
+     "SELECT vocabulary_id, tatoeba_id, count(*) FROM sentences GROUP BY 1, 2 HAVING count(*) > 1"),
     ("no word has more than 3 sentences",
      "SELECT vocabulary_id, count(*) FROM sentences GROUP BY 1 HAVING count(*) > 3"),
 

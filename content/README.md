@@ -37,9 +37,8 @@ data/
 ```bash
 python3 pipeline/sync_kanji.py               # kanji facts into db/
 python3 pipeline/sync_vocabulary.py          # vocabulary facts into db/, after the kanji
-python3 pipeline/generate.py --sync          # both syncs, then a build in dist/
-python3 pipeline/generate.py --no-sentences  # build only, skip Tatoeba (faster)
+python3 pipeline/load_authored.py            # kana and grammar from here into db/
+python3 pipeline/generate.py                 # every sync, then this load
 ```
 
-A build in `dist/` copies the kanji and vocabulary from `db/`. `tools/diff.py
-dist/manabi_do_content.db` shows how it differs from the committed database.
+`tools/diff.py` shows what a run changed in the committed database.

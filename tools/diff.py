@@ -3,13 +3,13 @@
 
 Run from the repo root:
     python3 tools/diff.py                     # committed db/ (HEAD) against the working copy
-    python3 tools/diff.py dist/new.db         # db/manabi_do_content.db against another file
+    python3 tools/diff.py other.db            # db/manabi_do_content.db against another file
     python3 tools/diff.py old.db new.db       # any two files
     python3 tools/diff.py --all ...           # list every change, not a sample
 
 Rows are matched on stable keys, never on row ids, which move between builds:
-a word on its JMdict id, a kanji on its code point, a sentence on its text and
-the word it illustrates, a lesson on its path. Without that, one inserted word
+a word on its JMdict id, a kanji on its code point, a sentence on its Tatoeba
+id and the word it illustrates, a lesson on its path. Without that, one inserted word
 would shift every id after it and the whole table would read as changed.
 
 Prints Markdown, so the same output works in a terminal and in a release note.
@@ -187,10 +187,21 @@ def kanji(db: sqlite3.Connection, r: Report) -> None:
     r.items("Stroke drawing changed", [new[k][0] for k in both if old[k][7] != new[k][7]])
 
 
+def _has_tatoeba_ids(db: sqlite3.Connection, schema: str) -> bool:
+    """Whether every sentence in `schema` carries its Tatoeba id (schema 30 on,
+    once synced)."""
+    if "tatoeba_id" not in [row[1] for row in _q(db, f"PRAGMA {schema}.table_info(sentences)")]:
+        return False
+    return _q(db, f"SELECT count(*) FROM {schema}.sentences WHERE tatoeba_id IS NULL")[0][0] == 0
+
+
 def sentences(db: sqlite3.Connection, r: Report) -> None:
-    # No stable id yet, so a sentence is its text plus the word it illustrates.
+    # A sentence is its Tatoeba id plus the word it illustrates. A database
+    # from before schema 30 has no id, so then both sides fall back to the text.
+    by_id = _has_tatoeba_ids(db, "old") and _has_tatoeba_ids(db, "new")
+    key = "s.tatoeba_id" if by_id else "s.japanese"
     sql = (
-        "SELECT v.jmdict_id || ' ' || s.japanese, v.word, s.japanese, s.furigana, "
+        f"SELECT v.jmdict_id || ' ' || {key}, v.word, s.japanese, s.furigana, "
         "(SELECT group_concat(t.locale || ':' || t.translation, ' | ') FROM "
         " (SELECT * FROM {s}.sentence_translations ORDER BY locale) t WHERE t.sentence_id = s.id) "
         "FROM {s}.sentences s JOIN {s}.vocabulary_entries v ON v.id = s.vocabulary_id"
@@ -202,6 +213,9 @@ def sentences(db: sqlite3.Connection, r: Report) -> None:
     r.section("Sentences")
     r.items("Added", [f"{new[k][0]}: {new[k][1]}" for k in added])
     r.items("Removed", [f"{old[k][0]}: {old[k][1]}" for k in removed])
+    r.items("Text changed", [
+        f"{new[k][0]}: {_changed(old[k][1], new[k][1])}" for k in both if old[k][1] != new[k][1]
+    ])
     r.items("Furigana changed", [f"{new[k][1]}: {old[k][2]} → {new[k][2]}" for k in both if old[k][2] != new[k][2]])
     r.items("Translations changed", [f"{new[k][1]}" for k in both if old[k][3] != new[k][3]])
 

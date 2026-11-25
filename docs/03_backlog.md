@@ -23,7 +23,7 @@ so 二十 takes a sentence about 二十五. Limited to words of 2+ characters.
 Idea: Tatoeba's `jpn_indices`, which links sentences to the dictionary words
 they contain, decided by people rather than a tokeniser.
 
-### 1,181 words have no example sentence
+### 1,182 words have no example sentence
 
 Out of 12,000; the rest are capped at three.
 

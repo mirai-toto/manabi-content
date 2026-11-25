@@ -1,7 +1,7 @@
 # Data model
 
 What `manabi_do_content.db` holds, where each value comes from, and the rule
-that builds it. Schema 29. The tables are defined in `schema/content.drift`, a
+that builds it. Schema 30. The tables are defined in `schema/content.drift`, a
 copy of the app's `schema.drift`; this doc explains them, it does not replace
 them.
 
@@ -12,14 +12,15 @@ KANJIDIC2, KanjiVG (+ kanji-data, compared)     →  pipeline/sync_kanji.py
                                                 →  db/manabi_do_content.db, in place
 JMdict, BCCWJ                                   →  pipeline/sync_vocabulary.py
                                                 →  db/manabi_do_content.db, in place
-content/*.json + Tatoeba                        →  pipeline/build_content_db.py
-  + kanji and vocabulary from db/               →  dist/manabi_do_content.db
+Tatoeba                                         →  pipeline/sync_sentences.py
+                                                →  db/manabi_do_content.db, in place
+content/ (kana, grammar)                        →  pipeline/load_authored.py
+                                                →  db/manabi_do_content.db, in place
 ```
 
-The kanji and vocabulary live only in the committed database. Sentences, kana
-and grammar are still built in `dist/` and copied to `db/` until they sync in
-place too. `content/` holds only authored JSON: `characters/kana.json` and
-`grammar/`.
+Every table lives only in the committed database; nothing is built from
+scratch. `content/` holds only authored JSON: `characters/kana.json` and
+`grammar/`, which `load_authored.py` loads in file order, ids from 1.
 
 ## Kanji
 
@@ -114,20 +115,24 @@ least". Per-word counts never leave the build machine (NINJAL licence).
 
 ### `sentences`
 
-Example sentences from Tatoeba, up to 3 per word. 1,181 words have none.
+Example sentences from Tatoeba, up to 3 per word. 1,182 words have none.
+Which sentences illustrate a word is curriculum: `sync_sentences.py` keeps
+every pick, refreshes its facts by `tatoeba_id`, fills a word's empty slots
+with the best matches, and removes a sentence Tatoeba no longer offers.
 
 | Column | Rule |
 | --- | --- |
+| `tatoeba_id` | Tatoeba's sentence id. Stable; the key the sync refreshes by. |
 | `japanese` | Tatoeba text, at most 40 characters, with an English translation. |
 | `vocabulary_id`, `target_word` | The word it illustrates. A sentence matched by two words is stored twice. |
 | `furigana` | `{kanji\|reading}` markup from Janome over the whole sentence. 何 is corrected to なん before counters and だ/です/の. |
-| `furigana_before`, `furigana_after` | Never filled by the build (always null). |
+| `furigana_before`, `furigana_after` | Never filled (always null). |
 
 **Matching:** every usable sentence is tokenised once with Janome and indexed
 by surface, base form and (surface, reading). A word takes sentences matching
 its `(word, reading)`, else its spelling (which catches inflections). Words of
 2+ characters the tokeniser never emits whole (二十) fall back to a substring
-search. Candidates are ranked by number of translated languages, then by
+search. Used only to fill empty slots. Candidates are ranked by number of translated languages, then by
 length.
 
 **Not stored:** which other words a sentence contains. Only the target word is
@@ -178,6 +183,6 @@ Created by the shared schema, never filled by the build:
 | --- | --- | --- |
 | Kanji | `kanjis.id` (code point) | — |
 | Word | `jmdict_id` | `vocabulary_entries.id` (kept by the sync, not across a removal) |
-| Sentence | none | `sentences.id` |
+| Sentence | `tatoeba_id` | `sentences.id` |
 | Grammar lesson | `path` | `grammar_lessons.id` |
 | Kana | `character` | `kanas.id` |
