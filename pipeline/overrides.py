@@ -133,10 +133,13 @@ def _write(db: sqlite3.Connection, spec: Kind, row_id: int, entry: dict) -> None
         )
 
 
-def apply(db: sqlite3.Connection, kind: str, keys: set | None = None) -> list[str]:
+def apply(db: sqlite3.Connection, kind: str, keys: set | None = None, after_sync: bool = True) -> list[str]:
     """Apply one override file to `db`, or only the entries for `keys`.
 
     Returns notes for the report: each override applied, or found redundant.
+    Redundancy is only judged `after_sync`, when the row holds the source's
+    value; on a database that already holds the override it would always be
+    "redundant".
     Raises OverrideError, which stops the sync, on an entry that cannot apply.
     """
     spec = KINDS[kind]
@@ -159,7 +162,7 @@ def apply(db: sqlite3.Connection, kind: str, keys: set | None = None) -> list[st
                         f"{OVERRIDES_DIR / spec.file}: {key!r}'s furigana does not spell the sentence "
                         f"any more ({text}); update or delete the override"
                     )
-            redundant = _current(db, spec, row_id, entry) == {f: entry[f] for f in fields}
+            redundant = after_sync and _current(db, spec, row_id, entry) == {f: entry[f] for f in fields}
             _write(db, spec, row_id, entry)
         verdict = "redundant, the source agrees now; delete it" if redundant else "applied"
         notes.append(f"override {key} ({', '.join(fields)}): {verdict}")
@@ -182,3 +185,37 @@ def mismatches(db: sqlite3.Connection) -> list[str]:
                     faults.append(f"{kind} {key}: does not hold its override")
                     break
     return faults
+
+
+def _save(kind: str, entries: list[dict]) -> None:
+    spec = KINDS[kind]
+    path = OVERRIDES_DIR / spec.file
+    if not entries:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entries = sorted(entries, key=lambda e: str(e[spec.key]))
+    path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def put(kind: str, entry: dict) -> None:
+    """Add an override, or replace the one with the same key. Checked the way
+    load() checks a file before anything is written."""
+    spec = KINDS[kind]
+    if spec.key not in entry or not str(entry.get("reason", "")).strip():
+        raise ValueError(f"an override needs {spec.key} and a reason")
+    allowed = set(spec.columns) | {spec.key, "reason", "senses" if kind == "vocabulary" else "translations"}
+    unknown = set(entry) - allowed
+    if unknown:
+        raise ValueError(f"not allowed: {', '.join(sorted(unknown))}")
+    if len(entry) == 2:
+        raise ValueError("the override changes nothing")
+    if "furigana" in entry and not entry["furigana"].strip():
+        raise ValueError("furigana cannot be empty")
+    others = [e for e in load(kind) if str(e[spec.key]) != str(entry[spec.key])]
+    _save(kind, others + [entry])
+
+
+def delete(kind: str, key: object) -> None:
+    spec = KINDS[kind]
+    _save(kind, [e for e in load(kind) if str(e[spec.key]) != str(key)])

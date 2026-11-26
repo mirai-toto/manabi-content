@@ -65,10 +65,12 @@ def write_facts(db: sqlite3.Connection, vocabulary_id: int, entry: dict, taught:
     link_kanji(db, vocabulary_id, entry["word"], taught)
 
 
-def apply_overrides(db: sqlite3.Connection, taught: set[int], keys: set[str] | None = None) -> list[str]:
+def apply_overrides(
+    db: sqlite3.Connection, taught: set[int], keys: set[str] | None = None, after_sync: bool = True
+) -> list[str]:
     """Apply content/overrides/vocabulary.json, then relink the kanji of any
     word whose spelling it changed."""
-    notes: list[str] = overrides.apply(db, "vocabulary", keys)
+    notes: list[str] = overrides.apply(db, "vocabulary", keys, after_sync)
     for entry in overrides.load("vocabulary"):
         if "word" in entry and (keys is None or str(entry["jmdict_id"]) in keys):
             for (vocabulary_id,) in db.execute(
