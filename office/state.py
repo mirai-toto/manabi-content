@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 
 import fetch  # noqa: E402
 import overrides  # noqa: E402
+import proposals  # noqa: E402
 import schema  # noqa: E402
 
 DB_PATH = ROOT / schema.DB_PATH
@@ -139,3 +140,47 @@ def git_state() -> GitState:
         last_release=_git("describe", "--tags", "--abbrev=0", "--match", "v*.*"),
         changes=[line for line in status.splitlines() if line],
     )
+
+
+@dataclass(frozen=True)
+class Proposals:
+    pending: list
+    """Proposals neither rejected nor already applied, add first."""
+    rejected: list[dict]
+    """Rejection entries from content/curriculum_decisions.json."""
+    applied: int
+    """Proposals the curriculum already matches, accepted since the sync."""
+    at: float | None
+
+
+def curriculum_proposals(db: sqlite3.Connection) -> Proposals:
+    found, at = proposals.load("vocabulary")
+    rejected = proposals.rejections()
+    levels: dict[str, int] = dict(db.execute("SELECT jmdict_id, vocabulary_level FROM vocabulary_entries"))
+
+    def applied(p) -> bool:
+        if p.action == "add":
+            return p.jmdict_id in levels
+        if p.action == "remove":
+            return p.jmdict_id not in levels
+        return levels.get(p.jmdict_id) == p.level
+
+    order = {"add": 0, "move": 1, "remove": 2}
+    pending = sorted(
+        (p for p in found if p.key not in rejected and not applied(p)),
+        key=lambda p: (order[p.action], p.level or 0, p.word),
+    )
+    return Proposals(pending, list(rejected.values()), sum(1 for p in found if applied(p)), at)
+
+
+def proposal_by_key(key: str):
+    return next((p for p in proposals.load("vocabulary")[0] if p.key == key), None)
+
+
+def reject_proposals(keys: list[str], reason: str) -> None:
+    found = [p for p in (proposal_by_key(key) for key in keys) if p]
+    proposals.reject(found, reason)
+
+
+def unreject(key: str) -> None:
+    proposals.unreject(key)

@@ -262,3 +262,100 @@ def job_log(job_id: int):
         abort(404)
     start = max(0, min(request.args.get("from", 0, type=int), len(found.lines)) - 1)
     return jsonify(status=found.status, start=start, lines=found.lines[start:], seconds=found.seconds)
+
+
+@app.get("/curriculum")
+def curriculum() -> str:
+    with state.connect() as db:
+        found = state.curriculum_proposals(db)
+    return render_template("curriculum.html", p=found, error=request.args.get("error", ""))
+
+
+def _curriculum_commands(keys: list[str]) -> list[list[str]]:
+    """tools/curriculum.py commands accepting these proposals: one per action,
+    and per target level for moves."""
+    chosen = [p for p in (state.proposal_by_key(key) for key in keys) if p]
+    commands: list[list[str]] = []
+    adds = [p.jmdict_id for p in chosen if p.action == "add"]
+    removes = [p.jmdict_id for p in chosen if p.action == "remove"]
+    if adds:
+        commands.append(jobs.python("tools/curriculum.py", "add", *adds))
+    for level in sorted({p.level for p in chosen if p.action == "move"}):
+        ids = [p.jmdict_id for p in chosen if p.action == "move" and p.level == level]
+        commands.append(jobs.python("tools/curriculum.py", "move", *ids, "--level", str(level)))
+    if removes:
+        commands.append(jobs.python("tools/curriculum.py", "remove", *removes))
+    return commands
+
+
+@app.post("/curriculum/decide")
+def curriculum_decide():
+    keys = request.form.getlist("key")
+    if not keys:
+        return redirect(url_for("curriculum", error="Select at least one proposal."))
+    if request.form.get("decision") == "reject":
+        reason = request.form.get("reason", "").strip()
+        if not reason:
+            return redirect(url_for("curriculum", error="A rejection needs a reason."))
+        state.reject_proposals(keys, reason)
+        return redirect(url_for("curriculum"))
+    commands = _curriculum_commands(keys)
+    return _start(f"Accept {len(keys)} curriculum proposal{'s' if len(keys) > 1 else ''}",
+                  commands + [jobs.python("tools/diff.py")])
+
+
+@app.post("/curriculum/unreject")
+def curriculum_unreject():
+    state.unreject(request.form.get("key", ""))
+    return redirect(url_for("curriculum"))
+
+
+@app.get("/curriculum/levels")
+def levels() -> str:
+    with state.connect() as db:
+        groups = db.execute(
+            "SELECT vocabulary_level AS level, group_index AS grp, word_count, corpus_share "
+            "FROM coverage_groups ORDER BY 1, 2"
+        ).fetchall()
+    by_level: dict[int, list] = {}
+    for g in groups:
+        by_level.setdefault(g["level"], []).append(g)
+    return render_template("levels.html", by_level=by_level)
+
+
+@app.get("/curriculum/levels/<int:level>/<int:group>")
+def group(level: int, group: int) -> str:
+    with state.connect() as db:
+        words = db.execute(
+            "SELECT jmdict_id, word, reading, meaning, difficulty FROM vocabulary_entries "
+            "WHERE vocabulary_level = ? AND group_index = ? ORDER BY difficulty, word", (level, group)
+        ).fetchall()
+        share = db.execute(
+            "SELECT corpus_share FROM coverage_groups WHERE vocabulary_level = ? AND group_index = ?",
+            (level, group),
+        ).fetchone()
+    if not words:
+        abort(404)
+    return render_template("group.html", level=level, group=group, words=words, share=share)
+
+
+@app.post("/curriculum/add")
+def curriculum_add():
+    ids = request.form.get("jmdict_ids", "").split()
+    if not ids or not all(i.isdigit() for i in ids):
+        return redirect(url_for("curriculum", error="Give one or more JMdict ids, separated by spaces."))
+    level = request.form.get("level", "")
+    extra = ["--level", level] if level in ("1", "2", "3", "4", "5") else []
+    return _start(f"Add {' '.join(ids)}", [jobs.python("tools/curriculum.py", "add", *ids, *extra),
+                                          jobs.python("tools/diff.py")])
+
+
+@app.post("/words/<jmdict_id>/<action>")
+def word_action(jmdict_id: str, action: str):
+    if action == "remove":
+        command = jobs.python("tools/curriculum.py", "remove", jmdict_id)
+    elif action == "move" and request.form.get("level") in ("1", "2", "3", "4", "5"):
+        command = jobs.python("tools/curriculum.py", "move", jmdict_id, "--level", request.form["level"])
+    else:
+        abort(400)
+    return _start(f"{action.capitalize()} {jmdict_id}", [command, jobs.python("tools/diff.py")])

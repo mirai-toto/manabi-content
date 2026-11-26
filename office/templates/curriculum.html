@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Curriculum{% endblock %}
+{% block content %}
+<h1>Curriculum</h1>
+<p class="lead">The sync never changes which words are taught or where. It proposes; you accept (runs <code>tools/curriculum.py</code>) or reject with a reason (saved in <code>content/curriculum_decisions.json</code>, so the next sync does not ask again).</p>
+<p class="muted">
+  {% if p.at %}Proposals from the vocabulary sync {{ p.at | ago }}.{% else %}No proposals yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
+  {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
+  <a href="{{ url_for('levels') }}">Levels and groups →</a>
+</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<h2>Pending ({{ p.pending | length }})</h2>
+{% if p.pending %}
+<form method="post" action="{{ url_for('curriculum_decide') }}" class="decide">
+  <table>
+    <thead><tr><th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('.decide input[name=key]').forEach(c => c.checked = this.checked)"></th><th>Action</th><th>Word</th><th>Meaning</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for x in p.pending %}
+      <tr>
+        <td><input type="checkbox" name="key" value="{{ x.key }}" aria-label="Select {{ x.word }}"></td>
+        <td><span class="tag action-{{ x.action }}">{{ x.action }}{% if x.action != 'remove' %} → L{{ x.level }}{% endif %}</span></td>
+        <td class="jp">{% if x.action == 'add' %}{{ x.word }} <a class="muted" href="https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q={{ x.jmdict_id }}">JMdict</a>{% else %}<a href="{{ url_for('word', jmdict_id=x.jmdict_id) }}">{{ x.word }}</a>{% endif %}</td>
+        <td class="desc">{{ x.meaning }}</td>
+        <td class="desc">{{ x.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="actions">
+    <button type="submit" name="decision" value="accept">Accept selected</button>
+    <input type="text" name="reason" placeholder="Reason, needed to reject" size="40">
+    <button type="submit" name="decision" value="reject" class="secondary">Reject selected</button>
+  </div>
+  <p class="muted">Added words get example sentences on the next Tatoeba sync (Sources).</p>
+</form>
+{% else %}<p class="muted">Nothing to decide.</p>{% endif %}
+
+<h2>Add a word</h2>
+<form method="post" action="{{ url_for('curriculum_add') }}" class="actions">
+  <input type="text" name="jmdict_ids" placeholder="JMdict ids, e.g. 2183440 2873305" size="34">
+  <select name="level" aria-label="Level"><option value="">Rules' level</option>{% for l in range(1, 6) %}<option>{{ l }}</option>{% endfor %}</select>
+  <button type="submit" class="secondary">Add</button>
+</form>
+<p class="muted">Only common JMdict entries can be added. Find an id on <a href="https://www.edrdg.org/jmwsgi/srchform.py?svc=jmdict">JMdict</a>.</p>
+
+<h2>Rejected ({{ p.rejected | length }})</h2>
+{% if p.rejected %}
+<table>
+  <thead><tr><th>Action</th><th>Word</th><th>Reason</th><th></th></tr></thead>
+  <tbody>
+    {% for r in p.rejected %}
+    <tr>
+      <td><span class="tag action-{{ r.action }}">{{ r.action }}{% if r.level %} → L{{ r.level }}{% endif %}</span></td>
+      <td class="jp">{{ r.word }}</td>
+      <td class="desc">{{ r.reason }}</td>
+      <td><form method="post" action="{{ url_for('curriculum_unreject') }}"><input type="hidden" name="key" value="{{ r.key }}"><button type="submit" class="secondary small">Undo</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">None.</p>{% endif %}
+{% endblock %}

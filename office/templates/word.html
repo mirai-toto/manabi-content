@@ -19,6 +19,20 @@
     <div class="note-muted">frequency band {{ entry.freq_band if entry.freq_band is not none else '—' }}</div></div>
 </section>
 
+<section class="word-actions">
+  <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='move') }}">
+    <label>Move to level
+      <select name="level">{% for l in range(1, 6) if l != entry.vocabulary_level %}<option>{{ l }}</option>{% endfor %}</select>
+    </label>
+    <button type="submit" class="secondary">Move</button>
+  </form>
+  <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='remove') }}"
+        onsubmit="return confirm('Stop teaching {{ entry.word }}? Learners lose their progress on it.')">
+    <button type="submit" class="danger">Remove from the curriculum</button>
+  </form>
+  <a href="{{ url_for('group', level=entry.vocabulary_level, group=entry.group_index) }}">Group {{ entry.vocabulary_level }}·{{ entry.group_index }}</a>
+</section>
+
 {% include "_overrides.html" %}
 
 <div class="columns">

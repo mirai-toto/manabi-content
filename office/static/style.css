@@ -123,3 +123,17 @@ button.secondary { background: var(--surface); color: var(--text); border-color:
 .status.running { background: var(--warn-bg); color: var(--warn); }
 .status.ok { background: var(--good-bg); color: var(--good); }
 .status.failed { background: var(--bad-bg); color: var(--bad); }
+.error { color: var(--bad); background: var(--bad-bg); padding: 8px 12px; border-radius: 6px; }
+button.danger { background: var(--surface); color: var(--bad); border-color: var(--bad); }
+button.small { padding: 2px 8px; font-size: 12px; }
+.word-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.word-actions form { display: flex; gap: 8px; align-items: center; margin: 0; }
+.tag.action-add { color: var(--good); border-color: var(--good); background: var(--good-bg); }
+.tag.action-remove { color: var(--bad); border-color: var(--bad); background: var(--bad-bg); }
+.tag.action-move { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.grid .cell { display: flex; align-items: center; justify-content: center; height: 34px; border-radius: 5px; font-size: 11px; text-decoration: none;
+  color: var(--text); border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) calc(var(--alpha) * 100%), var(--surface)); }
+.grid .cell.short { border-style: dashed; border-color: var(--warn); }
+.grid .cell:hover { outline: 2px solid var(--accent); }
+.grid .cell.dark { color: #fff; }

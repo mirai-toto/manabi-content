@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Level {{ level }} · group {{ group }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('curriculum') }}">Curriculum</a> / <a href="{{ url_for('levels') }}">Levels</a> /</p>
+<h1>Level {{ level }} · group {{ group }}</h1>
+<p class="muted">{{ words | length }} words{% if share %} · {{ '%.2f' | format(share.corpus_share * 100) }}% of written Japanese{% endif %} · ordered as the app teaches them</p>
+<table>
+  <tbody>
+    {% for w in words %}
+    <tr><td class="num">{{ loop.index }}</td><td class="jp"><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">{{ w.word }}</a></td><td class="jp">{{ w.reading }}</td><td>{{ w.meaning | cell }}</td><td class="num muted">{{ w.difficulty }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<nav class="pager">
+  {% if group > 1 %}<a href="{{ url_for('group', level=level, group=group - 1) }}">← Group {{ group - 1 }}</a>{% endif %}
+  <a href="{{ url_for('group', level=level, group=group + 1) }}">Group {{ group + 1 }} →</a>
+</nav>
+{% endblock %}
