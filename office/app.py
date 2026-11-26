@@ -11,7 +11,7 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from office import browse, jobs, state, upstream
+from office import browse, jobs, state, upstream, versions
 from office.docs import table_docs
 
 app = Flask(__name__)
@@ -404,3 +404,49 @@ def correction_delete(kind: str, key: str):
     state.delete_correction(kind, key)
     return _start(f"Delete the correction of {key}",
                   [jobs.python(f"pipeline/{OWNING_SYNC[kind]}.py"), jobs.python("tools/diff.py")])
+
+
+@app.get("/versions")
+def versions_page() -> str:
+    found = versions.changes()
+    db_changed = any(c.path.startswith("db/") for c in found)
+    return render_template(
+        "versions.html",
+        changes=found,
+        report=versions.diff_report() if db_changed else None,
+        releases=versions.releases(),
+        history=versions.history(),
+        repo=versions.repository_url(),
+        git=state.git_state(),
+        message=request.args.get("message", ""),
+        error=request.args.get("error", ""),
+        done=request.args.get("done", ""),
+    )
+
+
+@app.post("/versions/commit")
+def versions_commit():
+    message = request.form.get("message", "").strip()
+    if jobs.running():
+        return redirect(url_for("versions_page", message=message, error="A job is running; commit when it ends."))
+    problem = versions.check_message(message)
+    if problem:
+        return redirect(url_for("versions_page", message=message, error=problem + "."))
+    if not versions.changes():
+        return redirect(url_for("versions_page", error="Nothing to commit."))
+    ok, output = versions.commit(message)
+    if not ok:
+        return redirect(url_for("versions_page", message=message, error=output[-300:]))
+    return redirect(url_for("versions_page", done=output.splitlines()[0] if output else "Committed."))
+
+
+@app.post("/versions/revert")
+def versions_revert():
+    if jobs.running():
+        return redirect(url_for("versions_page", error="A job is running; revert when it ends."))
+    reverted = versions.revert()
+    note = f"Reverted {len(reverted)} file{'s' if len(reverted) != 1 else ''}."
+    if any(line.endswith("sources.lock") for line in reverted):
+        note += (" sources.lock is back on the old pins, but data/ still holds the newer downloads:"
+                 " the next sync will ask you to upgrade or re-fetch them.")
+    return redirect(url_for("versions_page", done=note))

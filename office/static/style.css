@@ -142,3 +142,9 @@ button.small { padding: 2px 8px; font-size: 12px; }
 .correction input, .correction textarea { width: 100%; font: inherit; }
 .correction textarea { font-size: 14px; line-height: 1.5; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
 .preview { font-size: 20px; line-height: 2.2; }
+.success { color: var(--good); background: var(--good-bg); padding: 8px 12px; border-radius: 6px; }
+.commit { display: flex; gap: 8px; margin: 12px 0 4px; max-width: 900px; }
+.commit input { flex: 1; }
+.report h3 { font-size: 15px; margin: 18px 0 6px; }
+.report table { margin: 6px 0; }
+.report ul { margin: 4px 0; }
