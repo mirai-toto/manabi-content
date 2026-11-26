@@ -212,6 +212,10 @@ def put(kind: str, entry: dict) -> None:
         raise ValueError("the override changes nothing")
     if "furigana" in entry and not entry["furigana"].strip():
         raise ValueError("furigana cannot be empty")
+    if any(not glosses for glosses in entry.get("senses", {}).values()):
+        raise ValueError("a language's senses cannot be empty")
+    if any(not str(text).strip() for text in entry.get("translations", {}).values()):
+        raise ValueError("a translation cannot be empty")
     others = [e for e in load(kind) if str(e[spec.key]) != str(entry[spec.key])]
     _save(kind, others + [entry])
 

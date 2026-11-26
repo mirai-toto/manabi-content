@@ -19,6 +19,8 @@
   <div class="card"><div class="label">Code point</div><div class="value small mono">U+{{ '%04X' | format(row.id) }}</div></div>
 </section>
 
+<p><a href="{{ url_for('correction', kind='kanji', key=row.character) }}">Correct a fact</a></p>
+
 {% include "_overrides.html" %}
 
 <div class="columns">

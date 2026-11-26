@@ -359,3 +359,48 @@ def word_action(jmdict_id: str, action: str):
     else:
         abort(400)
     return _start(f"{action.capitalize()} {jmdict_id}", [command, jobs.python("tools/diff.py")])
+
+
+# The sync that writes a table's source facts back, when its override goes.
+OWNING_SYNC: dict[str, str] = {"kanji": "sync_kanji", "vocabulary": "sync_vocabulary", "sentences": "sync_sentences"}
+
+
+@app.get("/corrections")
+def corrections() -> str:
+    return render_template("corrections.html", kinds=state.CORRECTABLE, overrides=state.all_overrides())
+
+
+@app.route("/corrections/<kind>/<key>", methods=["GET", "POST"])
+def correction(kind: str, key: str):
+    if kind not in state.CORRECTABLE:
+        abort(404)
+    with state.connect() as db:
+        current = state.current_values(db, kind, key)
+    if current is None:
+        abort(404)
+    existing = next(iter(state.overrides_for(kind, key)), None)
+    error = ""
+    if request.method == "POST":
+        entry = state.correction_entry(kind, key, current, request.form, existing)
+        plain = FURIGANA.sub(r"\1", entry.get("furigana", ""))
+        if "furigana" in entry and plain != current.get("japanese"):
+            error = f"The furigana must spell the sentence: without readings it reads {plain}."
+        else:
+            try:
+                state.save_correction(kind, entry)
+            except ValueError as problem:
+                error = str(problem).capitalize() + "."
+            else:
+                return _start(f"Correct {key}", [jobs.python("pipeline/apply_overrides.py"),
+                                                 jobs.python("tools/diff.py")])
+    return render_template("correction.html", kind=kind, key=key, spec=state.CORRECTABLE[kind],
+                           current=current, existing=existing, error=error, form=request.form)
+
+
+@app.post("/corrections/<kind>/<key>/delete")
+def correction_delete(kind: str, key: str):
+    if kind not in state.CORRECTABLE:
+        abort(404)
+    state.delete_correction(kind, key)
+    return _start(f"Delete the correction of {key}",
+                  [jobs.python(f"pipeline/{OWNING_SYNC[kind]}.py"), jobs.python("tools/diff.py")])

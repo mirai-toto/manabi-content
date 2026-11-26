@@ -14,6 +14,7 @@
       <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
       <a href="{{ url_for('tables') }}" {% if request.endpoint in ('tables', 'table') %}aria-current="page"{% endif %}>Tables</a>
       <a href="{{ url_for('curriculum') }}" {% if request.endpoint in ('curriculum', 'levels', 'group') %}aria-current="page"{% endif %}>Curriculum</a>
+      <a href="{{ url_for('corrections') }}" {% if request.endpoint in ('corrections', 'correction') %}aria-current="page"{% endif %}>Corrections</a>
       <a href="{{ url_for('sources') }}" {% if request.endpoint == 'sources' %}aria-current="page"{% endif %}>Sources</a>
       <a href="{{ url_for('job_list') }}" {% if request.endpoint in ('job_list', 'job') %}aria-current="page"{% endif %}>Jobs</a>
     </nav>

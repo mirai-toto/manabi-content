@@ -137,3 +137,8 @@ button.small { padding: 2px 8px; font-size: 12px; }
 .grid .cell.short { border-style: dashed; border-color: var(--warn); }
 .grid .cell:hover { outline: 2px solid var(--accent); }
 .grid .cell.dark { color: #fff; }
+.correction { max-width: 760px; }
+.correction label { display: grid; gap: 4px; margin: 12px 0; }
+.correction input, .correction textarea { width: 100%; font: inherit; }
+.correction textarea { font-size: 14px; line-height: 1.5; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+.preview { font-size: 20px; line-height: 2.2; }

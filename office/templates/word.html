@@ -30,6 +30,7 @@
         onsubmit="return confirm('Stop teaching {{ entry.word }}? Learners lose their progress on it.')">
     <button type="submit" class="danger">Remove from the curriculum</button>
   </form>
+  <a href="{{ url_for('correction', kind='vocabulary', key=entry.jmdict_id) }}">Correct a fact</a>
   <a href="{{ url_for('group', level=entry.vocabulary_level, group=entry.group_index) }}">Group {{ entry.vocabulary_level }}·{{ entry.group_index }}</a>
 </section>
 

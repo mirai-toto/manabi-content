@@ -184,3 +184,81 @@ def reject_proposals(keys: list[str], reason: str) -> None:
 
 def unreject(key: str) -> None:
     proposals.unreject(key)
+
+
+# What a correction form shows and can change, per kind.
+CORRECTABLE: dict[str, dict] = {
+    "kanji": {"table": "kanjis", "key": "character", "label": "Kanji",
+              "fields": ["meaning", "on_reading", "kun_reading"], "lists": "translations"},
+    "vocabulary": {"table": "vocabulary_entries", "key": "jmdict_id", "label": "Word",
+                   "fields": ["word", "reading", "meaning", "part_of_speech"], "lists": "senses"},
+    "sentences": {"table": "sentences", "key": "tatoeba_id", "label": "Sentence",
+                  "fields": ["furigana"], "lists": "translations"},
+}
+
+
+def all_overrides() -> dict[str, list[dict]]:
+    return {kind: overrides.load(kind) for kind in CORRECTABLE}
+
+
+def current_values(db: sqlite3.Connection, kind: str, key: str) -> dict | None:
+    """The row's present values for every correctable field, overrides
+    included. None when the key is not in the database."""
+    spec = CORRECTABLE[kind]
+    row = db.execute(f"SELECT * FROM {spec['table']} WHERE {spec['key']} = ? LIMIT 1", (key,)).fetchone()
+    if row is None:
+        return None
+    values: dict = {field: row[field] or "" for field in spec["fields"]}
+    if kind == "kanji":
+        values["translations"] = dict(db.execute(
+            "SELECT locale, meaning FROM kanji_translations WHERE kanji_id = ? ORDER BY locale <> 'en', locale",
+            (row["id"],)).fetchall())
+    elif kind == "sentences":
+        values["japanese"] = row["japanese"]
+        values["translations"] = dict(db.execute(
+            "SELECT locale, translation FROM sentence_translations WHERE sentence_id = ? "
+            "ORDER BY locale <> 'eng', locale", (row["id"],)).fetchall())
+    else:
+        senses: dict[str, list[str]] = {}
+        for locale, glosses in db.execute(
+            "SELECT locale, glosses FROM vocabulary_senses WHERE vocabulary_id = ? "
+            "ORDER BY locale <> 'en', locale, position", (row["id"],)
+        ):
+            senses.setdefault(locale, []).append(glosses)
+        values["senses"] = senses
+    return values
+
+
+def correction_entry(kind: str, key: str, current: dict, form: dict[str, str], existing: dict | None) -> dict:
+    """The override a submitted form asks for: the fields that differ from the
+    row now, plus those the existing override already sets."""
+    spec = CORRECTABLE[kind]
+    entry: dict = {overrides.KINDS[kind].key: int(key) if kind == "sentences" else key}
+    keep = set(existing or {}) - {"reason"}
+    for field in spec["fields"]:
+        if f"f_{field}" not in form:
+            continue
+        value = form[f"f_{field}"].strip()
+        if value != current[field] or field in keep:
+            entry[field] = value
+    lists = spec["lists"]
+    changed: dict = dict((existing or {}).get(lists, {}))
+    for locale, old in current[lists].items():
+        if f"{lists}_{locale}" not in form:
+            continue
+        raw = form[f"{lists}_{locale}"]
+        new = [line.strip() for line in raw.splitlines() if line.strip()] if lists == "senses" else raw.strip()
+        if new != old:
+            changed[locale] = new
+    if changed:
+        entry[lists] = changed
+    entry["reason"] = form.get("reason", "").strip()
+    return entry
+
+
+def save_correction(kind: str, entry: dict) -> None:
+    overrides.put(kind, entry)
+
+
+def delete_correction(kind: str, key: str) -> None:
+    overrides.delete(kind, key)

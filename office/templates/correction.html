@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Correct {{ key }}{% endblock %}
+{% block content %}
+{% set pages = {'kanji': url_for('kanji', character=key), 'vocabulary': url_for('word', jmdict_id=key), 'sentences': url_for('sentence', tatoeba_id=key|int) if key.isdigit() else ''} %}
+<p class="crumbs"><a href="{{ url_for('corrections') }}">Corrections</a> / <a href="{{ pages[kind] }}">{{ spec.label }} {{ key }}</a></p>
+<h1>Correct <span class="jp">{{ current.get('word') or current.get('japanese') or key }}</span></h1>
+<p class="muted">Change only what is wrong. The fields you change, plus those an existing correction already sets, are saved to <code>content/overrides/{{ kind }}.json</code>, then applied in seconds and checked like any sync.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post" class="correction">
+  {% for field in spec.fields %}
+  <label>
+    <span><code>{{ field }}</code>{% if existing and field in existing %} <span class="tag">corrected</span>{% endif %}</span>
+    <input type="text" name="f_{{ field }}" value="{{ form.get('f_' ~ field, current[field]) }}" class="{{ 'jp' if field in ('word', 'reading', 'furigana', 'on_reading', 'kun_reading') else '' }}">
+  </label>
+  {% if field == 'furigana' %}<p class="muted">Readings as <code>{漢字|かんじ}</code>. Preview: <span class="jp preview">{{ current.furigana | ruby }}</span></p>{% endif %}
+  {% endfor %}
+
+  <h2>{{ spec.lists | capitalize }}</h2>
+  {% for locale, value in current[spec.lists].items() %}
+  <label>
+    <span><code>{{ locale }}</code>{% if existing and locale in existing.get(spec.lists, {}) %} <span class="tag">corrected</span>{% endif %}</span>
+    {% if spec.lists == 'senses' %}
+    <textarea name="senses_{{ locale }}" rows="{{ [value | length, 2] | max }}">{{ form.get('senses_' ~ locale, value | join('\n')) }}</textarea>
+    {% else %}
+    <input type="text" name="translations_{{ locale }}" value="{{ form.get('translations_' ~ locale, value) }}">
+    {% endif %}
+  </label>
+  {% endfor %}
+  {% if spec.lists == 'senses' %}<p class="muted">One sense per line, glosses separated by "; ".</p>{% endif %}
+
+  <label>
+    <span>Reason (required)</span>
+    <input type="text" name="reason" value="{{ form.get('reason', existing.reason if existing else '') }}" placeholder="Why the source is wrong here" required>
+  </label>
+  <div class="actions"><button type="submit">Save and apply</button><a href="{{ pages[kind] }}">Cancel</a></div>
+</form>
+<script>
+(() => {
+  const input = document.querySelector('input[name="f_furigana"]');
+  const preview = document.querySelector(".preview");
+  if (!input || !preview) return;
+  const escape = (t) => t.replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  input.addEventListener("input", () => {
+    preview.innerHTML = escape(input.value).replace(/\{([^|}]*)\|([^}]*)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Corrections{% endblock %}
+{% block content %}
+<h1>Corrections</h1>
+<p class="lead">Facts the sources get wrong, fixed one value at a time in <code>content/overrides/</code>. Every sync re-applies them, so a fix survives source upgrades. To add one, open the word, kanji or sentence and choose "Correct". When the same mistake shows up in many rows, fix the rule instead.</p>
+{% for kind, spec in kinds.items() %}
+<h2>{{ spec.label }}s ({{ overrides[kind] | length }})</h2>
+{% if overrides[kind] %}
+<table>
+  <thead><tr><th>{{ spec.label }}</th><th>Changes</th><th>Reason</th><th></th></tr></thead>
+  <tbody>
+    {% for o in overrides[kind] %}
+    {% set key = o[spec.key] %}
+    <tr>
+      <td class="jp"><a href="{{ url_for('correction', kind=kind, key=key) }}">{{ key }}</a></td>
+      <td class="desc">{% for field, value in o.items() if field not in ('reason', spec.key) %}<div><code>{{ field }}</code> {{ value if value is string else value | tojson }}</div>{% endfor %}</td>
+      <td class="desc">{{ o.reason }}</td>
+      <td>
+        <form method="post" action="{{ url_for('correction_delete', kind=kind, key=key) }}" onsubmit="return confirm('Delete this correction? The {{ kind }} sync will write the source value back.')">
+          <button type="submit" class="danger small">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">None.</p>{% endif %}
+{% endfor %}
+{% endblock %}

@@ -5,6 +5,8 @@
 <p class="sentence-big jp">{{ first.row.furigana | ruby }}</p>
 <p class="muted">Tatoeba <a href="https://tatoeba.org/en/sentences/show/{{ tatoeba_id }}">#{{ tatoeba_id }}</a> · raw furigana <code>{{ first.row.furigana }}</code></p>
 
+<p><a href="{{ url_for('correction', kind='sentences', key=tatoeba_id) }}">Correct the furigana or a translation</a></p>
+
 {% include "_overrides.html" %}
 
 <div class="columns">
