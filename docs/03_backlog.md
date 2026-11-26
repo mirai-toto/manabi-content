@@ -1,50 +1,5 @@
 # Backlog
 
-## Features
-
-### Content back office
-
-**Goal:** see the whole content database and change it from one page in the
-browser, without typing commands. Today every piece exists as a separate
-command (Datasette, the syncs, `tools/curriculum.py`, overrides,
-`tools/check.py`, `tools/diff.py`, git); there is no single overview, so it is
-hard to tell at a glance what is wrong or great.
-
-**Pages**
-
-1. **Overview**: rows per table, the schema version, each source with its
-   pinned version and last sync, whether every check passes, and what changed
-   since the last release.
-2. **Browse**: every table and its columns, with the explanations from
-   `schema/content.drift`; search and filters; one page per word gathering
-   its meanings, senses, kanji, sentences, level, group and any override.
-3. **Curriculum**: the latest sync's proposals with Accept / Reject; add,
-   remove or move a word; each level's groups.
-4. **Corrections**: every override, and a "this is wrong" action on a row that
-   opens a form writing one.
-5. **Sources**: per source, "check for a newer version" and "upgrade and
-   sync", showing the report and the diff before keeping the result.
-6. **Versions**: changes since the last commit in plain words, a Commit
-   action, and the release history.
-
-**Decisions (2026-11-26)**
-
-- **Local**: started with one command on the maintainer's machine. The syncs
-  need ~400 MB of sources and the git repository, both local.
-- **A small Python web app in this repository**, the pipeline's language, so
-  it calls the pipeline directly. Datasette stays for raw SQL.
-- **Commit only**: pushing, pull requests and releases stay on GitHub, where
-  CI checks them.
-- **One user**, the maintainer: no accounts or logins.
-
-**Rules it keeps** (`01_philosophy.md`)
-
-- Every action runs the existing scripts: the syncs, `curriculum.py`,
-  overrides, `check.py`, `diff.py`. No second way to change the data.
-- Facts are never hand-edited; a correction is an override.
-- Every change goes through `tools/check.py` before it lands, and the database
-  stays versioned in git.
-
 ## Data faults
 
 Measured faults in the current data, moved from the README. Accepted limits

@@ -91,8 +91,10 @@ Corrections to facts, as data files, not scripts.
   every override applies.
 - **A diff report** between two versions of the database: words added, removed
   or moved, meanings changed, sentences gained or lost.
-- **Browsable.** One command opens the database in a browser (Datasette), so a
-  question about the data is answered by looking, not by reading code.
+- **Browsable.** One command opens the content back office (`tools/office.sh`),
+  so a question about the data is answered by looking, not by reading code,
+  and a change is a button that runs the same scripts. Datasette stays for
+  raw SQL.
 - **Release tools stay apart.** Schema check, attribution and release notes do
   not change the data.
 
@@ -134,7 +136,7 @@ The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
 | Overrides | Yes: `content/overrides/`, applied by each sync, held by `tools/check.py` |
 | Checks | Yes: `tools/check.py`, run by the release |
 | Diff report | Yes: `tools/diff.py`, also in release notes |
-| Browsable | Yes: `tools/browse.sh` |
+| Browsable | Yes: the back office (`tools/office.sh`), and Datasette (`tools/browse.sh`) for SQL |
 | Stable keys | Yes: kanji, words, sentences (`tatoeba_id`, schema 30) and lessons |
 
 The generated JSON that used to sit in `content/` (kanji, `vocabulary.json`,

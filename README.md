@@ -12,11 +12,12 @@ Dart and no UI.
 | Path | Holds |
 | --- | --- |
 | `pipeline/` | The Python that downloads, joins and builds |
-| `content/` | Authored content: grammar lessons and kana |
+| `content/` | Authored content: grammar lessons and kana; overrides; curriculum decisions |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
 | `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
 | `dist/` | Where the release workflow stages the published file. Git ignores this |
+| `office/` | The content back office, a local web page over the pipeline |
 | `tools/` | Setup, browsing, diffing and curriculum edits |
 
 ## Run it
@@ -64,6 +65,30 @@ so once they publish a new one, a fresh clone cannot download the locked file
 and has to upgrade. That is accepted: the committed database holds what they
 gave us.
 
+## The back office
+
+```bash
+tools/office.sh    # http://127.0.0.1:8002
+```
+
+One local page to see and change the content, without typing the commands
+below. Every button runs the same scripts, so it follows the same rules: a
+change goes through `tools/check.py` before it reaches `db/`, and facts change
+only through overrides.
+
+| Page | What it does |
+| --- | --- |
+| Overview | Row counts, schema version, pinned sources, every check, uncommitted files |
+| Tables | Every table and column with its meaning; search, filter, sort; a page per word, kanji and sentence |
+| Curriculum | The sync's proposals: accept (runs `tools/curriculum.py`) or reject with a reason; add, move or remove a word; the groups of each level |
+| Corrections | Every override; "Correct" on a word, kanji or sentence page writes one and applies it in seconds |
+| Sources | Check each source for a newer version; upgrade and sync, or sync only, as a background job with a live log |
+| Versions | What changed since the last commit; commit (message checked like CI's commitlint) or revert it; the releases |
+
+Local only: it listens on 127.0.0.1 and refuses requests that do not come from
+its own pages. One job runs at a time. Pushing, pull requests and releases
+stay on GitHub.
+
 ## See the data
 
 ```bash
@@ -75,8 +100,9 @@ tools/curriculum.py add|remove|move <jmdict_id>…   # change which words are ta
 ```
 
 The syncs print their curriculum proposals as `tools/curriculum.py` commands;
-run a line to accept it. A removal leaves its group short rather than
-reshuffling the groups after it.
+run a line to accept it. A rejected proposal is recorded with its reason in
+`content/curriculum_decisions.json`, and the sync stops proposing it. A
+removal leaves its group short rather than reshuffling the groups after it.
 
 `tools/diff.py other.db` compares a file with `db/`;
 `tools/diff.py old.db new.db` compares any two. Release notes include it against
@@ -104,7 +130,8 @@ and not a hand edit, which the next sync would undo:
 | `vocabulary.json` | `jmdict_id` | `word`, `reading`, `meaning`, `part_of_speech`, `senses` (language → list of glosses) |
 | `sentences.json` | `tatoeba_id` | `furigana`, `translations` (language → text) |
 
-Then run the sync that owns the table. It applies the file after writing the
+Then run `pipeline/apply_overrides.py`, which applies all three files in
+seconds, or the sync that owns the table. A sync applies the file after writing the
 facts and fails, leaving `db/` unchanged, when a key is gone, a field is not
 allowed, a `reason` is missing or a furigana no longer spells its sentence. It
 says when the source has caught up and an override can go. `tools/check.py`

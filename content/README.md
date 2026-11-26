@@ -9,6 +9,7 @@ content/
   characters/   kana.json          authored, static
   grammar/      levels.json + lesson tree (index.json + lesson files), authored
   overrides/    kanji.json, vocabulary.json, sentences.json: corrections to source facts
+  curriculum_decisions.json        proposals we rejected, each with its reason
 ```
 
 All of it is edited by hand and reviewed in pull requests. The overrides are
