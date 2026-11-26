@@ -1,0 +1,88 @@
+{
+  "rejected": [
+    {
+      "key": "add:2026830",
+      "action": "add",
+      "jmdict_id": "2026830",
+      "word": "引き",
+      "reason": "Its sentences match the verb 引く, not the noun; see the backlog"
+    },
+    {
+      "key": "add:2130460",
+      "action": "add",
+      "jmdict_id": "2130460",
+      "word": "どころ",
+      "reason": "Grammar (〜どころではない), not a vocabulary word"
+    },
+    {
+      "key": "add:2744730",
+      "action": "add",
+      "jmdict_id": "2744730",
+      "word": "普段から",
+      "reason": "A phrase: 普段 (level 2) + から"
+    },
+    {
+      "key": "add:2871596",
+      "action": "add",
+      "jmdict_id": "2871596",
+      "word": "えい",
+      "reason": "An interjection, little teaching value"
+    },
+    {
+      "key": "remove:1291910",
+      "action": "remove",
+      "jmdict_id": "1291910",
+      "word": "座禅",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1321030",
+      "action": "remove",
+      "jmdict_id": "1321030",
+      "word": "実効",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1323210",
+      "action": "remove",
+      "jmdict_id": "1323210",
+      "word": "車道",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1327590",
+      "action": "remove",
+      "jmdict_id": "1327590",
+      "word": "手口",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1348470",
+      "action": "remove",
+      "jmdict_id": "1348470",
+      "word": "小銭",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1355130",
+      "action": "remove",
+      "jmdict_id": "1355130",
+      "word": "乗員",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1355750",
+      "action": "remove",
+      "jmdict_id": "1355750",
+      "word": "城主",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    },
+    {
+      "key": "remove:1361730",
+      "action": "remove",
+      "jmdict_id": "1361730",
+      "word": "新居",
+      "reason": "Below the 12,000 cut, not wrong: removing it would cost learners their progress (2026-11-25)"
+    }
+  ]
+}

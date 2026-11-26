@@ -23,8 +23,10 @@ swapped in, so a sync that breaks a rule leaves db/ untouched.
 import sqlite3
 
 import overrides
+import proposals
 import vocabulary_rules
 from committed_db import Report, sync_on_copy
+from proposals import Proposal
 
 
 def link_kanji(db: sqlite3.Connection, vocabulary_id: int, word: str, kanji: set[int]) -> None:
@@ -106,27 +108,31 @@ def update_coverage(db: sqlite3.Connection, by_id: dict[str, dict]) -> None:
     )
 
 
-def propose(rows: list[tuple[int, str, str, int]], candidates: list[dict]) -> list[str]:
+def propose(rows: list[tuple[int, str, str, int]], candidates: list[dict]) -> list[Proposal]:
     """Where the rules disagree with our curriculum: words they would add or
     leave out, and words they would put in another level."""
     rule_levels: dict[str, int] = vocabulary_rules.rule_levels(candidates)
     by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
     ours: dict[str, tuple[str, int]] = {jmdict_id: (word, level) for _, jmdict_id, word, level in rows}
 
-    # Printed as the command that accepts each one.
-    tool = "tools/curriculum.py"
-    proposals: list[str] = []
+    def meaning(jmdict_id: str) -> str:
+        return by_id[jmdict_id]["meanings"].get("en", "")[:160] if jmdict_id in by_id else ""
+
+    found: list[Proposal] = []
     for jmdict_id, (word, level) in ours.items():
         if jmdict_id not in by_id:
-            proposals.append(f"{tool} remove {jmdict_id}  # {word}: no longer a common JMdict entry")
+            found.append(Proposal("remove", jmdict_id, word, "no longer a common JMdict entry", current_level=level))
         elif jmdict_id not in rule_levels:
-            proposals.append(f"{tool} remove {jmdict_id}  # {word}: the rules would leave it out")
+            found.append(Proposal("remove", jmdict_id, word, "the rules would leave it out",
+                                  current_level=level, meaning=meaning(jmdict_id)))
         elif rule_levels[jmdict_id] != level:
-            proposals.append(f"{tool} move {jmdict_id} --level {rule_levels[jmdict_id]}  # {word}: level {level} now")
+            found.append(Proposal("move", jmdict_id, word, f"level {level} now", rule_levels[jmdict_id],
+                                  level, meaning(jmdict_id)))
     for jmdict_id, level in rule_levels.items():
         if jmdict_id not in ours:
-            proposals.append(f"{tool} add {jmdict_id}  # {by_id[jmdict_id]['word']}, level {level}")
-    return proposals
+            found.append(Proposal("add", jmdict_id, by_id[jmdict_id]["word"], f"level {level}", level,
+                                  meaning=meaning(jmdict_id)))
+    return found
 
 
 def sync(db: sqlite3.Connection) -> Report:
@@ -149,8 +155,15 @@ def sync(db: sqlite3.Connection) -> Report:
 
     notes: list[str] = apply_overrides(db, taught)
     update_coverage(db, by_id)
+
+    rejected = proposals.rejections()
+    found = propose(rows, candidates)
+    shown = [p for p in found if p.key not in rejected]
+    proposals.save("vocabulary", found)
+    if len(shown) < len(found):
+        notes.append(f"{len(found) - len(shown)} proposals hidden: rejected in {proposals.DECISIONS_PATH}")
     return Report(f"Vocabulary: facts updated for {len(rows) - len(warnings):,} of {len(rows):,}",
-                  warnings, propose(rows, candidates), notes)
+                  warnings, [str(p) for p in shown], notes)
 
 
 def main() -> None:
