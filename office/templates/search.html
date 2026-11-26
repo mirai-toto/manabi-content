@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search{% if q %}: <span class="jp">{{ q }}</span>{% endif %}</h1>
+{% if results %}
+<div class="columns">
+  <section>
+    <h2>Words ({{ results.words | length }}{{ '+' if results.words | length == 50 }})</h2>
+    {% if results.words %}
+    <table>
+      <tbody>
+        {% for w in results.words %}
+        <tr><td class="jp"><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">{{ w.word }}</a></td><td class="jp">{{ w.reading }}</td><td>{{ w.meaning | cell }}</td><td class="num">L{{ w.vocabulary_level }}·{{ w.group_index }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No word.</p>{% endif %}
+  </section>
+  <section>
+    <h2>Kanji ({{ results.kanji | length }})</h2>
+    {% if results.kanji %}
+    <ul class="chips">{% for k in results.kanji %}<li><a href="{{ url_for('kanji', character=k.character) }}"><span class="jp">{{ k.character }}</span> {{ k.meaning.split(',')[0] }} <span class="tag">{{ k.jlpt_level }}</span></a></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No kanji.</p>{% endif %}
+    <h2>Sentences ({{ results.sentences | length }})</h2>
+    {% if results.sentences %}
+    <ul class="sentences">{% for s in results.sentences %}<li><a class="jp" href="{{ url_for('sentence', tatoeba_id=s.tatoeba_id) }}">{{ s.japanese }}</a></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No sentence.</p>{% endif %}
+  </section>
+</div>
+{% elif q %}<p class="muted">Nothing found.</p>
+{% else %}<p class="muted">Type a word, a reading, a kanji or an English meaning.</p>{% endif %}
+{% endblock %}

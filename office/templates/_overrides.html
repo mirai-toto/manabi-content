@@ -1,0 +1,15 @@
+{% if overrides %}
+<section class="overrides">
+  <h2>Corrections</h2>
+  {% for o in overrides %}
+  <div class="override">
+    <div class="muted">{{ o.reason }}</div>
+    <ul>
+      {% for field, value in o.items() if field not in ('reason', 'jmdict_id', 'character', 'tatoeba_id') %}
+      <li><code>{{ field }}</code>: {{ value if value is string else value | tojson }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

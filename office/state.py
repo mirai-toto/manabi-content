@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
 import fetch  # noqa: E402
+import overrides  # noqa: E402
 import schema  # noqa: E402
 
 DB_PATH = ROOT / schema.DB_PATH
@@ -21,6 +22,12 @@ USER_TABLES: frozenset[str] = frozenset({
     "srs_cards", "progress_entries", "grammar_lesson_progress",
     "grammar_lesson_starts", "grammar_chapter_unlocks", "exercises",
 })
+
+
+def overrides_for(kind: str, key: object) -> list[dict]:
+    """The entries of content/overrides/<kind>.json for one row."""
+    field = overrides.KINDS[kind].key
+    return [entry for entry in overrides.load(kind) if str(entry[field]) == str(key)]
 
 
 def connect() -> sqlite3.Connection:

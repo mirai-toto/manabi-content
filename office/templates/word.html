@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ entry.word }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('table', name='vocabulary_entries') }}">Words</a> /</p>
+<div class="hero">
+  <div class="big jp">{{ entry.word }}</div>
+  <div>
+    <div class="reading jp">{{ entry.reading }}</div>
+    <div class="lead">{{ (senses.get('en') or [])[:3] | map(attribute='glosses') | join(' · ') or entry.meaning }}{% if (senses.get('en') or []) | length > 3 %} <span class="muted">+{{ senses['en'] | length - 3 }} more senses</span>{% endif %}</div>
+  </div>
+</div>
+
+<section class="cards">
+  <div class="card"><div class="label">Level · group</div><div class="value">{{ entry.vocabulary_level }} · {{ entry.group_index }}</div>
+    {% if group %}<div class="note-muted">group is {{ '%.2f' | format(group.corpus_share * 100) }}% of written Japanese</div>{% endif %}</div>
+  <div class="card"><div class="label">Part of speech</div><div class="value small">{{ entry.part_of_speech }}</div></div>
+  <div class="card"><div class="label">Difficulty</div><div class="value">{{ entry.difficulty }}</div><div class="note-muted">{{ entry.difficulty_source }}</div></div>
+  <div class="card"><div class="label">JMdict</div><div class="value small"><a href="https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q={{ entry.jmdict_id }}">{{ entry.jmdict_id }}</a></div>
+    <div class="note-muted">frequency band {{ entry.freq_band if entry.freq_band is not none else '—' }}</div></div>
+</section>
+
+{% include "_overrides.html" %}
+
+<div class="columns">
+  <section>
+    <h2>Senses</h2>
+    {% for locale, rows in senses.items() %}
+    <details {% if locale == 'en' %}open{% endif %}>
+      <summary>{{ locale }} ({{ rows | length }})</summary>
+      <ol>
+        {% for s in rows %}
+        <li>{{ s.glosses }}{% if s.kind %} <span class="tag">{{ s.kind }}</span>{% endif %}{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </details>
+    {% else %}<p class="muted">No senses.</p>{% endfor %}
+  </section>
+  <section>
+    <h2>Kanji</h2>
+    {% if kanji %}
+    <ul class="chips">
+      {% for k in kanji %}<li><a href="{{ url_for('kanji', character=k.character) }}"><span class="jp">{{ k.character }}</span> {{ k.meaning.split(',')[0] }} <span class="tag">{{ k.jlpt_level }}</span></a></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">No taught kanji.</p>{% endif %}
+
+    <h2>Example sentences ({{ sentences | length }})</h2>
+    {% if sentences %}<ul class="sentences">{% for s in sentences %}{% include "_sentence_row.html" %}{% endfor %}</ul>
+    {% else %}<p class="muted">None yet.</p>{% endif %}
+
+    <h2>Same group</h2>
+    <p class="group-words jp">{% for n in neighbours %}{% if n.jmdict_id == entry.jmdict_id %}<strong>{{ n.word }}</strong>{% else %}<a href="{{ url_for('word', jmdict_id=n.jmdict_id) }}">{{ n.word }}</a>{% endif %}{{ '、' if not loop.last }}{% endfor %}</p>
+  </section>
+</div>
+{% endblock %}

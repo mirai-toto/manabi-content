@@ -12,7 +12,11 @@
     <a class="brand" href="{{ url_for('overview') }}">学 Content office</a>
     <nav>
       <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+      <a href="{{ url_for('tables') }}" {% if request.endpoint in ('tables', 'table') %}aria-current="page"{% endif %}>Tables</a>
     </nav>
+    <form class="search" action="{{ url_for('search') }}" role="search">
+      <input type="search" name="q" placeholder="Word, reading, kanji, meaning…" value="{{ request.args.get('q', '') if request.endpoint == 'search' else '' }}" aria-label="Search the content">
+    </form>
   </header>
   <main>
     {% block content %}{% endblock %}

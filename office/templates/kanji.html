@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ row.character }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('table', name='kanjis') }}">Kanji</a> /</p>
+<div class="hero">
+  <div class="big jp">{{ row.character }}</div>
+  <div>
+    <div class="lead">{{ row.meaning }}</div>
+    <div class="jp">音 {{ row.on_reading or '—' }}</div>
+    <div class="jp">訓 {{ row.kun_reading or '—' }}</div>
+  </div>
+  {% if row.svg %}<div class="drawing">{{ row.svg | svg }}</div>{% endif %}
+</div>
+
+<section class="cards">
+  <div class="card"><div class="label">JLPT</div><div class="value">{{ row.jlpt_level }}</div></div>
+  <div class="card"><div class="label">School grade</div><div class="value">{{ row.grade if row.grade is not none else '—' }}</div></div>
+  <div class="card"><div class="label">Newspaper rank</div><div class="value">{{ row.freq if row.freq is not none else '—' }}</div></div>
+  <div class="card"><div class="label">Code point</div><div class="value small mono">U+{{ '%04X' | format(row.id) }}</div></div>
+</section>
+
+{% include "_overrides.html" %}
+
+<div class="columns">
+  <section>
+    <h2>Meanings by language</h2>
+    <table>
+      <tbody>{% for t in translations %}<tr><td><code>{{ t.locale }}</code></td><td>{{ t.meaning }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Words written with it ({{ words | length }})</h2>
+    <table>
+      <tbody>
+        {% for w in words %}
+        <tr><td class="jp"><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">{{ w.word }}</a></td><td class="jp">{{ w.reading }}</td><td>{{ w.meaning | cell }}</td><td class="num">L{{ w.vocabulary_level }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

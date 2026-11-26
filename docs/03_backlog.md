@@ -87,6 +87,16 @@ Out of 12,004; the rest are capped at three.
 Ideas: Tatoeba's `jpn_indices`; relaxing the 40-character limit for words
 that have nothing shorter.
 
+### 80 words keep a raw JMdict code as their part of speech
+
+`part_of_speech` maps JMdict codes to plain names, but misses some: する is
+`vs-i`, いい `adj-ix`, この `adj-pn`, だ `cop`, and 26 suffixes `n-suf` (found
+with the back office, 2026-11-26). The app shows the code as is.
+
+Idea: map the missing codes in `vocabulary_rules._POS_MAP` and `_VERB_RE`
+(`vs-i`, `vs-s` → verb; `adj-ix` → i-adjective; `adj-pn` → pre-noun
+adjective; `n-suf`, `n-pref` → noun; `adj-f`; `cop`), then sync.
+
 ### 37 words lose their place to a homograph
 
 Two words can want the same written form. The rarer one is written in kanji

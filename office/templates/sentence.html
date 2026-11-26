@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sentence {{ tatoeba_id }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('table', name='sentences') }}">Sentences</a> /</p>
+<p class="sentence-big jp">{{ first.row.furigana | ruby }}</p>
+<p class="muted">Tatoeba <a href="https://tatoeba.org/en/sentences/show/{{ tatoeba_id }}">#{{ tatoeba_id }}</a> · raw furigana <code>{{ first.row.furigana }}</code></p>
+
+{% include "_overrides.html" %}
+
+<div class="columns">
+  <section>
+    <h2>Translations</h2>
+    <table>
+      <tbody>{% for locale, text in first.translations.items() %}<tr><td><code>{{ locale }}</code></td><td>{{ text }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Illustrates</h2>
+    <ul class="chips">
+      {% for w in words %}<li><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}"><span class="jp">{{ w.word }}</span></a></li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}
