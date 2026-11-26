@@ -218,7 +218,7 @@ gh api -X POST repos/mirai-toto/manabi-content/rulesets \
 | Job | Checks |
 | --- | --- |
 | Content checks | `tools/check.py` on `db/`, `gen_attribution.py --check`, `check_schema.py` against manabi-do's `main` |
-| Python lint | `pyflakes` on `pipeline/` and `tools/` |
+| Python lint | `pyflakes` on `pipeline/`, `tools/` and `office/` |
 | Commit messages | commitlint with `@commitlint/config-conventional`, as in manabi-do (headers up to 100 characters) |
 
 No sync runs in CI: it checks what was committed, which is what ships. During

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+
+<section class="cards">
+  <div class="card {{ 'good' if check.ok else 'bad' }}">
+    <div class="label">Checks</div>
+    <div class="value">{{ check.summary.split(' in ')[0] if check.summary else 'not run' }}</div>
+  </div>
+  <div class="card {{ 'good' if versions.schema_file == versions.database else 'bad' }}">
+    <div class="label">Schema</div>
+    <div class="value">v{{ versions.database }}</div>
+    {% if versions.schema_file != versions.database %}
+    <div class="note">schema/version.txt says v{{ versions.schema_file }}</div>
+    {% endif %}
+  </div>
+  <div class="card">
+    <div class="label">Last release</div>
+    <div class="value">{{ git.last_release or 'none' }}</div>
+  </div>
+  <div class="card {{ 'warn' if git.changes else '' }}">
+    <div class="label">Uncommitted</div>
+    <div class="value">{{ git.changes | length }} file{{ '' if git.changes | length == 1 else 's' }}</div>
+  </div>
+</section>
+
+<p class="muted">On <code>{{ git.branch }}</code> · last commit {{ git.last_commit }}</p>
+{% if git.changes %}
+<ul class="changes">
+  {% for change in git.changes %}<li><code>{{ change }}</code></li>{% endfor %}
+</ul>
+{% endif %}
+
+<div class="columns">
+  <section>
+    <h2>Tables</h2>
+    <table>
+      <thead><tr><th>Table</th><th class="num">Rows</th></tr></thead>
+      <tbody>
+        {% for t in tables %}
+        <tr><td><code>{{ t.name }}</code></td><td class="num">{{ '{:,}'.format(t.rows) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">Learner tables, always empty here: {% for t in user_tables %}<code>{{ t.name }}</code>{{ ', ' if not loop.last }}{% endfor %}</p>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <table>
+      <thead><tr><th>Source</th><th>Pinned version</th><th>Fetched</th><th>In data/</th></tr></thead>
+      <tbody>
+        {% for s in sources %}
+        <tr>
+          <td><code>{{ s.key }}</code></td>
+          <td class="mono">{{ s.version[:24] }}</td>
+          <td>{{ s.fetched }}</td>
+          <td>{{ '✓' if s.cached else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section>
+  <h2>Checks</h2>
+  <ul class="rules">
+    {% for rule in check.rules %}
+    <li class="{{ 'ok' if rule.ok else 'fail' }}">
+      <span class="mark">{{ '✓' if rule.ok else '✗' }}</span> {{ rule.name }}
+      {% if rule.details %}<pre>{{ rule.details | join('\n') }}</pre>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

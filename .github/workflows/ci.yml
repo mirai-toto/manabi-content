@@ -60,7 +60,7 @@ jobs:
       - name: Pyflakes
         run: |
           pip install pyflakes==4.1.0
-          python3 -m pyflakes pipeline tools
+          python3 -m pyflakes pipeline tools office
 
   commitlint:
     name: Commit messages
