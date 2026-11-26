@@ -6,14 +6,36 @@ follow the same rules (docs/01_philosophy.md).
 """
 
 import re
+import time
 
-from flask import Flask, abort, redirect, render_template, request
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from office import browse, state
+from office import browse, jobs, state, upstream
 from office.docs import table_docs
 
 app = Flask(__name__)
+
+# Which syncs read each source, in pipeline order. An upgrade runs them, then
+# the diff report.
+FAMILIES: dict[str, tuple[str, list[str]]] = {
+    "jmdict": ("JMdict", ["sync_vocabulary", "sync_sentences"]),
+    "kanjidic2": ("KANJIDIC2", ["sync_kanji", "sync_vocabulary"]),
+    "kanji_data": ("kanji-data", ["sync_kanji"]),
+    "kanjivg": ("KanjiVG", ["sync_kanji"]),
+    "bccwj": ("BCCWJ", ["sync_vocabulary"]),
+    "tatoeba": ("Tatoeba", ["sync_sentences"]),
+}
+
+
+@app.before_request
+def same_origin_only():
+    """Refuse a POST that did not come from these pages, so another site open
+    in the same browser cannot start a sync on 127.0.0.1."""
+    if request.method == "POST":
+        origin = request.headers.get("Origin") or request.headers.get("Referer", "")
+        if not origin.startswith(request.host_url.rstrip("/")):
+            abort(403)
 
 FURIGANA = re.compile(r"\{([^|}]*)\|([^}]*)\}")
 
@@ -51,6 +73,16 @@ def code(text: str | None) -> Markup:
     ))
 
 
+@app.template_filter("ago")
+def ago(timestamp: float) -> str:
+    seconds = int(time.time() - timestamp)
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        return f"{seconds // 60} min ago"
+    return f"{seconds // 3600} h ago"
+
+
 @app.template_filter("svg")
 def svg(text: str | None) -> Markup:
     """A KanjiVG drawing, inline. Its XML prolog and DOCTYPE, whose internal
@@ -62,7 +94,7 @@ def svg(text: str | None) -> Markup:
 
 @app.context_processor
 def helpers() -> dict:
-    return {"link_for": browse.link_for}
+    return {"link_for": browse.link_for, "running_job": jobs.running()}
 
 
 @app.get("/")
@@ -158,3 +190,75 @@ def search() -> str:
         with state.connect() as db:
             results = browse.search(db, q)
     return render_template("search.html", q=q, results=results)
+
+
+@app.get("/sources")
+def sources() -> str:
+    check = upstream.last()
+    families: list[dict] = []
+    for family, (name, syncs) in FAMILIES.items():
+        pinned = [src for src in state.sources() if src.key.split("/")[0] == family]
+        families.append({
+            "id": family, "name": name, "syncs": syncs, "pinned": pinned,
+            "upstream": [check.results.get(src.key) for src in pinned] if check else [],
+            "newer": bool(check) and any(check.results.get(src.key) and check.results[src.key].newer for src in pinned),
+        })
+    return render_template("sources.html", families=families, check=check)
+
+
+@app.post("/sources/check")
+def sources_check():
+    upstream.check()
+    return redirect(url_for("sources"))
+
+
+def _start(title: str, commands: list[list[str]]):
+    try:
+        job = jobs.start(title, commands)
+    except jobs.Busy:
+        return redirect(url_for("job", job_id=jobs.running().id))
+    return redirect(url_for("job", job_id=job.id))
+
+
+def _syncs(names: list[str]) -> list[list[str]]:
+    return [jobs.python(f"pipeline/{name}.py") for name in names]
+
+
+@app.post("/sources/<family>/<action>")
+def source_action(family: str, action: str):
+    if family not in FAMILIES or action not in ("upgrade", "sync"):
+        abort(404)
+    name, syncs = FAMILIES[family]
+    commands = _syncs(syncs) + [jobs.python("tools/diff.py")]
+    if action == "upgrade":
+        return _start(f"Upgrade and sync {name}", [jobs.python("pipeline/fetch.py", "--upgrade", family)] + commands)
+    return _start(f"Sync {name}", commands)
+
+
+@app.post("/sync-all")
+def sync_all():
+    return _start("Sync everything", [jobs.python("pipeline/generate.py"), jobs.python("tools/diff.py")])
+
+
+@app.get("/jobs")
+def job_list() -> str:
+    return render_template("jobs.html", jobs=jobs.recent())
+
+
+@app.get("/jobs/<int:job_id>")
+def job(job_id: int) -> str:
+    found = jobs.get(job_id)
+    if found is None:
+        abort(404)
+    return render_template("job.html", job=found)
+
+
+@app.get("/jobs/<int:job_id>/log")
+def job_log(job_id: int):
+    """New lines since `from`, for the job page to poll. The last line is
+    always resent, since a progress line is rewritten in place."""
+    found = jobs.get(job_id)
+    if found is None:
+        abort(404)
+    start = max(0, min(request.args.get("from", 0, type=int), len(found.lines)) - 1)
+    return jsonify(status=found.status, start=start, lines=found.lines[start:], seconds=found.seconds)
