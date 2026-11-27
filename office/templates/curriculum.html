@@ -52,7 +52,7 @@
         <td><span class="tag action-{{ x.action }}">{{ x.action }}{% if x.level %} → {{ x.level }}{% endif %}</span></td>
         <td class="jp">{% if x.action == 'add' %}{{ x.character }}{% else %}<a href="{{ url_for('kanji', character=x.character) }}">{{ x.character }}</a>{% endif %}</td>
         <td class="desc">{{ x.meaning }}</td>
-        <td class="desc">{{ x.reason }}{% if x.action != 'move' %} <span class="muted">(no command yet: reject or leave it)</span>{% endif %}</td>
+        <td class="desc">{{ x.reason }}{% if x.action == 'remove' %} <span class="muted">(no command yet: reject or leave it)</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

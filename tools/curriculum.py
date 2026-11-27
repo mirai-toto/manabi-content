@@ -6,6 +6,7 @@ Run from the repo root:
     python3 tools/curriculum.py remove 1291910
     python3 tools/curriculum.py move 1522530 --level 5
     python3 tools/curriculum.py move-kanji 日 本 --level N4
+    python3 tools/curriculum.py add-kanji 分 --level N5
     python3 tools/curriculum.py proposals [--json]
     python3 tools/curriculum.py accept add:2183440 kanji-move:日:N4
     python3 tools/curriculum.py reject remove:1291910 --reason "still taught in N5 courses"
@@ -21,6 +22,10 @@ proposals as these very commands, so accepting one is running its line.
 - **move** changes its level.
 - **move-kanji** changes a kanji's JLPT level. pipeline/sync_kanji.py never
   changes it; it only reports where kanji-data disagrees.
+- **add-kanji** teaches a kanji: its facts and drawing the way the kanji sync
+  writes them, and links to every taught word written with it. Those words'
+  difficulty, which counts taught kanji, is rescored on the next
+  pipeline/sync_vocabulary.py.
 - **proposals** lists what the latest syncs propose and nobody has decided
   yet, each with its key (pipeline/proposals.py).
 - **accept** runs the commands above for the proposals with these keys.
@@ -45,6 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import overrides  # noqa: E402
 import proposals  # noqa: E402
 import schema  # noqa: E402
+import sync_kanji  # noqa: E402
 import sync_vocabulary  # noqa: E402
 import vocabulary_rules  # noqa: E402
 from committed_db import Report, sync_on_copy  # noqa: E402
@@ -152,6 +158,27 @@ def move_kanji(db: sqlite3.Connection, characters: list[str], level: str) -> lis
     return done
 
 
+def add_kanji(db: sqlite3.Connection, characters: list[str], level: str) -> list[str]:
+    sources = sync_kanji.read_sources()
+    taught: set[int] = set(vocabulary_rules.kanji_grades(db))
+    done: list[str] = []
+    for character in characters:
+        if ord(character) in taught:
+            sys.exit(f"curriculum: {character} is already taught")
+        if "en" not in getattr(sources.kanjidic2.get(character), "meanings", {}):
+            sys.exit(f"curriculum: {character} is not in KANJIDIC2 with an English meaning")
+        db.execute("INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level) "
+                   "VALUES (?, ?, '', '', '', ?)", (ord(character), character, level))
+        warnings = sync_kanji.write_facts(db, ord(character), character, sources)
+        taught.add(ord(character))
+        words = db.execute("SELECT id, word FROM vocabulary_entries WHERE instr(word, ?) > 0", (character,)).fetchall()
+        for word_id, word in words:
+            sync_vocabulary.link_kanji(db, word_id, word, taught)
+        done.append(f"added {character} at {level}, written in {len(words)} taught words"
+                    + "".join(f"; {w}" for w in warnings))
+    return done
+
+
 def pending() -> proposals.Status:
     with sqlite3.connect(f"file:{schema.DB_PATH}?mode=ro", uri=True) as db:
         return proposals.status(db)
@@ -185,9 +212,9 @@ def chosen(keys: list[str]) -> list:
 
 def accept(keys: list[str]) -> None:
     picked = chosen(keys)
-    no_command = [p.key for p in picked if isinstance(p, proposals.KanjiProposal) and p.action != "move"]
+    no_command = [p.key for p in picked if isinstance(p, proposals.KanjiProposal) and p.action == "remove"]
     if no_command:
-        sys.exit(f"curriculum: adding or removing a kanji has no command yet: {', '.join(no_command)}")
+        sys.exit(f"curriculum: removing a kanji has no command yet: {', '.join(no_command)}")
     for args in proposals.accept_commands(picked):
         print(f"$ tools/curriculum.py {' '.join(args)}", flush=True)
         if subprocess.run([sys.executable, __file__, *args]).returncode:
@@ -224,6 +251,9 @@ def main() -> None:
     kanji_parser = commands.add_parser("move-kanji", help="change kanji's JLPT level")
     kanji_parser.add_argument("characters", nargs="+")
     kanji_parser.add_argument("--level", choices=JLPT, required=True)
+    add_kanji_parser = commands.add_parser("add-kanji", help="teach new kanji")
+    add_kanji_parser.add_argument("characters", nargs="+")
+    add_kanji_parser.add_argument("--level", choices=JLPT, required=True)
     list_parser = commands.add_parser("proposals", help="list the syncs' pending proposals")
     list_parser.add_argument("--json", action="store_true", help="every field, for a script or an agent")
     accept_parser = commands.add_parser("accept", help="accept proposals by key")
@@ -249,8 +279,9 @@ def main() -> None:
         return
 
     def change(db: sqlite3.Connection) -> Report:
-        if args.command == "move-kanji":
-            done = move_kanji(db, args.characters, args.level)
+        if args.command in ("move-kanji", "add-kanji"):
+            change_kanji = move_kanji if args.command == "move-kanji" else add_kanji
+            done = change_kanji(db, args.characters, args.level)
             return Report("Curriculum:\n" + "\n".join(f"  {line}" for line in done))
         candidates: list[dict] = vocabulary_rules.read_candidates(vocabulary_rules.kanji_grades(db))
         by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}

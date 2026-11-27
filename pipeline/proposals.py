@@ -62,7 +62,7 @@ class Proposal:
 @dataclass(frozen=True)
 class KanjiProposal:
     action: str
-    """move, add or remove. Only a move has a command yet."""
+    """move, add or remove. A removal has no command yet."""
     character: str
     reason: str
     level: str | None = None
@@ -80,8 +80,8 @@ class KanjiProposal:
 
     @property
     def command(self) -> str:
-        if self.action == "move":
-            return f"tools/curriculum.py move-kanji {self.character} --level {self.level}"
+        if self.action in ("move", "add"):
+            return f"tools/curriculum.py {self.action}-kanji {self.character} --level {self.level}"
         return f"(no command: {self.action} a kanji by hand)"
 
     def __str__(self) -> str:
@@ -211,10 +211,10 @@ JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
 
 def accept_commands(chosen: list) -> list[list[str]]:
     """The tools/curriculum.py arguments that accept these proposals: one
-    command per action, and per target level for moves. Adding or removing a
+    command per action, and per target level for moves and kanji. Removing a
     kanji has no command and is left out."""
     words = [p for p in chosen if isinstance(p, Proposal)]
-    kanji = [p for p in chosen if isinstance(p, KanjiProposal) and p.action == "move"]
+    kanji = [p for p in chosen if isinstance(p, KanjiProposal)]
     commands: list[list[str]] = []
     adds = [p.jmdict_id for p in words if p.action == "add"]
     if adds:
@@ -225,8 +225,9 @@ def accept_commands(chosen: list) -> list[list[str]]:
     removes = [p.jmdict_id for p in words if p.action == "remove"]
     if removes:
         commands.append(["remove", *removes])
-    for level in JLPT:
-        characters = [p.character for p in kanji if p.level == level]
-        if characters:
-            commands.append(["move-kanji", *characters, "--level", level])
+    for action in ("add", "move"):
+        for level in JLPT:
+            characters = [p.character for p in kanji if p.action == action and p.level == level]
+            if characters:
+                commands.append([f"{action}-kanji", *characters, "--level", level])
     return commands

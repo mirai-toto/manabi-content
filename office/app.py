@@ -478,8 +478,8 @@ def curriculum_decide():
             return redirect(url_for("curriculum", error="A rejection needs a reason."))
         state.reject_proposals(keys, reason)
         return redirect(url_for("curriculum"))
-    if any(key.startswith(("kanji-add:", "kanji-remove:")) for key in keys):
-        return redirect(url_for("curriculum", error="Adding or removing a kanji has no command yet: "
+    if any(key.startswith("kanji-remove:") for key in keys):
+        return redirect(url_for("curriculum", error="Removing a kanji has no command yet: "
                                                     "reject the suggestion, or leave it pending."))
     chosen = [p for p in (proposals.by_key(key) for key in keys) if p]
     commands = [jobs.python("tools/curriculum.py", *args) for args in proposals.accept_commands(chosen)]
