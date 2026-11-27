@@ -35,6 +35,12 @@
     "sha256": "b5df6cd2bc249dd49b8041eb99e38ba9f8dc6b9ea57962a80084b4a315d1a7fc",
     "fetched": "2026-11-25"
   },
+  "tatoeba/jpn_indices": {
+    "version": "2026-11-27",
+    "url": "https://downloads.tatoeba.org/exports/jpn_indices.tar.bz2",
+    "sha256": "bbb7efdb574ef737b49d07cce699029596ba1c2f21fc27abb593da97010b8dd0",
+    "fetched": "2026-11-27"
+  },
   "tatoeba/links": {
     "version": "2026-11-25",
     "url": "https://downloads.tatoeba.org/exports/links.tar.bz2",

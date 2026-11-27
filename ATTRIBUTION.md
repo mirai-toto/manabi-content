@@ -11,7 +11,7 @@ it. A source that is not in this table is not used; the registry in
 | [JMdict, through scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | word definitions in 9 languages, readings, part of speech | CC BY-SA 4.0 | ships to users | yes |
 | [KANJIDIC2](https://www.edrdg.org/kanjidic/kanjidic2.xml.gz) | kanji readings, kanji meanings | CC BY-SA 4.0 | ships to users | yes |
 | [KanjiVG, by Ulrich Apel](https://github.com/KanjiVG/kanjivg) | stroke order drawings | CC BY-SA 3.0 | ships to users | yes |
-| [Tatoeba](https://tatoeba.org/en/downloads) | example sentences, sentence translations | CC BY 2.0 | ships to users | yes |
+| [Tatoeba](https://tatoeba.org/en/downloads) | example sentences, sentence translations, the words in each sentence | CC BY 2.0 | ships to users | yes |
 | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
 | [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
 | [Janome](https://mocobeta.github.io/janome/en/) | which words a sentence contains, the lemma of an inflected form, and the furigana over every kanji | Apache-2.0 | derived output ships, source does not | yes |

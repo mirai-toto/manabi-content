@@ -43,6 +43,7 @@ RETRIEVAL: dict[str, Retrieval] = {
     "kanjidic2/xml_gz": Retrieval("Website file", "EDRDG's latest file, no versions; its Last-Modified date tells if it changed."),
     "tatoeba/sentences": Retrieval("Weekly export", "Tatoeba's latest export, no versions; its Last-Modified date tells if it changed."),
     "tatoeba/links": Retrieval("Weekly export", "Tatoeba's latest export, no versions; its Last-Modified date tells if it changed."),
+    "tatoeba/jpn_indices": Retrieval("Weekly export", "Tatoeba's latest export, no versions; its Last-Modified date tells if it changed."),
     "bccwj/main_goihyo": Retrieval("Website file", "NINJAL's fixed 2011 word list; its Last-Modified date tells if it changed."),
 }
 
