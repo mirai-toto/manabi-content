@@ -62,6 +62,49 @@ Idea: keep both. Since schema 29 a word is keyed on `jmdict_id`, so two rows
 with the same `(word, reading)` no longer collide in review history once the
 app stops falling back to the spelling.
 
+## Planned
+
+### Sense labels beyond vt and vi
+
+A sense's `kind` keeps only `vt` and `vi` from JMdict; every other tag is
+dropped. No reason was recorded: it was the scope when senses were added
+(0322674). Measured over the English senses of the 12,000 words (22,480),
+JMdict tags them with 28 usage tags (`uk` 1,879, `abbr` 508, `on-mim` 258,
+`col` 225, `arch` 216, `hon` 109, `pol` 92, `sl` 64, `hum` 42…), 74 subject
+tags (`comp`, `baseb`, `Buddh`, `math`, `food`…) and 9 dialect tags
+(2026-11-27).
+
+Plan: keep every usage (`misc`), subject (`field`) and dialect tag our words
+use, 111 today, rather than a top N. Part-of-speech tags stay word-level, apart
+from `vt`/`vi`: "Godan verb with ru ending" is grammar, not a label.
+
+1. **Labels and their translations, authored.** `content/sense_labels.json`:
+   code → label in `en`, `fr`, `de`. English starts from JMdict's description,
+   shortened ("colloquial", "honorific", "computing"); fr and de drafted, then
+   reviewed by hand. The app's three languages; other locales fall back to
+   English.
+2. **A check that keeps it complete.** A `tools/check.py` rule fails when a
+   sense uses a code with no label in all three languages, so a sync cannot
+   bring in an untranslated label: the gap is filled before the database is
+   installed.
+3. **Schema (owned by the app, taken with `tools/take_schema.sh`).** Several
+   labels per sense: a `vocabulary_sense_labels (vocabulary_id, locale,
+   position, code)` table, and a `sense_labels (code, locale, label)` table
+   loaded from the authored file, so the app shows what the database gives it
+   and a new code never needs an app change. `kind` goes, `vt`/`vi` becoming
+   two more codes.
+4. **Pipeline.** `vocabulary_rules` keeps the tags; `load_authored.py` loads
+   `sense_labels.json`; overrides accept a sense's `labels` list instead of
+   `kind`.
+5. **App.** Several pills per sense, read from `sense_labels` in the learner's
+   language; the `transitive`/`intransitive` strings go.
+6. **Back office.** The correction form picks labels from `sense_labels`, several
+   per sense, and can add a code with its three translations.
+
+Releases: one content release on the new schema, and the app release that reads
+it, together. Until then the back office only offers `vt` and `vi`, because the
+app shows any other `kind` as "intransitive".
+
 ## Potential improvements
 
 Ideas worth keeping, not planned yet.
