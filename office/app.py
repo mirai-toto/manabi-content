@@ -475,6 +475,17 @@ def word_action(jmdict_id: str, action: str):
     return _start(f"{action.capitalize()} {jmdict_id}", [command, jobs.python("tools/diff.py")])
 
 
+@app.post("/kanji/<character>/move")
+def kanji_move(character: str):
+    level = request.form.get("level", "")
+    if level not in catalog.JLPT:
+        abort(400)
+    return _start(f"Move {character} to {level}", [
+        jobs.python("tools/curriculum.py", "move-kanji", character, "--level", level),
+        jobs.python("tools/diff.py"),
+    ])
+
+
 # The sync that writes a table's source facts back, when its override goes.
 OWNING_SYNC: dict[str, str] = {"kanji": "sync_kanji", "vocabulary": "sync_vocabulary", "sentences": "sync_sentences"}
 

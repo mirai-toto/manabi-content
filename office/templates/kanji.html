@@ -20,7 +20,16 @@
   <div class="card"><div class="label">Code point</div><div class="value small mono">U+{{ '%04X' | format(row.id) }}</div></div>
 </section>
 
-<p><a href="{{ url_for('correction', kind='kanji', key=row.character) }}">Correct a fact</a> · <a href="{{ url_for('table', name='kanjis', col='character', val=row.character) }}">Raw row</a></p>
+<section class="word-actions">
+  <form method="post" action="{{ url_for('kanji_move', character=row.character) }}">
+    <label>Move to
+      <select name="level">{% for l in ('N5', 'N4', 'N3', 'N2', 'N1') if l != row.jlpt_level %}<option>{{ l }}</option>{% endfor %}</select>
+    </label>
+    <button type="submit" class="secondary">Move</button>
+  </form>
+  <a href="{{ url_for('correction', kind='kanji', key=row.character) }}">Correct a fact</a>
+  <a href="{{ url_for('table', name='kanjis', col='character', val=row.character) }}">Raw row</a>
+</section>
 
 {% include "_overrides.html" %}
 

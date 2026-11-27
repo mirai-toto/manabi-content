@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Change the vocabulary curriculum in the committed database.
+"""Change the curriculum in the committed database.
 
 Run from the repo root:
     python3 tools/curriculum.py add 2183440 2873305 [--level 5]
     python3 tools/curriculum.py remove 1291910
     python3 tools/curriculum.py move 1522530 --level 5
+    python3 tools/curriculum.py move-kanji 日 本 --level N4
 
 Words are named by their JMdict id. pipeline/sync_vocabulary.py prints its
 proposals as these very commands, so accepting one is running its line.
@@ -14,6 +15,8 @@ proposals as these very commands, so accepting one is running its line.
   added. It gets example sentences on the next pipeline/sync_sentences.py.
 - **remove** deletes the word with its senses, kanji links and sentences.
 - **move** changes its level.
+- **move-kanji** changes a kanji's JLPT level. pipeline/sync_kanji.py never
+  changes it; it only reports where kanji-data disagrees.
 
 An added or moved word joins the level's last group if it has room, else opens
 a new group after it, so no other word changes group. Coverage is recomputed
@@ -119,8 +122,24 @@ def move(db: sqlite3.Connection, jmdict_ids: list[str], level: int) -> list[str]
     return done
 
 
+JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
+
+
+def move_kanji(db: sqlite3.Connection, characters: list[str], level: str) -> list[str]:
+    done: list[str] = []
+    for character in characters:
+        row = db.execute("SELECT jlpt_level FROM kanjis WHERE character = ?", (character,)).fetchone()
+        if row is None:
+            sys.exit(f"curriculum: {character} is not taught")
+        if row[0] == level:
+            sys.exit(f"curriculum: {character} is already {level}")
+        db.execute("UPDATE kanjis SET jlpt_level = ? WHERE character = ?", (level, character))
+        done.append(f"moved {character}: {row[0]} → {level}")
+    return done
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Change the vocabulary curriculum in db/.")
+    parser = argparse.ArgumentParser(description="Change the curriculum in db/.")
     commands = parser.add_subparsers(dest="command", required=True)
     add_parser = commands.add_parser("add", help="teach new words")
     add_parser.add_argument("jmdict_ids", nargs="+")
@@ -130,9 +149,15 @@ def main() -> None:
     move_parser = commands.add_parser("move", help="change words' level")
     move_parser.add_argument("jmdict_ids", nargs="+")
     move_parser.add_argument("--level", type=int, choices=range(1, 6), required=True)
+    kanji_parser = commands.add_parser("move-kanji", help="change kanji's JLPT level")
+    kanji_parser.add_argument("characters", nargs="+")
+    kanji_parser.add_argument("--level", choices=JLPT, required=True)
     args = parser.parse_args()
 
     def change(db: sqlite3.Connection) -> Report:
+        if args.command == "move-kanji":
+            done = move_kanji(db, args.characters, args.level)
+            return Report("Curriculum:\n" + "\n".join(f"  {line}" for line in done))
         candidates: list[dict] = vocabulary_rules.read_candidates(vocabulary_rules.kanji_grades(db))
         by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
         if args.command == "add":
