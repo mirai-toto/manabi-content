@@ -259,6 +259,8 @@ def _form_senses(form, locale: str) -> list:
     senses: list = []
     for glosses, sense_kind, note in rows:
         glosses, sense_kind, note = glosses.strip(), sense_kind.strip(), note.strip()
+        if sense_kind == "__new__":
+            sense_kind = ""
         if not glosses:
             continue
         extra = {k: v for k, v in (("kind", sense_kind), ("note", note)) if v}
