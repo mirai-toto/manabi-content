@@ -12,7 +12,7 @@
     <a class="brand" href="{{ url_for('overview') }}">学 Content office</a>
     <nav>
       <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
-      <a href="{{ url_for('tables') }}" {% if request.endpoint in ('tables', 'table') %}aria-current="page"{% endif %}>Tables</a>
+      <a href="{{ url_for('tables') }}" {% if request.endpoint in ('tables', 'table', 'schema_diagram') %}aria-current="page"{% endif %}>Tables</a>
       <a href="{{ url_for('curriculum') }}" {% if request.endpoint in ('curriculum', 'levels', 'group') %}aria-current="page"{% endif %}>Curriculum</a>
       <a href="{{ url_for('corrections') }}" {% if request.endpoint in ('corrections', 'correction') %}aria-current="page"{% endif %}>Corrections</a>
       <a href="{{ url_for('sources') }}" {% if request.endpoint == 'sources' %}aria-current="page"{% endif %}>Sources</a>

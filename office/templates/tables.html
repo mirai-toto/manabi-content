@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Tables{% endblock %}
 {% block content %}
-<h1>Tables</h1>
+<h1>Tables <a class="h-link" href="{{ url_for('schema_diagram') }}">Schema diagram →</a></h1>
 <p class="muted">Every table in <code>db/manabi_do_content.db</code>. Descriptions come from <code>docs/02_data_model.md</code> and the comments in <code>schema/content.drift</code>.</p>
 <table>
   <thead><tr><th>Table</th><th class="num">Rows</th><th>What it holds</th></tr></thead>

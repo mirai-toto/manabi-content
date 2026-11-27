@@ -11,7 +11,7 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from office import browse, jmdict, jobs, state, upstream, versions
+from office import browse, jmdict, jobs, schema_graph, state, upstream, versions
 from office.docs import table_docs
 
 app = Flask(__name__)
@@ -121,6 +121,13 @@ def tables() -> str:
     with state.connect() as db:
         listed = state.tables(db)
     return render_template("tables.html", tables=listed, docs=table_docs())
+
+
+@app.get("/schema")
+def schema_diagram() -> str:
+    learner = request.args.get("learner") == "1"
+    return render_template("schema.html", diagram=schema_graph.mermaid(learner), learner=learner,
+                           tables=sorted(t for t in schema_graph.tables() if learner or t not in state.USER_TABLES))
 
 
 @app.get("/tables/<name>")

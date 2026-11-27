@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Schema{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('tables') }}">Tables</a> /</p>
+<h1>Schema diagram</h1>
+<p class="muted">From <code>schema/content.drift</code>. Solid lines are <code>REFERENCES</code> in the schema; dashed lines are joins the code relies on without one.
+  {% if learner %}<a href="{{ url_for('schema_diagram') }}">Hide the learner tables</a>{% else %}<a href="{{ url_for('schema_diagram', learner=1) }}">Show the learner tables</a> (always empty here){% endif %}</p>
+<div class="diagram"><pre class="mermaid" id="diagram">{{ diagram }}</pre></div>
+<p class="muted" id="offline" hidden>The diagram needs the Mermaid script from cdn.jsdelivr.net; it could not load. The text above is the diagram source.</p>
+<p class="muted">Open a table: {% for t in tables %}<a href="{{ url_for('table', name=t) }}"><code>{{ t }}</code></a>{{ ', ' if not loop.last }}{% endfor %}</p>
+<script type="module">
+  try {
+    const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs");
+    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", er: { layoutDirection: "LR" } });
+    await mermaid.run({ nodes: [document.getElementById("diagram")] });
+  } catch (error) {
+    document.getElementById("offline").hidden = false;
+  }
+</script>
+{% endblock %}
