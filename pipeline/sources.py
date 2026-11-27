@@ -205,7 +205,8 @@ SOURCES: list[Source] = [
         key="bccwj",
         name="BCCWJ word frequency lists, NINJAL",
         url="https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html",
-        licence="Credited to NINJAL; see their site for terms",
+        licence="Free for research and education; no redistribution; commercial use by agreement with NINJAL",
+        licence_url="https://clrd.ninjal.ac.jp/bccwj/data-files/frequency-list/BCCWJ_frequencylist_manual_ver1_0.pdf",
         reach=Reach.DERIVED,
         status=Status.ACTIVE,
         provides=[
@@ -217,7 +218,8 @@ SOURCES: list[Source] = [
             "main_goihyo": "https://clrd.ninjal.ac.jp/bccwj/data-files/frequency-list/BCCWJ-main_goihyo.zip",
         },
         credited=True,
-        credit_line="Word frequency derived from the BCCWJ word lists, National Institute for Japanese Language and Linguistics.",
+        credit_line=("Word frequency derived from 『現代日本語書き言葉均衡コーパス』語彙表 ver.1.0 (the BCCWJ word "
+                     "list), National Institute for Japanese Language and Linguistics."),
         note=(
             "The primary frequency signal. JMdict's own bands come from a "
             "newspaper corpus, which under-ranks the words a learner meets "
@@ -231,10 +233,15 @@ SOURCES: list[Source] = [
             "JMdict entries, which account for 77.8% of the corpus by token. "
             "JMdict's "
             "bands cover the rest.\n\n"
-            "Used with credit to NINJAL. What reaches the shipped database "
-            "is the derived difficulty score, each word's level and study "
-            "group, and a share of running Japanese per group of thirty "
-            "words. The word lists themselves stay on the build machine."
+            "Terms, from the word list manual (ver.1.0, 2013, section 6): free "
+            "for research and educational use; the list may not be "
+            "redistributed; commercial use needs NINJAL's agreement; a "
+            "citation names the list and its version; NINJAL holds the "
+            "compilation copyright. What reaches the shipped database is the "
+            "derived difficulty score, each word's level and study group, and "
+            "a share of running Japanese per group of thirty words: no word's "
+            "own rank or count. The word lists themselves stay on the build "
+            "machine (data/ is never committed)."
         ),
     ),
 ]

@@ -201,6 +201,25 @@ recorded where any value came from.
 All eight sources are credited in the app. `gen_attribution.py --check` is
 what keeps that true.
 
+## Licence
+
+Two licences, because the repo holds code and data:
+
+| What | Licence |
+| --- | --- |
+| Code: `pipeline/`, `tools/`, `office/`, `schema/` | MIT (`LICENSE`) |
+| Data: `db/manabi_do_content.db`, `content/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
+The database is built from JMdict and KANJIDIC2 (CC BY-SA 4.0), KanjiVG
+(CC BY-SA 3.0) and Tatoeba (CC BY 2.0), so it carries their share-alike terms:
+reuse it with credit to them (`ATTRIBUTION.md`) and under the same licence.
+`content/` is ours (grammar lessons, kana, sense label texts, corrections), and
+shares that licence so the database stays under one.
+
+The BCCWJ word list is not in this repository and may not be redistributed
+(NINJAL's terms, in `pipeline/sources.py`); only figures derived from it reach
+the database.
+
 ## What the data measures
 
 Every word carries a vocabulary level, 1 to 5, and a study group of thirty.
