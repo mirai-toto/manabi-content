@@ -14,7 +14,7 @@
 <div class="word-list">
   {% for w in words %}
   <a class="word-row" href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">
-    <span class="word-jp jp"><span class="word-text">{{ w.word }}</span>{% if w.reading != w.word %}<span class="word-reading">{{ w.reading }}</span>{% endif %}</span>
+    <span class="word-jp jp word-ruby"><span class="word-text">{{ w.word | furigana(w.reading) }}</span></span>
     <span class="word-meaning">{{ w.meaning | cell }}</span>
     <span class="word-meta">
       {% if w.part_of_speech %}<span class="tag">{{ w.part_of_speech.split(',')[0] }}</span>{% endif %}

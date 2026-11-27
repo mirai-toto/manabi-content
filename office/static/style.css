@@ -270,3 +270,7 @@ h3.minor, h2.minor { font-size: 14px; margin: 18px 0 8px; color: var(--muted); f
 .lessons a { text-decoration: none; }
 .lessons a:hover { text-decoration: underline; }
 .word-meaning { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.word-ruby { font-size: 18px; line-height: 2; }
+.word-ruby a { text-decoration: none; }
+.word-ruby rt { font-size: 10px; color: var(--muted); }
+.kanji-words td { vertical-align: middle; }

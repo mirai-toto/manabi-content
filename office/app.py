@@ -58,6 +58,40 @@ def ruby(text: str | None) -> Markup:
     return Markup("".join(out))
 
 
+KANA_RUN = re.compile(r"[\u3040-\u30ff\u30fc]+")
+
+
+def _hiragana(text: str) -> str:
+    return "".join(chr(ord(c) - 0x60) if "\u30a1" <= c <= "\u30f6" else c for c in text)
+
+
+@app.template_filter("furigana")
+def furigana(word: str, reading: str | None) -> Markup:
+    """A word with its reading as ruby over the kanji only: 食べる over たべる
+    gives 食(た)べる. The kana in the word anchor the split; when they do not
+    match the reading, the whole word gets the whole reading."""
+    if not reading or reading == word or not re.search(r"[^\u3040-\u30ff\u30fc]", word):
+        return Markup(escape(word))
+    parts: list[tuple[str, bool]] = []  # (text, is kana)
+    last = 0
+    for match in KANA_RUN.finditer(word):
+        if match.start() > last:
+            parts.append((word[last:match.start()], False))
+        parts.append((match.group(), True))
+        last = match.end()
+    if last < len(word):
+        parts.append((word[last:], False))
+    pattern = "".join(re.escape(_hiragana(t)) if kana else "(.+?)" for t, kana in parts)
+    found = re.fullmatch(pattern, _hiragana(reading))
+    if not found:
+        return Markup(f"<ruby>{escape(word)}<rt>{escape(reading)}</rt></ruby>")
+    readings = iter(found.groups())
+    return Markup("".join(
+        str(escape(t)) if kana else f"<ruby>{escape(t)}<rt>{escape(next(readings))}</rt></ruby>"
+        for t, kana in parts
+    ))
+
+
 @app.template_filter("lesson_text")
 def lesson_text(text: str | None) -> Markup:
     """Lesson text: furigana as ruby, **bold** and *italic*."""

@@ -42,10 +42,11 @@
   </section>
   <section>
     <h2>Words written with it ({{ words | length }})</h2>
-    <table>
+    <table class="kanji-words">
+      <thead><tr><th>Word</th><th>Meaning</th><th class="num">Level</th></tr></thead>
       <tbody>
         {% for w in words %}
-        <tr><td class="jp"><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">{{ w.word }}</a></td><td class="jp">{{ w.reading }}</td><td>{{ w.meaning | cell }}</td><td class="num">L{{ w.vocabulary_level }}</td></tr>
+        <tr><td class="jp word-ruby"><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">{{ w.word | furigana(w.reading) }}</a></td><td>{{ w.meaning | cell }}</td><td class="num"><a href="{{ url_for('browse_vocabulary', level=w.vocabulary_level) }}">L{{ w.vocabulary_level }}</a></td></tr>
         {% endfor %}
       </tbody>
     </table>
