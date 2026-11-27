@@ -84,6 +84,17 @@ RULES: list[tuple[str, str]] = [
      "SELECT vk.vocabulary_id, vk.kanji_id FROM vocabulary_kanji vk "
      "LEFT JOIN vocabulary_entries v ON v.id = vk.vocabulary_id "
      "LEFT JOIN kanjis k ON k.id = vk.kanji_id WHERE v.id IS NULL OR k.id IS NULL"),
+    # A kanji many taught words are written with but missing from the list is a
+    # gap in the source, not a choice: kanji-data's N levels lost 分, used by 63
+    # words, and nothing noticed. Rare kanji (誰, 頃: up to 10 words) may stay
+    # untaught.
+    ("no kanji written in more than 10 taught words is left untaught",
+     "WITH RECURSIVE chars(id, rest, c) AS ("
+     "SELECT id, word, '' FROM vocabulary_entries "
+     "UNION ALL SELECT id, substr(rest, 2), substr(rest, 1, 1) FROM chars WHERE rest <> '') "
+     "SELECT c, count(DISTINCT id) FROM chars "
+     "WHERE unicode(c) BETWEEN 19968 AND 40959 AND c NOT IN (SELECT character FROM kanjis) "
+     "GROUP BY c HAVING count(DISTINCT id) > 10"),
 
     # Sentences
     ("every sentence illustrates an existing word",

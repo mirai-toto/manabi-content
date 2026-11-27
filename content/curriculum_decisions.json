@@ -29,6 +29,34 @@
       "reason": "An interjection, little teaching value"
     },
     {
+      "key": "kanji-add:吾",
+      "action": "kanji-add",
+      "character": "吾",
+      "word": "吾",
+      "reason": "Name kanji (jinmeiyō), not jōyō: too rare to teach"
+    },
+    {
+      "key": "kanji-add:汀",
+      "action": "kanji-add",
+      "character": "汀",
+      "word": "汀",
+      "reason": "Name kanji (jinmeiyō), not jōyō: too rare to teach"
+    },
+    {
+      "key": "kanji-add:矩",
+      "action": "kanji-add",
+      "character": "矩",
+      "word": "矩",
+      "reason": "Name kanji (jinmeiyō), not jōyō: too rare to teach"
+    },
+    {
+      "key": "kanji-add:醇",
+      "action": "kanji-add",
+      "character": "醇",
+      "word": "醇",
+      "reason": "Name kanji (jinmeiyō), not jōyō: too rare to teach"
+    },
+    {
       "key": "remove:1291910",
       "action": "remove",
       "jmdict_id": "1291910",
