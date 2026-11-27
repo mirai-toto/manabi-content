@@ -146,14 +146,26 @@ its `(word, reading)`, else its spelling (which catches inflections). Words of
 search. Used only to fill empty slots. Candidates are ranked by number of translated languages, then by
 length.
 
-**Not stored:** which other words a sentence contains. Only the target word is
-linked.
+Only the target word is linked here; every taught word a sentence contains is
+in `sentence_words`.
 
 ### `sentence_translations`
 
 `(sentence_id, locale, translation)`, one per language Tatoeba has, among
 `eng fra deu spa ita por rus`. **Locales are 3-letter here**, unlike every other
 table. English is always present.
+
+### `sentence_words`
+
+`(tatoeba_id, position, vocabulary_id, surface)`: the taught words a sentence
+contains, in order, each once, for "Words in this sentence" in the app. Keyed
+on the Tatoeba id, so a sentence that illustrates several words has one list.
+Built by `pipeline/sentence_words.py` at the end of the sentence sync.
+
+| Column | Source | Rule |
+| --- | --- | --- |
+| `vocabulary_id` | Tatoeba `jpn_indices`, else Janome | The index's dictionary word (or its JMdict id when given), matched to a taught word through JMdict's forms; a sentence without a fitting index line is tokenised instead. A kana form reaches only words written in kana. Particles, auxiliaries and the copula are left out. |
+| `surface` | same | The word as the sentence writes it (戻ります for 戻る). |
 
 ## Grammar
 

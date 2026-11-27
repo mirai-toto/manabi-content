@@ -17,6 +17,8 @@ Follows the ownership rules in docs/01_philosophy.md:
 - **Dropped upstream, dropped here**: a sentence Tatoeba deleted, lengthened
   past the limit or left without an English translation is removed, listed in
   the report, and its slot refilled.
+- **The words in each sentence** are worked out again at the end
+  (pipeline/sentence_words.py).
 
 A sentence without a `tatoeba_id` (a database from before schema 30) is
 matched by its exact text, preferring the Tatoeba duplicate whose
@@ -26,6 +28,7 @@ translations are the ones stored.
 import sqlite3
 
 import overrides
+import sentence_words
 import tatoeba
 from committed_db import Report, sync_on_copy
 
@@ -105,11 +108,13 @@ def sync(db: sqlite3.Connection) -> Report:
             added += 1
 
     without: int = sum(1 for have in picked.values() if not have)
+    notes: list[str] = overrides.apply(db, "sentences")
+    notes.append(sentence_words.write_all(db).summary)
     return Report(
         f"Sentences: {refreshed:,} refreshed, {len(warnings):,} dropped, {added:,} added; "
         f"{without:,} words have none",
         warnings,
-        notes=overrides.apply(db, "sentences"),
+        notes=notes,
     )
 
 

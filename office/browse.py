@@ -136,6 +136,11 @@ def sentence(db: sqlite3.Connection, tatoeba_id: int) -> dict | None:
     return {
         "first": rows[0],
         "words": [r["row"] for r in rows],
+        "contains": db.execute(
+            "SELECT v.jmdict_id, v.word, v.reading, v.meaning, sw.surface FROM sentence_words sw "
+            "JOIN vocabulary_entries v ON v.id = sw.vocabulary_id WHERE sw.tatoeba_id = ? ORDER BY sw.position",
+            (tatoeba_id,),
+        ).fetchall(),
         "overrides": overrides_for("sentences", tatoeba_id),
     }
 

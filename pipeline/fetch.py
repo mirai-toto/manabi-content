@@ -10,6 +10,7 @@ Run from the repo root:
     python3 pipeline/fetch.py                     # fetch what is missing, verify everything
     python3 pipeline/fetch.py --upgrade           # take the latest of every source
     python3 pipeline/fetch.py --upgrade tatoeba   # just one source
+    python3 pipeline/fetch.py --upgrade tatoeba/links   # or one of its files
     python3 pipeline/fetch.py --check             # which sources have something newer
 
 A normal run never changes the lock. Taking a newer source is an upgrade:
@@ -112,6 +113,7 @@ DOWNLOADS: dict[str, Download] = {
     "bccwj/main_goihyo": Download(f"{DATA_DIR}/bccwj_goihyo.zip", _unversioned("bccwj", "main_goihyo")),
     "tatoeba/sentences": Download(f"{DATA_DIR}/tatoeba/sentences.tar.bz2", _unversioned("tatoeba", "sentences")),
     "tatoeba/links": Download(f"{DATA_DIR}/tatoeba/links.tar.bz2", _unversioned("tatoeba", "links")),
+    "tatoeba/jpn_indices": Download(f"{DATA_DIR}/tatoeba/jpn_indices.tar.bz2", _unversioned("tatoeba", "jpn_indices")),
     "kanjivg/main_zip": Download(f"{DATA_DIR}/kanjivg-main.zip", _kanjivg_latest),
 }
 """Every cached file. The key is `<source>/<download>` from `sources.py`."""
@@ -181,7 +183,7 @@ def ensure(key: str) -> str:
 def upgrade(sources: set[str]) -> None:
     lock = load_lock()
     for key, download in DOWNLOADS.items():
-        if sources and key.split("/")[0] not in sources:
+        if sources and key.split("/")[0] not in sources and key not in sources:
             continue
         version, url = download.latest()
         _download_to(download, url)
@@ -238,7 +240,7 @@ def main() -> None:
         check()
         return
     if args.upgrade is not None:
-        known = {key.split("/")[0] for key in DOWNLOADS}
+        known = {key.split("/")[0] for key in DOWNLOADS} | set(DOWNLOADS)
         unknown = set(args.upgrade) - known
         if unknown:
             sys.exit(f"fetch: unknown source {', '.join(sorted(unknown))}; known: {', '.join(sorted(known))}")

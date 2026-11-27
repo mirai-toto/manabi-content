@@ -111,6 +111,14 @@ RULES: list[tuple[str, str]] = [
      "SELECT vocabulary_id, tatoeba_id, count(*) FROM sentences GROUP BY 1, 2 HAVING count(*) > 1"),
     ("no word has more than 3 sentences",
      "SELECT vocabulary_id, count(*) FROM sentences GROUP BY 1 HAVING count(*) > 3"),
+    ("every word listed in a sentence is a taught word",
+     "SELECT sw.tatoeba_id, sw.vocabulary_id FROM sentence_words sw "
+     "LEFT JOIN vocabulary_entries v ON v.id = sw.vocabulary_id WHERE v.id IS NULL"),
+    ("every sentence word list belongs to a sentence",
+     "SELECT DISTINCT tatoeba_id FROM sentence_words "
+     "WHERE tatoeba_id NOT IN (SELECT tatoeba_id FROM sentences WHERE tatoeba_id IS NOT NULL)"),
+    ("no sentence lists a word twice",
+     "SELECT tatoeba_id, vocabulary_id, count(*) FROM sentence_words GROUP BY 1, 2 HAVING count(*) > 1"),
 
     # Grammar and kana
     ("every grammar lesson exists in English",

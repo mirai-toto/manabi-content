@@ -127,10 +127,11 @@ SOURCES: list[Source] = [
         licence="CC BY 2.0",
         licence_url="https://creativecommons.org/licenses/by/2.0/",
         reach=Reach.SHIPPED,
-        provides=["example sentences", "sentence translations"],
+        provides=["example sentences", "sentence translations", "the words in each sentence"],
         downloads={
             "sentences": "https://downloads.tatoeba.org/exports/sentences.tar.bz2",
             "links": "https://downloads.tatoeba.org/exports/links.tar.bz2",
+            "jpn_indices": "https://downloads.tatoeba.org/exports/jpn_indices.tar.bz2",
         },
         credited=True,
         credit_line="Example sentences from Tatoeba, CC BY 2.0.",
