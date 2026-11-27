@@ -390,15 +390,19 @@ def _curriculum_commands(keys: list[str]) -> list[list[str]]:
     and per target level for moves."""
     chosen = [p for p in (state.proposal_by_key(key) for key in keys) if p]
     commands: list[list[str]] = []
-    adds = [p.jmdict_id for p in chosen if p.action == "add"]
-    removes = [p.jmdict_id for p in chosen if p.action == "remove"]
+    adds = [p.jmdict_id for p in chosen if p.action == "add" and hasattr(p, "jmdict_id")]
+    removes = [p.jmdict_id for p in chosen if p.action == "remove" and hasattr(p, "jmdict_id")]
     if adds:
         commands.append(jobs.python("tools/curriculum.py", "add", *adds))
-    for level in sorted({p.level for p in chosen if p.action == "move"}):
-        ids = [p.jmdict_id for p in chosen if p.action == "move" and p.level == level]
+    for level in sorted({p.level for p in chosen if p.action == "move" and hasattr(p, "jmdict_id")}):
+        ids = [p.jmdict_id for p in chosen if p.action == "move" and p.level == level and hasattr(p, "jmdict_id")]
         commands.append(jobs.python("tools/curriculum.py", "move", *ids, "--level", str(level)))
     if removes:
         commands.append(jobs.python("tools/curriculum.py", "remove", *removes))
+    for level in catalog.JLPT:
+        characters = [p.character for p in chosen if p.action == "move" and p.level == level and hasattr(p, "character")]
+        if characters:
+            commands.append(jobs.python("tools/curriculum.py", "move-kanji", *characters, "--level", level))
     return commands
 
 
@@ -413,6 +417,9 @@ def curriculum_decide():
             return redirect(url_for("curriculum", error="A rejection needs a reason."))
         state.reject_proposals(keys, reason)
         return redirect(url_for("curriculum"))
+    if any(key.startswith(("kanji-add:", "kanji-remove:")) for key in keys):
+        return redirect(url_for("curriculum", error="Adding or removing a kanji has no command yet: "
+                                                    "reject the suggestion, or leave it pending."))
     commands = _curriculum_commands(keys)
     return _start(f"Accept {len(keys)} curriculum proposal{'s' if len(keys) > 1 else ''}",
                   commands + [jobs.python("tools/diff.py")])

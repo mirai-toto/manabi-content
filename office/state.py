@@ -147,7 +147,10 @@ def git_state() -> GitState:
 @dataclass(frozen=True)
 class Proposals:
     pending: list
-    """Proposals neither rejected nor already applied, add first."""
+    """Word proposals neither rejected nor already applied, add first."""
+    kanji: list
+    """Kanji proposals neither rejected nor already applied."""
+    kanji_at: float | None
     rejected: list[dict]
     """Rejection entries from content/curriculum_decisions.json."""
     applied: int
@@ -172,11 +175,28 @@ def curriculum_proposals(db: sqlite3.Connection) -> Proposals:
         (p for p in found if p.key not in rejected and not applied(p)),
         key=lambda p: (order[p.action], p.level or 0, p.word),
     )
-    return Proposals(pending, list(rejected.values()), sum(1 for p in found if applied(p)), at)
+
+    kanji_found, kanji_at = proposals.load("kanji")
+    jlpt: dict[str, str] = dict(db.execute("SELECT character, jlpt_level FROM kanjis"))
+
+    def kanji_applied(p) -> bool:
+        if p.action == "add":
+            return p.character in jlpt
+        if p.action == "remove":
+            return p.character not in jlpt
+        return jlpt.get(p.character) == p.level
+
+    kanji = sorted(
+        (p for p in kanji_found if p.key not in rejected and not kanji_applied(p)),
+        key=lambda p: (order[p.action], p.level or "", p.character),
+    )
+    return Proposals(pending, kanji, kanji_at, list(rejected.values()),
+                     sum(1 for p in found if applied(p)) + sum(1 for p in kanji_found if kanji_applied(p)), at)
 
 
 def proposal_by_key(key: str):
-    return next((p for p in proposals.load("vocabulary")[0] if p.key == key), None)
+    kind = "kanji" if key.startswith("kanji-") else "vocabulary"
+    return next((p for p in proposals.load(kind)[0] if p.key == key), None)
 
 
 def reject_proposals(keys: list[str], reason: str) -> None:

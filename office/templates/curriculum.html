@@ -9,21 +9,25 @@
     <li><span class="tag action-remove">remove</span> the app teaches it, the rules would not</li>
     <li><span class="tag action-move">move</span> the rules would put it in another level</li>
   </ul>
+  <p>The kanji sync does the same for JLPT levels: it compares ours with kanji-data's, and suggests <span class="tag action-move">move</span> when they differ (or add and remove when kanji-data gains or drops a kanji).</p>
   <p>Nothing changes until you accept. A rejection is kept with its reason, so the next sync does not ask again.</p>
   <p class="muted">Not suggestions: meanings, readings, translations and furigana are facts the sync updates on its own. Fix a wrong one in <a href="{{ url_for('corrections') }}">Corrections</a>.</p>
 </div>
 <p class="muted">
-  {% if p.at %}Suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
+  {% if p.at %}Word suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No word suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
+  {% if p.kanji_at %}Kanji suggestions from the kanji sync {{ p.kanji_at | ago }}.{% else %}No kanji suggestions yet: run a kanji sync.{% endif %}
   {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
   <a href="{{ url_for('levels') }}">Levels and groups →</a>
 </p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
-<h2>Pending ({{ p.pending | length }})</h2>
-{% if p.pending %}
+<h2>Pending ({{ p.pending | length + p.kanji | length }})</h2>
+{% if p.pending or p.kanji %}
 <form method="post" action="{{ url_for('curriculum_decide') }}" class="decide">
+  {% if p.pending %}
+  <h3 class="minor">Words ({{ p.pending | length }})</h3>
   <table>
-    <thead><tr><th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('.decide input[name=key]').forEach(c => c.checked = this.checked)"></th><th>Action</th><th>Word</th><th>Meaning</th><th>Why</th></tr></thead>
+    <thead><tr><th><input type="checkbox" aria-label="Select all words" onclick="document.querySelectorAll('.decide input[name=key]').forEach(c => c.checked = this.checked)"></th><th>Action</th><th>Word</th><th>Meaning</th><th>Why</th></tr></thead>
     <tbody>
       {% for x in p.pending %}
       <tr>
@@ -36,6 +40,24 @@
       {% endfor %}
     </tbody>
   </table>
+  {% endif %}
+  {% if p.kanji %}
+  <h3 class="minor">Kanji levels ({{ p.kanji | length }})</h3>
+  <table>
+    <thead><tr><th></th><th>Action</th><th>Kanji</th><th>Meaning</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for x in p.kanji %}
+      <tr>
+        <td><input type="checkbox" name="key" value="{{ x.key }}" aria-label="Select {{ x.character }}"></td>
+        <td><span class="tag action-{{ x.action }}">{{ x.action }}{% if x.level %} → {{ x.level }}{% endif %}</span></td>
+        <td class="jp">{% if x.action == 'add' %}{{ x.character }}{% else %}<a href="{{ url_for('kanji', character=x.character) }}">{{ x.character }}</a>{% endif %}</td>
+        <td class="desc">{{ x.meaning }}</td>
+        <td class="desc">{{ x.reason }}{% if x.action != 'move' %} <span class="muted">(no command yet: reject or leave it)</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
   <div class="actions">
     <button type="submit" name="decision" value="accept">Accept selected</button>
     <input type="text" name="reason" placeholder="Reason, needed to reject" size="40">
@@ -86,7 +108,8 @@
   <tbody>
     {% for r in p.rejected %}
     <tr>
-      <td><span class="tag action-{{ r.action }}">{{ r.action }}{% if r.level %} → L{{ r.level }}{% endif %}</span></td>
+      {% set act = r.action.replace('kanji-', '') %}
+      <td><span class="tag action-{{ act }}">{{ act }}{% if r.level %} → {{ r.level if r.level is string else 'L' ~ r.level }}{% endif %}</span></td>
       <td class="jp">{{ r.word }}</td>
       <td class="desc">{{ r.reason }}</td>
       <td><form method="post" action="{{ url_for('curriculum_unreject') }}"><input type="hidden" name="key" value="{{ r.key }}"><button type="submit" class="secondary small">Undo</button></form></td>

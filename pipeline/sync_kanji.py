@@ -25,6 +25,8 @@ from dataclasses import dataclass
 
 import fetch
 import overrides
+import proposals
+from proposals import KanjiProposal
 from committed_db import Report, sync_on_copy
 
 # kanji-data's `jlpt_new`: 5 is N5, 1 is N1.
@@ -96,7 +98,7 @@ def sync(db: sqlite3.Connection) -> Report:
         "SELECT id, character, jlpt_level FROM kanjis ORDER BY id"
     ).fetchall()
     warnings: list[str] = []
-    proposals: list[str] = []
+    found: list[KanjiProposal] = []
 
     for kanji_id, character, jlpt_level in rows:
         facts = kanjidic2.get(character)
@@ -122,17 +124,28 @@ def sync(db: sqlite3.Connection) -> Report:
         else:
             warnings.append(f"{character}: no KanjiVG drawing, the old one is kept")
 
+        meaning = facts.meanings["en"] if facts and "en" in facts.meanings else ""
         source_level = levels.get(character)
         if source_level is None:
-            proposals.append(f"{character}: kanji-data no longer lists it (we have {jlpt_level})")
+            found.append(KanjiProposal("remove", character, f"kanji-data no longer lists it (we have {jlpt_level})",
+                                       current_level=jlpt_level, meaning=meaning))
         elif source_level != jlpt_level:
-            proposals.append(f"{character}: kanji-data says {source_level}, we have {jlpt_level}")
+            found.append(KanjiProposal("move", character, f"kanji-data says {source_level}, we have {jlpt_level}",
+                                       source_level, jlpt_level, meaning))
 
     ours = {character for _, character, _ in rows}
     for character in sorted(levels.keys() - ours):
-        proposals.append(f"{character}: kanji-data lists it as {levels[character]}, we do not teach it")
+        found.append(KanjiProposal("add", character, f"kanji-data lists it as {levels[character]}, we do not teach it",
+                                   levels[character], meaning=kanjidic2[character].meanings.get("en", "")
+                                   if character in kanjidic2 else ""))
 
-    return Report(f"Kanji: facts updated for {len(rows):,}", warnings, proposals, overrides.apply(db, "kanji"))
+    notes: list[str] = overrides.apply(db, "kanji")
+    rejected = proposals.rejections()
+    shown = [p for p in found if p.key not in rejected]
+    proposals.save("kanji", found)
+    if len(shown) < len(found):
+        notes.append(f"{len(found) - len(shown)} proposals hidden: rejected in {proposals.DECISIONS_PATH}")
+    return Report(f"Kanji: facts updated for {len(rows):,}", warnings, [str(p) for p in shown], notes)
 
 
 def main() -> None:
