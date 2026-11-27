@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Tables{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<h1>Raw tables <a class="h-link" href="{{ url_for('tables') }}">Schema →</a></h1>
+<p class="muted">Open a table to search, filter and sort its rows, and go from a row to its word, kanji or sentence. Every table in <code>db/manabi_do_content.db</code>. Descriptions come from <code>docs/02_data_model.md</code> and the comments in <code>schema/content.drift</code>.</p>
+<table>
+  <thead><tr><th>Table</th><th class="num">Rows</th><th>What it holds</th></tr></thead>
+  <tbody>
+    {% for t in tables %}
+    {% set doc = docs.get(t.name) %}
+    <tr>
+      <td><a href="{{ url_for('table', name=t.name) }}"><code>{{ t.name }}</code></a></td>
+      <td class="num">{{ '{:,}'.format(t.rows) }}</td>
+      <td class="desc">{% if t.user %}<span class="muted">Learner data, filled on the device; always empty here.</span> {% endif %}{{ ((doc.model or doc.schema) if doc else '') | code }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

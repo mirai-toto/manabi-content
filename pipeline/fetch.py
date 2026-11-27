@@ -10,6 +10,7 @@ Run from the repo root:
     python3 pipeline/fetch.py                     # fetch what is missing, verify everything
     python3 pipeline/fetch.py --upgrade           # take the latest of every source
     python3 pipeline/fetch.py --upgrade tatoeba   # just one source
+    python3 pipeline/fetch.py --check             # which sources have something newer
 
 A normal run never changes the lock. Taking a newer source is an upgrade:
 deliberate, and visible as a diff of `sources.lock`.
@@ -195,6 +196,29 @@ def upgrade(sources: set[str]) -> None:
     save_lock(lock)
 
 
+def check() -> None:
+    """Print each source's pin beside what upstream has now (pipeline/upstream.py)."""
+    import upstream  # it imports this module, so not at the top
+
+    lock = load_lock()
+    results = upstream.check().results
+    width = max(len(key) for key in results)
+
+    def short(text: str) -> str:
+        return text if len(text) <= 22 else text[:21] + "…"
+
+    for key, result in results.items():
+        pinned = short(lock[key].get("version") or lock[key].get("fetched", ""))
+        if result.newer is None:
+            verdict = f"check failed: {result.error}" if result.error else "nothing cached to compare"
+        else:
+            verdict = f"newer: {short(result.latest)}" if result.newer else f"up to date ({short(result.latest)})"
+        print(f"  {key:<{width}}  pinned {pinned:<22}  {verdict}")
+    newer = sorted({key.split('/')[0] for key, result in results.items() if result.newer})
+    if newer:
+        print(f"Upgrade with: python3 pipeline/fetch.py --upgrade {' '.join(newer)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Download and verify the pinned sources.")
     parser.add_argument(
@@ -203,8 +227,16 @@ def main() -> None:
         metavar="SOURCE",
         help="take the latest version of these sources (all when none given) and rewrite the lock",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="say which sources have something newer than their pin, without changing anything",
+    )
     args = parser.parse_args()
 
+    if args.check:
+        check()
+        return
     if args.upgrade is not None:
         known = {key.split("/")[0] for key in DOWNLOADS}
         unknown = set(args.upgrade) - known

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Kanji {{ level }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<div class="page-head">
+  <h1>Kanji</h1>
+  <nav class="seg" aria-label="JLPT level">
+    {% for l, n in levels.items() %}<a href="{{ url_for('browse_kanji', level=l) }}" {% if l == level %}aria-current="page"{% endif %}>{{ l }} <span>{{ n }}</span></a>{% endfor %}
+  </nav>
+</div>
+<p class="muted">{{ levels[level] }} kanji in {{ groups | length }} groups of 20, in the app's order. Hover for the readings.</p>
+{% for g in groups %}
+<section class="kgroup">
+  <h2 class="minor">Group {{ loop.index }} <span class="muted">· {{ g | length }}</span></h2>
+  <div class="tiles">
+    {% for k in g %}
+    <a class="tile" href="{{ url_for('kanji', character=k.character) }}" title="音 {{ k.on_reading or '—' }} · 訓 {{ k.kun_reading or '—' }}">
+      <span class="tile-char jp">{{ k.character }}</span>
+      <span class="tile-sub">{{ k.meaning.split(',')[0] }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

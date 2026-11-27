@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ row.title }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_grammar', level=row.level) }}">{{ names.get(row.level, row.level) }}</a> / {{ row.theme_name }} / {{ row.chapter }}</p>
+<div class="page-head">
+  <h1>{{ row.title }}</h1>
+  <nav class="seg" aria-label="Language">
+    {% for l in locales %}<a href="{{ url_for('browse_lesson', path=row.path, locale=l) }}" {% if l == locale %}aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}
+  </nav>
+</div>
+<p class="muted"><code>{{ row.path }}</code> · from <code>content/grammar/{{ row.path }}.{{ locale }}.json</code></p>
+
+{% macro table_block(b) %}
+<table class="lesson-table">
+  <thead><tr>{% for c in b.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in b.rows %}<tr>{% for c in b.columns %}<td class="{{ 'jp' if c in ('japanese', 'part', 'kana') }}">{{ r.get(c, '') | lesson_text }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+{% endmacro %}
+
+<article class="lesson">
+{% for b in blocks %}
+  {% if b.type == 'text' %}<p>{{ b.content | lesson_text }}</p>
+  {% elif b.type == 'section_title' %}<h2>{{ b.content | lesson_text }}</h2>
+  {% elif b.type == 'note' %}<aside class="lesson-note">{{ b.content | lesson_text }}</aside>
+  {% elif b.type == 'pattern' %}<div class="lesson-pattern jp">{% for line in b.lines %}<div>{{ line | lesson_text }}</div>{% endfor %}</div>
+  {% elif b.type == 'list' %}
+    {% if b.style == 'numbered' %}<ol>{% else %}<ul>{% endif %}{% for i in b['items'] %}<li>{{ i | lesson_text }}</li>{% endfor %}{% if b.style == 'numbered' %}</ol>{% else %}</ul>{% endif %}
+  {% elif b.type in ('example_table', 'vocabulary_table') %}{{ table_block(b) }}
+  {% elif b.type == 'conjugation_table' %}
+    <h3 class="minor jp">{{ b.label | lesson_text }}</h3>
+    {{ table_block({'columns': ['form', 'japanese', 'romaji', 'english'], 'rows': b.rows}) }}
+  {% elif b.type == 'comparison' %}
+    <div class="lesson-compare">
+      {% for side in (b.left, b.right) %}
+      <div class="card"><strong>{{ side.label }}</strong><p class="muted">{{ side.description | lesson_text }}</p>
+        <div class="jp">{{ side.example_jp | lesson_text }}</div><div class="muted">{{ side.example_en }}</div></div>
+      {% endfor %}
+    </div>
+  {% elif b.type == 'transform_cards' %}
+    <div class="lesson-compare">
+      {% for g in b.groups %}
+      <div class="card"><strong>{{ g.label }}</strong> {% if g.tag %}<span class="tag">{{ g.tag }}</span>{% endif %}
+        <p class="muted">{{ g.rule | lesson_text }}</p>
+        <ul class="transform">{% for r in g.rows %}<li class="jp">{{ r.base }} → <strong>{{ r.result }}</strong> <span class="muted">{{ r.romaji }} · {{ r.english }}</span></li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <details><summary>Block <code>{{ b.type }}</code>, not rendered here</summary><pre class="log">{{ b | tojson(indent=2) }}</pre></details>
+  {% endif %}
+{% endfor %}
+</article>
+
+{% if exercises %}
+<h2>Exercises ({{ exercises | length }})</h2>
+<ol class="exercises">
+  {% for e in exercises %}
+  <li><span class="tag">{{ e.type }}</span>
+    <span class="jp">{{ (e.sentence or e.front or e.prompt or '') | lesson_text }}</span>
+    <details><summary>Data</summary><pre class="log">{{ e | tojson(indent=2) }}</pre></details></li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+<nav class="pager">
+  {% if previous %}<a href="{{ url_for('browse_lesson', path=previous, locale=locale) }}">← Previous lesson</a>{% endif %}
+  {% if next %}<a href="{{ url_for('browse_lesson', path=next, locale=locale) }}">Next lesson →</a>{% endif %}
+</nav>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% block content %}
+<h1>Jobs</h1>
+<p class="muted">Since the office started. One job runs at a time.</p>
+{% if jobs %}
+<table>
+  <thead><tr><th>#</th><th>Job</th><th>Status</th><th class="num">Time</th></tr></thead>
+  <tbody>
+    {% for j in jobs %}
+    <tr><td>{{ j.id }}</td><td><a href="{{ url_for('job', job_id=j.id) }}">{{ j.title }}</a></td><td><span class="status {{ j.status }}">{{ j.status }}</span></td><td class="num">{{ j.seconds }} s</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No job yet. Start one from <a href="{{ url_for('sources') }}">Sources</a>.</p>{% endif %}
+{% endblock %}

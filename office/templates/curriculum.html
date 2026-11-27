@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Curriculum{% endblock %}
+{% block content %}
+<h1>Curriculum</h1>
+<div class="explain">
+  <p><strong>Suggestions</strong> come from the vocabulary sync (JMdict, KANJIDIC2 or BCCWJ on <a href="{{ url_for('sources') }}">Sources</a>). It compares the 12,000 words the rules would teach with the words the app teaches:</p>
+  <ul>
+    <li><span class="tag action-add">add</span> the rules would teach it, the app does not</li>
+    <li><span class="tag action-remove">remove</span> the app teaches it, the rules would not</li>
+    <li><span class="tag action-move">move</span> the rules would put it in another level</li>
+  </ul>
+  <p>The kanji sync does the same for JLPT levels: it compares ours with kanji-data's, and suggests <span class="tag action-move">move</span> when they differ (or add and remove when kanji-data gains or drops a kanji).</p>
+  <p>Nothing changes until you accept. A rejection is kept with its reason, so the next sync does not ask again.</p>
+  <p class="muted">Not suggestions: meanings, readings, translations and furigana are facts the sync updates on its own. Fix a wrong one in <a href="{{ url_for('corrections') }}">Corrections</a>.</p>
+</div>
+<p class="muted">
+  {% if p.at %}Word suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No word suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
+  {% if p.kanji_at %}Kanji suggestions from the kanji sync {{ p.kanji_at | ago }}.{% else %}No kanji suggestions yet: run a kanji sync.{% endif %}
+  {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
+  <a href="{{ url_for('levels') }}">Levels and groups →</a>
+</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<h2>Pending ({{ p.pending | length + p.kanji | length }})</h2>
+{% if p.pending or p.kanji %}
+<form method="post" action="{{ url_for('curriculum_decide') }}" class="decide">
+  {% if p.pending %}
+  <h3 class="minor">Words ({{ p.pending | length }})</h3>
+  <table>
+    <thead><tr><th><input type="checkbox" aria-label="Select all words" onclick="document.querySelectorAll('.decide input[name=key]').forEach(c => c.checked = this.checked)"></th><th>Action</th><th>Word</th><th>Meaning</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for x in p.pending %}
+      <tr>
+        <td><input type="checkbox" name="key" value="{{ x.key }}" aria-label="Select {{ x.word }}"></td>
+        <td><span class="tag action-{{ x.action }}">{{ x.action }}{% if x.action != 'remove' %} → L{{ x.level }}{% endif %}</span></td>
+        <td class="jp">{% if x.action == 'add' %}{{ x.word }} <a class="muted" href="https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q={{ x.jmdict_id }}">JMdict</a>{% else %}<a href="{{ url_for('word', jmdict_id=x.jmdict_id) }}">{{ x.word }}</a>{% endif %}</td>
+        <td class="desc">{{ x.meaning }}</td>
+        <td class="desc">{{ x.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if p.kanji %}
+  <h3 class="minor">Kanji levels ({{ p.kanji | length }})</h3>
+  <table>
+    <thead><tr><th></th><th>Action</th><th>Kanji</th><th>Meaning</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for x in p.kanji %}
+      <tr>
+        <td><input type="checkbox" name="key" value="{{ x.key }}" aria-label="Select {{ x.character }}"></td>
+        <td><span class="tag action-{{ x.action }}">{{ x.action }}{% if x.level %} → {{ x.level }}{% endif %}</span></td>
+        <td class="jp">{% if x.action == 'add' %}{{ x.character }}{% else %}<a href="{{ url_for('kanji', character=x.character) }}">{{ x.character }}</a>{% endif %}</td>
+        <td class="desc">{{ x.meaning }}</td>
+        <td class="desc">{{ x.reason }}{% if x.action == 'remove' %} <span class="muted">(no command yet: reject or leave it)</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="actions">
+    <button type="submit" name="decision" value="accept">Accept selected</button>
+    <input type="text" name="reason" placeholder="Reason, needed to reject" size="40">
+    <button type="submit" name="decision" value="reject" class="secondary">Reject selected</button>
+  </div>
+  <p class="muted">Added words get example sentences on the next Tatoeba sync (Sources).</p>
+</form>
+{% else %}<p class="muted">Nothing to decide.</p>{% endif %}
+
+<h2 id="add">Add a word</h2>
+<form method="get" action="{{ url_for('curriculum') }}#add" class="actions">
+  <input type="search" name="find" value="{{ find }}" placeholder="Search JMdict: 推し, おし or support" size="34" aria-label="Search JMdict">
+  <button type="submit" class="secondary">Search</button>
+</form>
+<p class="muted">For a word the sync did not suggest. Searches the pinned JMdict by spelling, reading or English meaning. Only common entries can be added.</p>
+{% if find %}
+{% if results %}
+<form method="post" action="{{ url_for('curriculum_add') }}">
+  <input type="hidden" name="find" value="{{ find }}">
+  <table>
+    <thead><tr><th></th><th>Word</th><th>Reading</th><th>Meaning</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for e in results %}
+      {% set where = taught.get(e.jmdict_id) %}
+      <tr>
+        <td>{% if e.common and not where %}<input type="checkbox" name="jmdict_id" value="{{ e.jmdict_id }}" aria-label="Add {{ (e.kanji or e.kana)[0] }}">{% endif %}</td>
+        <td class="jp">{{ (e.kanji or e.kana)[0] }}{% if e.kanji | length > 1 %} <span class="muted">{{ e.kanji[1:] | join('、') }}</span>{% endif %}</td>
+        <td class="jp">{{ e.kana | join('、') }}</td>
+        <td class="desc">{{ e.gloss }} <a class="muted" href="https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q={{ e.jmdict_id }}">{{ e.jmdict_id }}</a></td>
+        <td>{% if where %}<a href="{{ url_for('word', jmdict_id=e.jmdict_id) }}">taught, L{{ where[0] }}·{{ where[1] }}</a>{% elif not e.common %}<span class="muted">not common</span>{% else %}<span class="good-text">can add</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="actions">
+    <select name="level" aria-label="Level"><option value="">Rules' level</option>{% for l in range(1, 6) %}<option value="{{ l }}">Level {{ l }}</option>{% endfor %}</select>
+    <button type="submit">Add selected</button>
+  </div>
+  <p class="muted">A word joins its level's last group. It gets example sentences on the next Tatoeba sync.</p>
+</form>
+{% else %}<p class="muted">No JMdict entry matches “{{ find }}”.</p>{% endif %}
+{% endif %}
+
+<h2>Rejected ({{ p.rejected | length }})</h2>
+{% if p.rejected %}
+<table>
+  <thead><tr><th>Action</th><th>Word</th><th>Reason</th><th></th></tr></thead>
+  <tbody>
+    {% for r in p.rejected %}
+    <tr>
+      {% set act = r.action.replace('kanji-', '') %}
+      <td><span class="tag action-{{ act }}">{{ act }}{% if r.level %} → {{ r.level if r.level is string else 'L' ~ r.level }}{% endif %}</span></td>
+      <td class="jp">{{ r.word }}</td>
+      <td class="desc">{{ r.reason }}</td>
+      <td><form method="post" action="{{ url_for('curriculum_unreject') }}"><input type="hidden" name="key" value="{{ r.key }}"><button type="submit" class="secondary small">Undo</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">None.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% import "_edit.html" as edit with context %}
+{% block title %}{{ row.character }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+{% set page_url = url_for('kanji', character=row.character) %}
+{% macro reading_chip(reading) -%}
+{%- set stem, dot, rest = reading.partition('.') -%}
+<span class="chip">{{ stem }}{% if rest %}<span class="okurigana">{{ rest }}</span>{% endif %}</span>
+{%- endmacro %}
+<p class="crumbs"><a href="{{ url_for('browse_kanji') }}">Kanji</a> / {% if row.jlpt_level %}<a href="{{ url_for('browse_kanji', level=row.jlpt_level) }}">{{ row.jlpt_level }}</a> / {% endif %}{{ row.character }}{% if editing %} / <strong>Editing</strong>{% endif %}</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{% if editing %}<form method="post" action="{{ url_for('correction', kind='kanji', key=row.character) }}" class="edit-form" {% if existing %}data-existing{% endif %}>{% endif %}
+<section class="detail-head">
+  <div class="glyphs">
+    <div class="glyph jp">{{ row.character }}</div>
+    {% if row.svg %}<figure class="strokes">{{ row.svg | svg }}<figcaption>{{ row.svg.count('<path') }} strokes</figcaption></figure>{% endif %}
+  </div>
+  <div class="detail-main">
+    {% if editing %}
+      {{ edit.field('meaning', 'Meaning', values.meaning, current.meaning, big=True) }}
+      {{ edit.chips('on_reading', 'On readings', values.on_reading, current.on_reading) }}
+      {{ edit.chips('kun_reading', 'Kun readings', values.kun_reading, current.kun_reading) }}
+      <p class="muted">Okurigana after a dot: <span class="jp">い.く</span> reads as <span class="jp">{{ reading_chip('い.く') }}</span>.</p>
+    {% else %}
+      <div class="title-row">
+        <h1 class="detail-title">{{ row.meaning }}</h1>
+        <div class="detail-actions">
+          <a class="button ghost" href="{{ url_for('table', name='kanjis', col='character', val=row.character) }}">Raw row</a>
+          <a class="button" href="{{ page_url }}?edit=1">Edit</a>
+        </div>
+      </div>
+      <dl class="readings jp">
+        <dt>On</dt><dd>{% for r in (row.on_reading or '').split('、') if r %}{{ reading_chip(r) }}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+        <dt>Kun</dt><dd>{% for r in (row.kun_reading or '').split('、') if r %}{{ reading_chip(r) }}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      </dl>
+    {% endif %}
+
+    <dl class="facts {{ 'read-only' if editing }}">
+      <div>
+        <dt>JLPT</dt>
+        <dd>
+          {% if editing %}{{ row.jlpt_level or '—' }}{% else %}
+          <form method="post" action="{{ url_for('kanji_move', character=row.character) }}">
+            <select name="level" class="fact-select" aria-label="JLPT level" data-autosubmit data-confirm="Move {{ row.character }} to {level}?">
+              {% for l in ('N5', 'N4', 'N3', 'N2', 'N1') %}<option {% if l == row.jlpt_level %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+          </form>
+          {% endif %}
+        </dd>
+      </div>
+      <div><dt>School grade</dt><dd>{{ row.grade if row.grade is not none else '—' }}</dd></div>
+      <div><dt>Newspaper rank</dt><dd>{{ row.freq if row.freq is not none else '—' }}</dd></div>
+      {% if editing %}
+      <div class="fact-note">Not corrected here: the level moves from the page itself, the rest comes from KANJIDIC2.</div>
+      {% else %}
+      <div><dt>Code point</dt><dd class="mono">U+{{ '%04X' | format(row.id) }}</dd></div>
+      {% endif %}
+    </dl>
+  </div>
+</section>
+
+{% if not editing %}{{ edit.corrections_banner(overrides, page_url ~ '?edit=1', 'kanji', row.character) }}{% endif %}
+
+<div class="detail-columns">
+  <section>
+    <h2>Meanings by language</h2>
+    {% if editing %}
+    <div class="lang-rows">
+      {% for locale, text in values.translations.items() %}
+      <div class="field lang-row" data-name="{{ locale | language }} meaning">
+        <label class="field-label" for="t_{{ locale }}">{{ locale | language }}{% if existing and locale in existing.get('translations', {}) %} <span class="tag warn">corrected</span>{% endif %}</label>
+        <input type="text" id="t_{{ locale }}" name="translations_{{ locale }}" value="{{ text }}" data-was="{{ current.translations[locale] }}">
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <dl class="lang-rows">
+      {% for t in translations %}
+      <div class="lang-row"><dt>{{ t.locale | language }}</dt><dd>{{ t.meaning }}{% if overrides and t.locale in overrides[0].get('translations', {}) %} <span class="tag warn">corrected</span>{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </section>
+
+  {% if not editing %}
+  <section class="wide">
+    {% set levels = words | map(attribute='vocabulary_level') | unique | list %}
+    <div class="section-head">
+      <h2>Words written with it <span class="muted-count">{{ words | length }}</span></h2>
+      {% if levels | length > 1 %}
+      <div class="pill-tabs" role="tablist" aria-label="Vocabulary level" data-filter="kanji-words">
+        <button type="button" role="tab" data-value="" aria-selected="false">All</button>
+        {% for l in levels %}<button type="button" role="tab" data-value="{{ l }}" aria-selected="{{ 'true' if loop.first else 'false' }}">L{{ l }} · {{ words | selectattr('vocabulary_level', 'equalto', l) | list | length }}</button>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <ul class="word-lines" id="kanji-words">
+      {% for w in words %}
+      <li data-value="{{ w.vocabulary_level }}"><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">
+        <span class="jp word-ruby">{{ w.word | furigana(w.reading) }}</span>
+        <span class="word-line-meaning">{{ w.meaning }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+
+{% if editing %}
+{{ edit.edit_bar(page_url, values.reason if 'reason' in values else existing.reason if existing else '') }}
+</form>
+{% endif %}
+<script src="{{ url_for('static', filename='detail.js') }}"></script>
+{% endblock %}

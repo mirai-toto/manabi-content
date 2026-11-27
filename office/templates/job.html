@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('job_list') }}">Jobs</a> /</p>
+<h1>{{ job.title }}</h1>
+<p><span id="status" class="status {{ job.status }}">{{ job.status }}</span> <span id="seconds" class="muted">{{ job.seconds }} s</span></p>
+<pre id="log" class="log">{{ job.lines | join('\n') }}</pre>
+<p id="done" class="muted" {% if job.status == 'running' %}hidden{% endif %}>
+  Review the result on the <a href="{{ url_for('overview') }}">overview</a>; the diff report is at the end of the log.
+</p>
+<script>
+(() => {
+  const log = document.getElementById("log");
+  const statusEl = document.getElementById("status");
+  const secondsEl = document.getElementById("seconds");
+  let lines = log.textContent ? log.textContent.split("\n") : [];
+  if ({{ (job.status != 'running') | tojson }}) return;
+  async function poll() {
+    const response = await fetch("{{ url_for('job_log', job_id=job.id) }}?from=" + lines.length);
+    const data = await response.json();
+    lines = lines.slice(0, data.start).concat(data.lines);
+    const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 40;
+    log.textContent = lines.join("\n");
+    if (atBottom) window.scrollTo(0, document.body.scrollHeight);
+    statusEl.textContent = data.status;
+    statusEl.className = "status " + data.status;
+    secondsEl.textContent = data.seconds + " s";
+    if (data.status === "running") setTimeout(poll, 1000);
+    else document.getElementById("done").hidden = false;
+  }
+  poll();
+})();
+</script>
+{% endblock %}

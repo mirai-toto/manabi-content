@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Kana{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<h1>Kana</h1>
+<div class="columns">
+{% for script, groups in scripts.items() %}
+  <section>
+    <h2>{{ script | capitalize }}</h2>
+    {% for group, rows in groups.items() %}
+    <h3 class="minor">{{ 'Basic' if group == 'gojuuon' else 'Voiced (dakuten, handakuten)' if group == 'dakuten' else group }}</h3>
+    <div class="kana-grid">
+      {% for row in rows %}{% for k in row %}
+        {% if k %}<a class="tile kana-tile" href="{{ url_for('table', name='kanas', col='character', val=k.character) }}" title="{{ k.row }} row"><span class="tile-char jp">{{ k.character }}</span><span class="tile-sub">{{ k.romaji }}</span></a>
+        {% else %}<span class="tile empty"></span>{% endif %}
+      {% endfor %}{% endfor %}
+    </div>
+    {% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

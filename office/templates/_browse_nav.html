@@ -1,0 +1,8 @@
+<nav class="subnav" aria-label="Browse">
+  {% set here = request.endpoint %}
+  <a href="{{ url_for('browse_kana') }}" {% if here == 'browse_kana' %}aria-current="page"{% endif %}><span class="jp">あ</span> Kana</a>
+  <a href="{{ url_for('browse_kanji') }}" {% if here in ('browse_kanji', 'kanji') %}aria-current="page"{% endif %}><span class="jp">字</span> Kanji</a>
+  <a href="{{ url_for('browse_vocabulary') }}" {% if here in ('browse_vocabulary', 'browse_vocabulary_group', 'word', 'sentence') %}aria-current="page"{% endif %}><span class="jp">語</span> Vocabulary</a>
+  <a href="{{ url_for('browse_grammar') }}" {% if here in ('browse_grammar', 'browse_lesson') %}aria-current="page"{% endif %}><span class="jp">文</span> Grammar</a>
+  <a class="subnav-end" href="{{ url_for('browse_tables') }}" {% if here in ('browse_tables', 'table') %}aria-current="page"{% endif %}>Raw tables</a>
+</nav>

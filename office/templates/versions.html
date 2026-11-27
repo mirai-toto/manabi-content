@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Versions{% endblock %}
+{% block content %}
+<h1>Versions</h1>
+<p class="lead">The database is versioned in git. Commit what changed, or put it back. Only content is touched here (<code>db/</code>, <code>content/</code>, <code>sources.lock</code>, <code>schema/</code>); pushing, pull requests and releases stay on GitHub, where CI checks them.</p>
+<p class="muted">On <code>{{ git.branch }}</code> · last commit {{ git.last_commit }}</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if done %}<p class="success">{{ done }}</p>{% endif %}
+
+<h2>Since the last commit ({{ changes | length }} file{{ '' if changes | length == 1 else 's' }})</h2>
+{% if changes %}
+<ul class="changes">{% for c in changes %}<li><code>{{ c.status }} {{ c.path }}</code></li>{% endfor %}</ul>
+
+<form method="post" action="{{ url_for('versions_commit') }}" class="commit">
+  <input type="text" name="message" value="{{ message }}" placeholder="feat(curriculum): add めっちゃ to level 5" maxlength="200" required aria-label="Commit message">
+  <button type="submit">Commit</button>
+</form>
+<p class="muted">One line, <code>type(scope): subject</code> in lower case, up to 100 characters: what CI's commitlint accepts. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test.</p>
+<form method="post" action="{{ url_for('versions_revert') }}" onsubmit="return confirm('Discard every uncommitted content change listed above? This cannot be undone.')">
+  <button type="submit" class="danger">Revert to the last commit</button>
+</form>
+
+{% if report %}
+<h2>What changed in the database</h2>
+<div class="report">{{ report }}</div>
+{% endif %}
+{% else %}
+<p class="muted">Nothing to commit: the content matches the last commit.</p>
+{% endif %}
+
+<div class="columns">
+  <section>
+    <h2>Releases</h2>
+    <table>
+      <tbody>
+        {% for r in releases %}
+        <tr>
+          <td>{% if repo %}<a href="{{ repo }}/releases/tag/{{ r.name }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+          <td class="muted">{{ r.date }}</td>
+          <td class="desc">{{ r.subject }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">To release: merge on GitHub, then tag <code>v&lt;schema&gt;.&lt;revision&gt;</code> (README, "Releasing a database").</p>
+  </section>
+  <section>
+    <h2>Recent content commits</h2>
+    <table>
+      <tbody>
+        {% for h in history %}
+        <tr><td class="mono">{{ h.name }}</td><td class="muted">{{ h.date }}</td><td class="desc">{{ h.subject }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_tables') }}">Raw tables</a> /</p>
+<h1><code>{{ name }}</code></h1>
+{% if doc and (doc.model or doc.schema) %}<p class="lead">{{ (doc.model or doc.schema) | code }}</p>{% endif %}
+
+<details class="schema" {% if page.total == 0 %}open{% endif %}>
+  <summary>Columns ({{ page.columns | length }})</summary>
+  <table>
+    <thead><tr><th>Column</th><th>Type</th><th>Source</th><th>Rule</th></tr></thead>
+    <tbody>
+      {% for c in page.columns %}
+      {% set cd = doc.columns.get(c.name) if doc else None %}
+      <tr>
+        <td><code>{{ c.name }}</code>{% if c.primary_key %} <span class="tag">key</span>{% endif %}</td>
+        <td class="mono">{{ c.type }}</td>
+        <td>{{ (cd.source if cd else '') | code }}</td>
+        <td class="desc">{{ (cd.rule if cd and cd.rule else (cd.schema if cd else '')) | code }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="Search the text columns">
+  <select name="col" aria-label="Filter column">
+    <option value="">Any column equals…</option>
+    {% for c in page.columns %}<option value="{{ c.name }}" {% if args.get('col') == c.name %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <input type="text" name="val" value="{{ args.get('val', '') }}" placeholder="value" aria-label="Filter value">
+  <input type="hidden" name="sort" value="{{ args.get('sort', '') }}">
+  <button type="submit">Filter</button>
+  {% if args.get('q') or args.get('val') %}<a href="{{ url_for('table', name=name) }}">Clear</a>{% endif %}
+</form>
+
+<p class="muted">{{ '{:,}'.format(page.total) }} row{{ '' if page.total == 1 else 's' }}{% if page.pages > 1 %} · page {{ page.page }} of {{ page.pages }}{% endif %}</p>
+
+<div class="scroll">
+<table class="rows">
+  <thead>
+    <tr>
+      {% for c in page.columns %}
+      {% set current = args.get('sort', '') %}
+      {% set next_sort = '-' ~ c.name if current == c.name else c.name %}
+      <th><a href="{{ url_for('table', name=name, q=args.get('q', ''), col=args.get('col', ''), val=args.get('val', ''), sort=next_sort) }}">{{ c.name }}{% if current == c.name %} ▲{% elif current == '-' ~ c.name %} ▼{% endif %}</a></th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in page.rows %}
+    <tr>
+      {% for c in page.columns %}
+      {% set value = row[c.name] %}
+      {% set href = link_for(name, c.name, value) %}
+      <td class="{{ 'num' if value is number else '' }}">{% if href %}<a href="{{ href }}">{{ value | cell }}</a>{% else %}{{ value | cell }}{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if page.pages > 1 %}
+<nav class="pager">
+  {% if page.page > 1 %}<a href="{{ url_for('table', name=name, q=args.get('q', ''), col=args.get('col', ''), val=args.get('val', ''), sort=args.get('sort', ''), page=page.page - 1) }}">← Previous</a>{% endif %}
+  {% if page.page < page.pages %}<a href="{{ url_for('table', name=name, q=args.get('q', ''), col=args.get('col', ''), val=args.get('val', ''), sort=args.get('sort', ''), page=page.page + 1) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

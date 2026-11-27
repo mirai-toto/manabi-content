@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Vocabulary level {{ level }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<div class="page-head">
+  <h1>Vocabulary</h1>
+  <nav class="seg" aria-label="Level">
+    {% for l, n in levels.items() %}<a href="{{ url_for('browse_vocabulary', level=l) }}" {% if l == level %}aria-current="page"{% endif %}>Level {{ l }} <span>{{ '{:,}'.format(n) }}</span></a>{% endfor %}
+  </nav>
+</div>
+{% set max_share = (groups | map(attribute='share') | max) or 1 %}
+<p class="muted">{{ '{:,}'.format(levels[level]) }} words in {{ groups | length }} groups, in study order. The bar is the group's share of written Japanese: {{ '%.1f' | format((groups | sum(attribute='share')) * 100) }}% for the whole level.</p>
+<div class="gcards">
+  {% for g in groups %}
+  <a class="gcard" href="{{ url_for('browse_vocabulary_group', level=level, group=g.index) }}">
+    <span class="gcard-head"><strong>Group {{ g.index }}</strong><span class="muted">{{ g.count }} words · {{ "%.1f" | format(g.share * 100) }}%</span></span>
+    <span class="gcard-peek jp">{{ g.peek | join('・') }}</span>
+    <span class="share" title="{{ '%.2f' | format(g.share * 100) }}% of written Japanese"><span style="width: {{ '%.1f' | format(g.share / max_share * 100) }}%"></span></span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

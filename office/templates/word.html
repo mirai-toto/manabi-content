@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% import "_edit.html" as edit with context %}
+{% block title %}{{ entry.word }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+{% set page_url = url_for('word', jmdict_id=entry.jmdict_id) %}
+<p class="crumbs"><a href="{{ url_for('browse_vocabulary') }}">Vocabulary</a> / <a href="{{ url_for('browse_vocabulary', level=entry.vocabulary_level) }}">Level {{ entry.vocabulary_level }}</a> / <a href="{{ url_for('browse_vocabulary_group', level=entry.vocabulary_level, group=entry.group_index) }}">Group {{ entry.group_index }}</a> / <span class="jp">{{ entry.word }}</span>{% if editing %} / <strong>Editing</strong>{% endif %}</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{% macro pill(code) -%}
+{%- set l = labels.get(code) -%}
+<span class="tag label-{{ l.group if l else 'unknown' }}" title="{{ l.en.long if l else 'no text for ' ~ code }}">{{ l.en.short if l else code }}</span>
+{%- endmacro %}
+
+{% macro lang_tabs(senses_by_locale) %}
+<div class="lang-tabs" role="tablist" aria-label="Language">
+  {% for locale, rows in senses_by_locale.items() %}<button type="button" role="tab" id="tab-{{ locale }}" aria-controls="senses-{{ locale }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ locale | language }} <span>{{ rows | length }}</span></button>{% endfor %}
+</div>
+{% endmacro %}
+
+{% if editing %}
+<form method="post" action="{{ url_for('correction', kind='vocabulary', key=entry.jmdict_id) }}" class="edit-form" {% if existing %}data-existing{% endif %}>
+  <section class="word-fields" aria-label="Word">
+    {{ edit.field('word', 'Word', values.word, current.word, jp=True) }}
+    {{ edit.field('reading', 'Reading', values.reading, current.reading, jp=True) }}
+    {{ edit.field('part_of_speech', 'Part of speech', values.part_of_speech, current.part_of_speech) }}
+    {{ edit.field('meaning', 'Short meaning, in lists', values.meaning, current.meaning) }}
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Senses</h2><a class="h-link" href="{{ url_for('sense_labels') }}">Manage labels</a></div>
+    {{ lang_tabs(values.senses) }}
+    {% macro sense_card(locale, s, was) %}
+    <li class="sense-card" {% if was %}data-was='{{ was | tojson }}'{% endif %}>
+      <span class="sense-no"></span>
+      <div class="sense-body">
+        <textarea name="senses_{{ locale }}_glosses" rows="1" aria-label="Glosses, separated by semicolons">{{ s.glosses }}</textarea>
+        <div class="sense-meta">
+          <input type="hidden" name="senses_{{ locale }}_labels" value="{{ s.labels | join(',') }}">
+          <span class="sense-labels"></span>
+          <button type="button" class="dashed add-label">+ Label</button>
+          <label class="sense-note" {% if not s.note %}hidden{% endif %}>Note <input type="text" name="senses_{{ locale }}_note" value="{{ s.note }}"></label>
+          <button type="button" class="dashed add-note">+ Note</button>
+        </div>
+      </div>
+      <div class="sense-tools">
+        <button type="button" class="move-up" aria-label="Move this sense up"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+        <button type="button" class="move-down" aria-label="Move this sense down"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="remove-sense" aria-label="Remove this sense"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M10 7V5h4v2"/><path d="M7 7l1 12h8l1-12"/></svg></button>
+      </div>
+    </li>
+    {% endmacro %}
+    {% for locale, rows in values.senses.items() %}
+    {% set before = [] %}{% for s in current.senses.get(locale, []) %}{% do before.append({'glosses': s.glosses, 'labels': s.labels | join(','), 'note': s.note}) %}{% endfor %}
+    <div class="sense-panel" role="tabpanel" id="senses-{{ locale }}" aria-labelledby="tab-{{ locale }}" data-name="{{ locale | language }} senses" data-was='{{ before | tojson }}' {% if not loop.first %}hidden{% endif %}>
+      <ol class="sense-cards">
+        {% for s in rows %}{{ sense_card(locale, s, before[loop.index0] if loop.index0 < before | length else none) }}{% endfor %}
+      </ol>
+      <template>{{ sense_card(locale, {'glosses': '', 'labels': [], 'note': ''}, none) }}</template>
+      <button type="button" class="dashed large add-sense">+ Add a sense</button>
+    </div>
+    {% endfor %}
+  </section>
+  <script type="application/json" id="sense-labels">{{ labels | tojson }}</script>
+  {{ edit.edit_bar(page_url, values.reason if 'reason' in values else existing.reason if existing else '') }}
+</form>
+
+{% else %}
+<section class="word-head">
+  <h1 class="word-big jp">{{ entry.word | furigana(entry.reading) }}</h1>
+  <div class="detail-main">
+    <div class="title-row">
+      <p class="detail-title">{{ (senses.get('en') or [{'glosses': entry.meaning}])[0].glosses }}</p>
+      <div class="detail-actions">
+        <a class="button ghost" href="{{ url_for('table', name='vocabulary_entries', col='jmdict_id', val=entry.jmdict_id) }}">Raw row</a>
+        <details class="menu">
+          <summary class="button secondary">Curriculum <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="menu-panel">
+            <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='move') }}" class="menu-row">
+              <label for="move-level">Move to level</label>
+              <select id="move-level" name="level">{% for l in range(1, 6) if l != entry.vocabulary_level %}<option>{{ l }}</option>{% endfor %}</select>
+              <button type="submit" class="secondary">Move</button>
+            </form>
+            <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='remove') }}"
+                  onsubmit="return confirm('Stop teaching {{ entry.word }}? Learners lose their progress on it.')">
+              <button type="submit" class="menu-danger">Remove from the curriculum</button>
+            </form>
+          </div>
+        </details>
+        <a class="button" href="{{ page_url }}?edit=1">Edit</a>
+      </div>
+    </div>
+    <dl class="facts">
+      <div><dt>Level · group</dt><dd><a class="plain" href="{{ url_for('browse_vocabulary_group', level=entry.vocabulary_level, group=entry.group_index) }}">{{ entry.vocabulary_level }} · {{ entry.group_index }}</a>
+        {% if group %}<span class="fact-sub">{{ '%.2f' | format(group.corpus_share * 100) }}% of written Japanese</span>{% endif %}</dd></div>
+      <div><dt>Part of speech</dt><dd>{{ entry.part_of_speech | tag_label }}</dd></div>
+      <div><dt>Difficulty</dt><dd>{{ entry.difficulty }} <span class="fact-sub">{{ entry.difficulty_source }}</span></dd></div>
+      <div><dt>JMdict</dt><dd class="mono"><a href="https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q={{ entry.jmdict_id }}">{{ entry.jmdict_id }}</a>
+        <span class="fact-sub">band {{ entry.freq_band if entry.freq_band is not none else '—' }}</span></dd></div>
+    </dl>
+  </div>
+</section>
+
+{{ edit.corrections_banner(overrides, page_url ~ '?edit=1', 'vocabulary', entry.jmdict_id) }}
+
+<div class="detail-columns">
+  <section class="wide">
+    <h2>Senses</h2>
+    {% if senses %}
+    {{ lang_tabs(senses) }}
+    {% for locale, rows in senses.items() %}
+    <ol class="sense-list" role="tabpanel" id="senses-{{ locale }}" aria-labelledby="tab-{{ locale }}" {% if not loop.first %}hidden{% endif %}>
+      {% for s in rows %}
+      <li><span class="sense-no">{{ loop.index }}</span><div>{{ s.glosses }}{% for code in s.labels.split(',') if code %}{{ pill(code) }}{% endfor %}{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</div></li>
+      {% endfor %}
+    </ol>
+    {% endfor %}
+    {% else %}<p class="muted">No senses.</p>{% endif %}
+  </section>
+  <aside class="side">
+    <section>
+      <h2>Kanji</h2>
+      {% if kanji %}
+      <ul class="chips">
+        {% for k in kanji %}<li><a href="{{ url_for('kanji', character=k.character) }}"><span class="jp">{{ k.character }}</span> {{ k.meaning.split(',')[0] }} <span class="tag">{{ k.jlpt_level }}</span></a></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">No taught kanji.</p>{% endif %}
+    </section>
+    <section>
+      <h2>Example sentences <span class="muted-count">{{ sentences | length }}</span></h2>
+      {% if sentences %}<ul class="sentences">{% for s in sentences %}{% include "_sentence_row.html" %}{% endfor %}</ul>
+      {% else %}<p class="muted">None yet.</p>{% endif %}
+    </section>
+    <section>
+      <h2>Same group <span class="muted-count">{{ neighbours | length }}</span></h2>
+      <ul class="chips jp">
+        {% for n in neighbours %}<li><a href="{{ url_for('word', jmdict_id=n.jmdict_id) }}" {% if n.jmdict_id == entry.jmdict_id %}aria-current="page"{% endif %}>{{ n.word }}</a></li>{% endfor %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endif %}
+<script src="{{ url_for('static', filename='detail.js') }}"></script>
+{% endblock %}

@@ -26,13 +26,13 @@ scratch. `content/` holds only authored JSON: `characters/kana.json` and
 
 ### `kanjis`
 
-The 2,211 kanji with a JLPT level: N5 79, N4 166, N3 367, N2 367, N1 1232.
+The 2,226 kanji with a JLPT level: N5 80, N4 166, N3 371, N2 369, N1 1240.
 
 | Column | Source | Rule |
 | --- | --- | --- |
 | `id` | — | The character's Unicode code point. Stable across builds. |
 | `character` | kanji-data | |
-| `jlpt_level` | kanji-data `jlpt_new` | `N5`–`N1`. A kanji without one is not in the table. |
+| `jlpt_level` | kanji-data `jlpt_new`, else `jlpt_old` | `N5`–`N1`. kanji-data lost a few N levels (分); those take their old level (4 → N5, 3 → N4, 2 → N3 or N2, 1 → N1). A kanji with neither is not in the table. |
 | `meaning` | KANJIDIC2 | English meanings joined with `, `. |
 | `on_reading`, `kun_reading` | KANJIDIC2 | Joined with `、`. |
 | `grade` | KANJIDIC2 `misc/grade` | School year taught; null if not ranked. |
@@ -95,7 +95,18 @@ A word's meanings as JMdict groups them, rewritten by every sync.
 | `vocabulary_id`, `locale`, `position` | Key. `position` counts per language, from 1. |
 | `glosses` | That sense's glosses in that language. |
 | `note` | JMdict `info`, verbatim. |
-| `kind` | `vt` / `vi` from that sense's own part of speech, else empty. |
+| `labels` | That sense's JMdict tags, comma-separated: `vt` / `vi` from its own part of speech, then its usage (`misc`), subject (`field`) and dialect tags, e.g. `vi,uk,col`. Empty when it has none. Schema 31; was `kind`, `vt` or `vi` only. |
+
+### `sense_labels`
+
+What each label reads as: `(code, locale, label, short)`, one row per code per
+app language (`en`, `fr`, `de`). `short` is the abbreviation a pill shows
+("intr.", "coll."), `label` the name a press on it spells out ("intransitive
+verb"); schema 32 added `short`. Loaded by `load_authored.py` from
+`content/sense_labels.json`, which covers all 160 usage, subject and dialect
+tags JMdict defines, plus `vt` and `vi`, so a new word rarely brings an unknown
+one. `tools/check.py` fails when a sense uses a code without a name and an
+abbreviation in all three languages.
 
 ### `vocabulary_kanji`
 

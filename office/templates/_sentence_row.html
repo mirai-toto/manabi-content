@@ -1,0 +1,4 @@
+<li class="sentence">
+  <a class="jp" href="{{ url_for('sentence', tatoeba_id=s.row.tatoeba_id) }}">{{ s.row.furigana | ruby }}</a>
+  <div class="muted">{{ s.translations.get('eng', '') }}</div>
+</li>

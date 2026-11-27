@@ -9,13 +9,13 @@
     "version": "3.6.2+20261123231529",
     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261123231529/jmdict-all-3.6.2%2B20261123231529.json.zip",
     "sha256": "845960c8396dc2a22b49f30e2b438b9859fecdb1a12d7e86693924534ae684d9",
-    "fetched": "2026-11-25"
+    "fetched": "2026-11-27"
   },
   "jmdict/raw_xml": {
-    "version": "2026-11-25",
+    "version": "2026-11-27",
     "url": "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz",
-    "sha256": "504b44e217be9c3630dd4b8e39ebb79d91e21ef12f01b5eaba617f9dacf89e06",
-    "fetched": "2026-11-25"
+    "sha256": "3e798b3387e5667f240732dda5b6f0541b77fa700da90f235d680ffbd709de43",
+    "fetched": "2026-11-27"
   },
   "kanji_data/json": {
     "version": "00fd7079c3890f430759536f91aa5e854ec0ca4f",

@@ -62,6 +62,12 @@ RULES: list[tuple[str, str]] = [
      "SELECT DISTINCT vocabulary_level, group_index FROM vocabulary_entries v WHERE NOT EXISTS "
      "(SELECT 1 FROM coverage_groups c WHERE c.vocabulary_level = v.vocabulary_level "
      "AND c.group_index = v.group_index)"),
+    ("every sense label has a name and an abbreviation in en, fr and de",
+     "WITH used AS (SELECT DISTINCT j.value AS code FROM vocabulary_senses s, "
+     "json_each('[\"' || replace(s.labels, ',', '\",\"') || '\"]') j WHERE s.labels <> '') "
+     "SELECT code, (SELECT group_concat(locale) FROM sense_labels l WHERE l.code = used.code) FROM used "
+     "WHERE (SELECT count(*) FROM sense_labels l WHERE l.code = used.code AND l.locale IN ('en', 'fr', 'de') "
+     "AND l.label <> '' AND l.short <> '') < 3"),
 
     # Kanji
     ("every kanji id is its code point",
@@ -78,6 +84,17 @@ RULES: list[tuple[str, str]] = [
      "SELECT vk.vocabulary_id, vk.kanji_id FROM vocabulary_kanji vk "
      "LEFT JOIN vocabulary_entries v ON v.id = vk.vocabulary_id "
      "LEFT JOIN kanjis k ON k.id = vk.kanji_id WHERE v.id IS NULL OR k.id IS NULL"),
+    # A kanji many taught words are written with but missing from the list is a
+    # gap in the source, not a choice: kanji-data's N levels lost 分, used by 63
+    # words, and nothing noticed. Rare kanji (誰, 頃: up to 10 words) may stay
+    # untaught.
+    ("no kanji written in more than 10 taught words is left untaught",
+     "WITH RECURSIVE chars(id, rest, c) AS ("
+     "SELECT id, word, '' FROM vocabulary_entries "
+     "UNION ALL SELECT id, substr(rest, 2), substr(rest, 1, 1) FROM chars WHERE rest <> '') "
+     "SELECT c, count(DISTINCT id) FROM chars "
+     "WHERE unicode(c) BETWEEN 19968 AND 40959 AND c NOT IN (SELECT character FROM kanjis) "
+     "GROUP BY c HAVING count(DISTINCT id) > 10"),
 
     # Sentences
     ("every sentence illustrates an existing word",

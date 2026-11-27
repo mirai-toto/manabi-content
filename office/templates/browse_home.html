@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Browse{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<h1>Browse</h1>
+<p class="muted">The content as the app shows it. Every word, kanji and sentence has its own page, where you can correct a fact.</p>
+<div class="sections">
+  <a class="section-card" href="{{ url_for('browse_kana') }}">
+    <span class="section-glyph jp">あ</span>
+    <span><strong>Kana</strong><span class="muted">{{ counts.kana }} hiragana and katakana, in their rows</span></span>
+  </a>
+  <a class="section-card" href="{{ url_for('browse_kanji') }}">
+    <span class="section-glyph jp">字</span>
+    <span><strong>Kanji</strong><span class="muted">{{ '{:,}'.format(counts.kanji) }} kanji, by JLPT level in groups of 20</span></span>
+  </a>
+  <a class="section-card" href="{{ url_for('browse_vocabulary') }}">
+    <span class="section-glyph jp">語</span>
+    <span><strong>Vocabulary</strong><span class="muted">{{ '{:,}'.format(counts.vocabulary) }} words in 5 levels, groups of 30; {{ '{:,}'.format(counts.sentences) }} example sentences</span></span>
+  </a>
+  <a class="section-card" href="{{ url_for('browse_grammar') }}">
+    <span class="section-glyph jp">文</span>
+    <span><strong>Grammar</strong><span class="muted">{{ counts.grammar }} lessons, by level and chapter</span></span>
+  </a>
+</div>
+<p class="muted">Need a table as it is, row by row? <a href="{{ url_for('browse_tables') }}">Raw tables</a>, with search, filters and sorting.</p>
+{% endblock %}

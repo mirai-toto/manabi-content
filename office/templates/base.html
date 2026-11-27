@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Content office{% endblock %} · Manabi content</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>学</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('overview') }}">学 Content office</a>
+    <nav>
+      <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+      <a href="{{ url_for('tables') }}" {% if request.endpoint == 'tables' %}aria-current="page"{% endif %}>Tables</a>
+      <a href="{{ url_for('browse_home') }}" {% if in_browse %}aria-current="page"{% endif %}>Browse</a>
+      <a href="{{ url_for('curriculum') }}" {% if request.endpoint in ('curriculum', 'levels', 'group') %}aria-current="page"{% endif %}>Curriculum</a>
+      <a href="{{ url_for('corrections') }}" {% if request.endpoint in ('corrections', 'sense_labels') %}aria-current="page"{% endif %}>Corrections</a>
+      <a href="{{ url_for('sources') }}" {% if request.endpoint == 'sources' %}aria-current="page"{% endif %}>Sources</a>
+      <a href="{{ url_for('versions_page') }}" {% if request.endpoint == 'versions_page' %}aria-current="page"{% endif %}>Versions</a>
+      <a href="{{ url_for('job_list') }}" {% if request.endpoint in ('job_list', 'job') %}aria-current="page"{% endif %}>Jobs</a>
+    </nav>
+    <form class="search" action="{{ url_for('search') }}" role="search">
+      <input type="search" name="q" placeholder="Word, reading, kanji, meaning…" value="{{ request.args.get('q', '') if request.endpoint == 'search' else '' }}" aria-label="Search the content">
+    </form>
+  </header>
+  {% if running_job and request.endpoint != 'job' %}
+  <a class="banner" href="{{ url_for('job', job_id=running_job.id) }}">⏳ {{ running_job.title }} is running ({{ running_job.seconds }} s) · see the log</a>
+  {% endif %}
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

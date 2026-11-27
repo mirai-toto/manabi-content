@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Level {{ level }} · group {{ group }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_vocabulary', level=level) }}">Level {{ level }}</a> /</p>
+<div class="page-head">
+  <h1>Group {{ group }}</h1>
+  <nav class="pager-inline">
+    {% if group > 1 %}<a href="{{ url_for('browse_vocabulary_group', level=level, group=group - 1) }}">← {{ group - 1 }}</a>{% endif %}
+    {% if group < last %}<a href="{{ url_for('browse_vocabulary_group', level=level, group=group + 1) }}">{{ group + 1 }} →</a>{% endif %}
+  </nav>
+</div>
+<p class="muted">{{ words | length }} words{% if info %} · {{ '%.2f' | format(info.share * 100) }}% of written Japanese{% endif %} · in the order the app teaches them</p>
+<div class="word-list">
+  {% for w in words %}
+  <a class="word-row" href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">
+    <span class="word-jp jp word-ruby"><span class="word-text">{{ w.word | furigana(w.reading) }}</span></span>
+    <span class="word-meaning">{{ w.meaning | cell }}</span>
+    <span class="word-meta">
+      {% if w.part_of_speech %}<span class="tag">{{ w.part_of_speech.split(",")[0] | tag_label }}</span>{% endif %}
+      {% if not w.sentences %}<span class="tag warn" title="No example sentence">no sentence</span>{% endif %}
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

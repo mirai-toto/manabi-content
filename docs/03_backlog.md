@@ -42,6 +42,16 @@ Out of 12,004; the rest are capped at three.
 Ideas: Tatoeba's `jpn_indices`; relaxing the 40-character limit for words
 that have nothing shorter.
 
+### 80 words keep a raw JMdict code as their part of speech
+
+`part_of_speech` maps JMdict codes to plain names, but misses some: する is
+`vs-i`, いい `adj-ix`, この `adj-pn`, だ `cop`, and 26 suffixes `n-suf` (found
+with the back office, 2026-11-26). The app shows the code as is.
+
+Idea: map the missing codes in `vocabulary_rules._POS_MAP` and `_VERB_RE`
+(`vs-i`, `vs-s` → verb; `adj-ix` → i-adjective; `adj-pn` → pre-noun
+adjective; `n-suf`, `n-pref` → noun; `adj-f`; `cop`), then sync.
+
 ### 37 words lose their place to a homograph
 
 Two words can want the same written form. The rarer one is written in kanji
@@ -51,6 +61,29 @@ instead, which separates 17. The other 20 are kana on both sides (コート is b
 Idea: keep both. Since schema 29 a word is keyed on `jmdict_id`, so two rows
 with the same `(word, reading)` no longer collide in review history once the
 app stops falling back to the spelling.
+
+## Back office
+
+Kanji and words can be reviewed and corrected in the office. Still missing:
+
+### Review sentences
+
+Each sentence page can already be corrected (furigana and translations), but
+Browse has no Sentences section: a sentence is reached only from a word page
+or the raw `sentences` table, so they cannot be reviewed one after another.
+
+Idea: a Sentences section in Browse, listed by vocabulary level and group like
+the words, with a filter for sentences whose furigana was corrected or looks
+suspect (for example 何 read なに before a counter).
+
+### Edit grammar lessons
+
+Lessons are browsable but not editable. An edit is only safe if its preview is
+exactly what the app shows, so the lesson rendering would have to match the
+manabi-do grammar screen one to one (notes, patterns, tables, exercises).
+
+Idea: plan it with manabi-do; either share one description of the lesson
+blocks both sides render, or compare the office preview with app screenshots.
 
 ## Potential improvements
 

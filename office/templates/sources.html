@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Sources{% endblock %}
+{% block content %}
+<h1>Sources</h1>
+<p class="lead">Every source is pinned in <code>sources.lock</code>. An upgrade takes the newest version, runs the syncs that read it, and ends with the diff report. A sync that breaks a rule leaves the database unchanged; the new pin stays in <code>sources.lock</code> until you commit or revert it.</p>
+
+<div class="actions">
+  <form method="post" action="{{ url_for('sources_check') }}"><button type="submit">Check for newer versions</button></form>
+  <form method="post" action="{{ url_for('sync_all') }}"><button type="submit" class="secondary">Sync everything (~11 min)</button></form>
+  {% if check %}<span class="muted">Last checked {{ check.at | ago }}.</span>{% else %}<span class="muted">Not checked since the office started.</span>{% endif %}
+</div>
+
+{% for f in families %}
+<section class="source {{ 'has-newer' if f.newer else '' }}">
+  <div class="source-head">
+    <h2>{{ f.name }}{% if f.newer %} <span class="tag newer">newer available</span>{% endif %}</h2>
+    <div class="buttons">
+      <form method="post" action="{{ url_for('source_action', family=f.id, action='upgrade') }}"><button type="submit">Upgrade and sync</button></form>
+      <form method="post" action="{{ url_for('source_action', family=f.id, action='sync') }}"><button type="submit" class="secondary">Sync only</button></form>
+    </div>
+  </div>
+  <p class="muted">Runs {% for s in f.syncs %}<code>{{ s }}.py</code>{{ ', ' if not loop.last }}{% endfor %}, then <code>tools/diff.py</code>.</p>
+  <table>
+    <thead><tr><th>File</th><th>Retrieved from</th><th>Pinned</th><th>Fetched</th><th>Upstream</th></tr></thead>
+    <tbody>
+      {% for src in f.pinned %}
+      {% set up = f.upstream[loop.index0] if f.upstream else None %}
+      <tr>
+        <td><code>{{ src.key }}</code></td>
+        <td>
+          {% set via = retrieval.get(src.key) %}
+          {% if via %}<a class="tag via" href="{{ src.url }}" title="{{ via.how }}">{{ via.label }}</a>{% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td class="mono">{{ src.version[:24] }}</td>
+        <td>{{ src.fetched }}</td>
+        <td>
+          {% if not up %}<span class="muted">—</span>
+          {% elif up.newer is none %}<span class="bad-text">check failed: {{ up.error }}</span>
+          {% elif up.newer %}<strong class="warn-text">{{ up.latest[:24] }}</strong>
+          {% else %}<span class="good-text">up to date</span> <span class="muted mono">{{ up.latest[:24] }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

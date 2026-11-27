@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Load the authored content (kana and grammar) from content/ into the committed
-database.
+"""Load the authored content (kana, grammar and sense labels) from content/ into
+the committed database.
 
 Run from the repo root:
     python3 pipeline/load_authored.py
 
-These tables are ours entirely: kana.json and the grammar lesson files are
-edited by hand and reviewed in pull requests. Each run replaces the tables
+These tables are ours entirely: kana.json, the grammar lesson files and
+sense_labels.json are edited by hand and reviewed in pull requests. Each run replaces the tables
 from the files. Ids restart at 1 in file order, as they did when a build
 created them, so an unchanged file gives the same rows.
 """
@@ -18,7 +18,28 @@ import sqlite3
 from committed_db import Report, sync_on_copy
 
 GRAMMAR_ROOT = "content/grammar"
-TABLES: list[str] = ["kanas", "grammar_lessons", "grammar_exercises"]
+TABLES: list[str] = ["kanas", "grammar_lessons", "grammar_exercises", "sense_labels"]
+SENSE_LABELS_PATH = "content/sense_labels.json"
+LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
+"""The app's languages. Every label has a text in each."""
+
+
+def read_sense_labels() -> dict[str, dict]:
+    """content/sense_labels.json: code → {group, en, fr, de}, each language
+    {short, long}: the pill's abbreviation and the name a press shows."""
+    with open(SENSE_LABELS_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def insert_sense_labels(db: sqlite3.Connection) -> int:
+    rows = [
+        (code, locale, texts[locale]["long"], texts[locale]["short"])
+        for code, texts in read_sense_labels().items()
+        for locale in LABEL_LOCALES
+        if locale in texts
+    ]
+    db.executemany("INSERT INTO sense_labels (code, locale, label, short) VALUES (?, ?, ?, ?)", rows)
+    return len({row[0] for row in rows})
 
 
 def insert_kana(db: sqlite3.Connection) -> int:
@@ -172,8 +193,9 @@ def load(db: sqlite3.Connection) -> Report:
     kana = insert_kana(db)
     lessons = {locale: insert_grammar(db, locale) for locale in discover_grammar_locales()}
     exercises = insert_grammar_exercises(db)
+    labels = insert_sense_labels(db)
     per_locale = ", ".join(f"{count} {locale}" for locale, count in lessons.items())
-    return Report(f"Authored: {kana} kana, grammar lessons {per_locale}, {exercises} exercises")
+    return Report(f"Authored: {kana} kana, grammar lessons {per_locale}, {exercises} exercises, {labels} sense labels")
 
 
 def main() -> None:
