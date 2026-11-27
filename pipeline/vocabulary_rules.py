@@ -11,6 +11,10 @@ Used by pipeline/sync_vocabulary.py for two different jobs:
 BCCWJ counts are NINJAL's (see pipeline/frequency.py): a per-word count or rank
 never leaves this module's callers. Only the difficulty and the share of a
 group of thirty words reach the database.
+
+BCCWJ can be paused (content/sources.json). Then it is not read at all: every
+word has no corpus rank, so its score and its level come from JMdict's bands,
+and its corpus share is None, for the caller to keep what the database holds.
 """
 
 import gzip
@@ -25,6 +29,7 @@ import difficulty
 import fetch
 import frequency
 import jmdict_roster
+import sources
 
 # JMdict ISO 639-2/3 → BCP-47
 LANG_MAP: dict[str, str] = {
@@ -130,7 +135,11 @@ def load_frequency_bands() -> dict[str, int]:
     return bands
 
 
-def load_corpus() -> frequency.Corpus:
+def load_corpus() -> frequency.Corpus | None:
+    """BCCWJ's counts, or None while it is paused."""
+    if sources.is_paused("bccwj"):
+        print("  BCCWJ is paused (content/sources.json): scoring from JMdict's bands")
+        return None
     bccwj: str = fetch.ensure("bccwj/main_goihyo")
     print("  Reading BCCWJ word counts…", end="", flush=True)
     corpus: frequency.Corpus = frequency.load(Path(bccwj))
@@ -160,7 +169,7 @@ corpus share is published at, so no per-word count can be read back from it."""
 
 
 def _separate_homographs(
-    candidates: list[dict], corpus: frequency.Corpus
+    candidates: list[dict], corpus: frequency.Corpus | None, spellings: dict[str, str]
 ) -> tuple[int, int]:
     """Write colliding entries in kanji, and drop the ones kanji cannot part.
 
@@ -177,6 +186,10 @@ def _separate_homographs(
     JMdict id keeps the form there, not because it deserves it but because a
     rebuild has to land in the same place twice.
 
+    Without BCCWJ (paused), the word that has the plain spelling in the
+    database keeps it, so a pause changes no spelling: `spellings` is each
+    taught word's spelling by JMdict id.
+
     Returns (entries rewritten in kanji, entries dropped).
     """
     by_form: dict[tuple[str, str], list[dict]] = defaultdict(list)
@@ -191,7 +204,10 @@ def _separate_homographs(
         # written out. Rewriting all of them would be worse than the problem:
         # ある is written ある, and forcing it to 有る to keep it apart from
         # 或る teaches a spelling almost nobody uses.
-        group.sort(key=lambda e: -corpus.lemma_count(e["_measureAs"]))
+        if corpus is not None:
+            group.sort(key=lambda e: -corpus.lemma_count(e["_measureAs"]))
+        else:
+            group.sort(key=lambda e: (spellings.get(e["jmdictId"]) != e["word"], int(e["jmdictId"])))
         for entry in group[1:]:
             kanji = entry["_kanjiForm"]
             if kanji and kanji != entry["word"]:
@@ -216,17 +232,19 @@ def _separate_homographs(
 
 
 
-def read_candidates(kanji: dict[int, int | None]) -> list[dict]:
+def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | None = None) -> list[dict]:
     """Every common JMdict entry, with its facts and its scores.
 
     Each candidate holds `word`, `reading`, `pos`, `jmdictId`, `meanings`
     (locale to glosses), `senses`, `freqBand`, `difficulty` and
     `difficultySource`, plus `freqRank` and `corpusShare`, which are NINJAL's
-    and stay off the database. `kanji` is `kanji_grades()`.
+    and stay off the database. `kanji` is `kanji_grades()`; `spellings`, the
+    taught words' spellings by JMdict id, settles homographs while BCCWJ is
+    paused, when `freqRank` is None and `corpusShare` None for every entry.
     """
     jmdict_path: str = fetch.ensure("jmdict/json")
     bands: dict[str, int] = load_frequency_bands()
-    corpus: frequency.Corpus = load_corpus()
+    corpus: frequency.Corpus | None = load_corpus()
 
     print("  Loading JMdict…", end="", flush=True)
     with open(jmdict_path, encoding="utf-8") as f:
@@ -315,7 +333,7 @@ def read_candidates(kanji: dict[int, int | None]) -> list[dict]:
             f"{skipped_no_form} with no usable written form"
         )
 
-    separated, collided = _separate_homographs(candidates, corpus)
+    separated, collided = _separate_homographs(candidates, corpus, spellings or {})
     if separated or collided:
         print(
             f"    {separated} written in kanji to tell them apart, "
@@ -340,20 +358,21 @@ def read_candidates(kanji: dict[int, int | None]) -> list[dict]:
         entry["_unknownKanji"] = has_unknown_kanji
 
     # Pass two: the corpus join, then the score it feeds.
-    print("  Matching against the corpus…", end="", flush=True)
-    counts: dict[tuple[str, str], int] = corpus.match(
-        [(c["word"], c["reading"], c["pos"]) for c in candidates]
-    )
-    ranks: dict[tuple[str, str], int] = frequency.ranks_from(counts)
-    print(
-        f" {len(counts):,} of {len(candidates):,} matched, "
-        f"{sum(counts.values()) / corpus.total:.1%} of the corpus"
-    )
+    counts: dict[tuple[str, str], int] = {}
+    ranks: dict[tuple[str, str], int] = {}
+    if corpus is not None:
+        print("  Matching against the corpus…", end="", flush=True)
+        counts = corpus.match([(c["word"], c["reading"], c["pos"]) for c in candidates])
+        ranks = frequency.ranks_from(counts)
+        print(
+            f" {len(counts):,} of {len(candidates):,} matched, "
+            f"{sum(counts.values()) / corpus.total:.1%} of the corpus"
+        )
 
     for entry in candidates:
         key = (entry["word"], entry["reading"])
         entry["freqRank"] = ranks.get(key)
-        entry["corpusShare"] = counts.get(key, 0) / corpus.total
+        entry["corpusShare"] = counts.get(key, 0) / corpus.total if corpus is not None else None
         entry["difficulty"] = difficulty.score(
             entry["freqBand"],
             entry["_grades"],

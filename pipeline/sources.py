@@ -10,8 +10,11 @@ ATTRIBUTION.md from the same list. So adding a download means declaring it
 here, with its licence and the credit it is owed, or the lookup fails.
 """
 
+import json
 from dataclasses import dataclass, field
+from datetime import date
 from enum import Enum
+from pathlib import Path
 
 
 class Status(Enum):
@@ -282,3 +285,55 @@ def download_url(key: str, name: str) -> str:
 def uncredited() -> list[Source]:
     """Sources the app uses and does not name."""
     return [s for s in SOURCES if not s.credited and s.status is not Status.EVALUATING]
+
+
+# The kill switch: a source paused here is no longer read or downloaded, and
+# what it already gave the database stays as it is. Committed with the data,
+# so a pause shows in a diff and travels with the database it froze. Only the
+# sources below can be paused: each needs the sync that reads it to know how
+# to carry on without it.
+SWITCHES_PATH = Path("content/sources.json")
+PAUSABLE: dict[str, str] = {
+    "bccwj": (
+        "Words keep their difficulty and their group's share of running "
+        "Japanese; a word added while paused is scored from JMdict's frequency "
+        "bands, a new group gets no share, and no level is proposed (the bands alone disagree with the curriculum almost everywhere)."
+    ),
+}
+
+
+def paused() -> dict[str, dict[str, str]]:
+    """The paused sources, by key, each with `since` and `reason`."""
+    if not SWITCHES_PATH.exists():
+        return {}
+    found: dict[str, dict[str, str]] = json.loads(SWITCHES_PATH.read_text(encoding="utf-8")).get("paused", {})
+    unknown = set(found) - set(PAUSABLE)
+    if unknown:
+        raise SystemExit(f"{SWITCHES_PATH}: {', '.join(sorted(unknown))} cannot be paused; "
+                         f"pausable: {', '.join(sorted(PAUSABLE))}")
+    return found
+
+
+def is_paused(key: str) -> bool:
+    return key in paused()
+
+
+def _write_switches(found: dict[str, dict[str, str]]) -> None:
+    SWITCHES_PATH.write_text(json.dumps({"paused": found}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def pause(key: str, reason: str) -> None:
+    if key not in PAUSABLE:
+        raise ValueError(f"{key} cannot be paused; pausable: {', '.join(sorted(PAUSABLE))}")
+    if not reason.strip():
+        raise ValueError("a pause needs a reason")
+    found = paused()
+    found[key] = {"since": date.today().isoformat(), "reason": reason.strip()}
+    _write_switches(found)
+
+
+def resume(key: str) -> None:
+    found = paused()
+    found.pop(key, None)
+    _write_switches(found)
+

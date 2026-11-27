@@ -13,6 +13,9 @@ Run from the repo root:
     python3 pipeline/fetch.py --upgrade tatoeba/links   # or one of its files
     python3 pipeline/fetch.py --check             # which sources have something newer
 
+A source paused in content/sources.json (see tools/pause_source.py) is skipped
+by all three, and asking for its file fails.
+
 A normal run never changes the lock. Taking a newer source is an upgrade:
 deliberate, and visible as a diff of `sources.lock`.
 
@@ -36,7 +39,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Callable
 
-from sources import download_url
+from sources import SWITCHES_PATH, download_url, is_paused
 
 LOCK_PATH = "sources.lock"
 DATA_DIR = "data"
@@ -156,6 +159,8 @@ def ensure(key: str) -> str:
     its checksum: either the cache was touched, or upstream now serves a
     different file than the one locked.
     """
+    if is_paused(key.split("/")[0]):
+        raise SystemExit(f"fetch: {key.split('/')[0]} is paused in {SWITCHES_PATH}; nothing may read it")
     download = DOWNLOADS[key]
     entry = load_lock().get(key)
     if entry is None:
@@ -185,6 +190,9 @@ def upgrade(sources: set[str]) -> None:
     for key, download in DOWNLOADS.items():
         if sources and key.split("/")[0] not in sources and key not in sources:
             continue
+        if is_paused(key.split("/")[0]):
+            print(f"  paused, not upgraded: {key}")
+            continue
         version, url = download.latest()
         _download_to(download, url)
         old = lock.get(key, {}).get("sha256")
@@ -211,12 +219,16 @@ def check() -> None:
 
     for key, result in results.items():
         pinned = short(lock[key].get("version") or lock[key].get("fetched", ""))
+        if is_paused(key.split("/")[0]):
+            print(f"  {key:<{width}}  pinned {pinned:<22}  paused, not synced")
+            continue
         if result.newer is None:
             verdict = f"check failed: {result.error}" if result.error else "nothing cached to compare"
         else:
             verdict = f"newer: {short(result.latest)}" if result.newer else f"up to date ({short(result.latest)})"
         print(f"  {key:<{width}}  pinned {pinned:<22}  {verdict}")
-    newer = sorted({key.split('/')[0] for key, result in results.items() if result.newer})
+    newer = sorted({key.split('/')[0] for key, result in results.items()
+                    if result.newer and not is_paused(key.split('/')[0])})
     if newer:
         print(f"Upgrade with: python3 pipeline/fetch.py --upgrade {' '.join(newer)}")
 
@@ -248,7 +260,10 @@ def main() -> None:
         return
 
     for key in DOWNLOADS:
-        ensure(key)
+        if is_paused(key.split("/")[0]):
+            print(f"  paused: {key}")
+        else:
+            ensure(key)
 
 
 if __name__ == "__main__":

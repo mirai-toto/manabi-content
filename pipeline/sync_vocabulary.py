@@ -24,6 +24,7 @@ import sqlite3
 
 import overrides
 import proposals
+import sources
 import vocabulary_rules
 from committed_db import Report, sync_on_copy
 from proposals import Proposal
@@ -42,17 +43,20 @@ def link_kanji(db: sqlite3.Connection, vocabulary_id: int, word: str, kanji: set
     )
 
 
-def write_facts(db: sqlite3.Connection, vocabulary_id: int, entry: dict, taught: set[int]) -> None:
+def write_facts(db: sqlite3.Connection, vocabulary_id: int, entry: dict, taught: set[int],
+                keep_score: bool = False) -> None:
     """Write one candidate's facts onto its row: the entry's fact columns, its
-    senses and its kanji links. Level and group are not touched."""
+    senses and its kanji links. Level and group are not touched, nor, with
+    `keep_score` (BCCWJ paused), the difficulty it was scored with."""
     db.execute(
         "UPDATE vocabulary_entries SET word = ?, reading = ?, meaning = ?, part_of_speech = ?, "
-        "freq_band = ?, difficulty = ?, difficulty_source = ? WHERE id = ?",
-        (
-            entry["word"], entry["reading"], entry["meanings"].get("en", ""), entry["pos"],
-            entry["freqBand"], entry["difficulty"], entry["difficultySource"], vocabulary_id,
-        ),
+        "freq_band = ? WHERE id = ?",
+        (entry["word"], entry["reading"], entry["meanings"].get("en", ""), entry["pos"],
+         entry["freqBand"], vocabulary_id),
     )
+    if not keep_score:
+        db.execute("UPDATE vocabulary_entries SET difficulty = ?, difficulty_source = ? WHERE id = ?",
+                   (entry["difficulty"], entry["difficultySource"], vocabulary_id))
     db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ?", (vocabulary_id,))
     db.executemany(
         "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, note, labels) "
@@ -85,8 +89,23 @@ def update_coverage(db: sqlite3.Connection, by_id: dict[str, dict]) -> None:
 
     The share is summed in the rules' frequency order, ranked words before
     unranked ones, the order the groups were first cut in, so an unchanged
-    group gets the very same float.
+    group gets the very same float. While BCCWJ is paused there is no share to
+    sum: a group keeps the one it has, and a new group gets 0, which is what
+    the app already reads as "not measured".
     """
+    if any(c["corpusShare"] is None for c in by_id.values()):
+        kept: dict[tuple[int, int], float] = {
+            (level, group): share
+            for level, group, share in db.execute("SELECT vocabulary_level, group_index, corpus_share FROM coverage_groups")
+        }
+        sizes = db.execute("SELECT vocabulary_level, group_index, count(*) FROM vocabulary_entries GROUP BY 1, 2").fetchall()
+        db.execute("DELETE FROM coverage_groups")
+        db.executemany(
+            "INSERT INTO coverage_groups (vocabulary_level, group_index, word_count, corpus_share) VALUES (?, ?, ?, ?)",
+            [(level, group, count, kept.get((level, group), 0.0)) for level, group, count in sizes],
+        )
+        return
+
     groups: dict[tuple[int, int], list[dict]] = {}
     counts: dict[tuple[int, int], int] = {}
     for jmdict_id, level, group in db.execute(
@@ -140,12 +159,14 @@ def propose(rows: list[tuple[int, str, str, int]], candidates: list[dict]) -> li
 def sync(db: sqlite3.Connection) -> Report:
     """Update the facts of every word in `db`."""
     kanji: dict[int, int | None] = vocabulary_rules.kanji_grades(db)
-    candidates: list[dict] = vocabulary_rules.read_candidates(kanji)
-    by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
-
     rows: list[tuple[int, str, str, int]] = db.execute(
         "SELECT id, jmdict_id, word, vocabulary_level FROM vocabulary_entries ORDER BY id"
     ).fetchall()
+    candidates: list[dict] = vocabulary_rules.read_candidates(
+        kanji, {jmdict_id: word for _, jmdict_id, word, _ in rows}
+    )
+    by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
+    keep_score: bool = sources.is_paused("bccwj")
     taught: set[int] = set(kanji)
     warnings: list[str] = []
     for vocabulary_id, jmdict_id, word, _ in rows:
@@ -153,13 +174,18 @@ def sync(db: sqlite3.Connection) -> Report:
         if entry is None:
             warnings.append(f"{word} ({jmdict_id}): not a common JMdict entry any more, facts kept as they were")
             continue
-        write_facts(db, vocabulary_id, entry, taught)
+        write_facts(db, vocabulary_id, entry, taught, keep_score)
 
     notes: list[str] = apply_overrides(db, taught)
     update_coverage(db, by_id)
 
     rejected = proposals.rejections()
     found = propose(rows, candidates)
+    if keep_score:
+        # Without BCCWJ the rules cut on JMdict's bands alone, which disagree
+        # with a curriculum cut on BCCWJ almost everywhere (9,247 proposals):
+        # only an entry JMdict dropped is still worth proposing.
+        found = [p for p in found if p.reason == "no longer a common JMdict entry"]
     shown = [p for p in found if p.key not in rejected]
     proposals.save("vocabulary", found)
     if len(shown) < len(found):
