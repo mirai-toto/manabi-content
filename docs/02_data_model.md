@@ -26,7 +26,7 @@ scratch. `content/` holds only authored JSON: `characters/kana.json` and
 
 ### `kanjis`
 
-The 2,225 kanji with a JLPT level: N5 80, N4 166, N3 371, N2 369, N1 1239.
+The 2,226 kanji with a JLPT level: N5 80, N4 166, N3 371, N2 369, N1 1240.
 
 | Column | Source | Rule |
 | --- | --- | --- |
