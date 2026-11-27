@@ -82,7 +82,7 @@ only through overrides.
 | Tables | The schema as a map: tables grouped by domain, their columns, and the links between them |
 | Browse | The content as the app shows it: kana, kanji by JLPT level, words by level and group, grammar lessons rendered; a page per word, kanji and sentence; and the raw tables, with search, filter and sort |
 | Curriculum | The sync's proposals: accept (runs `tools/curriculum.py`) or reject with a reason; add, move or remove a word; the groups of each level |
-| Corrections | Every override; "Correct" on a word, kanji or sentence page writes one and applies it in seconds; the sense labels and their texts in en, fr and de |
+| Corrections | Every override, and the sense labels with their texts in en, fr and de. A correction is made on the word, kanji or sentence page itself: Edit turns its facts into fields, and saving writes the override and applies it in seconds |
 | Sources | Check each source for a newer version; upgrade and sync, or sync only, as a background job with a live log |
 | Versions | What changed since the last commit; commit (message checked like CI's commitlint) or revert it; the releases |
 

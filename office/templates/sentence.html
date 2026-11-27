@@ -1,21 +1,55 @@
 {% extends "base.html" %}
-{% block title %}Sentence {{ tatoeba_id }}{% endblock %}
+{% import "_edit.html" as edit with context %}
+{% block title %}Sentence {{ key }}{% endblock %}
 {% block content %}
 {% include "_browse_nav.html" %}
-<p class="crumbs"><a href="{{ url_for('table', name='sentences') }}">Sentences</a> /</p>
-<p class="sentence-big jp">{{ first.row.furigana | ruby }}</p>
-<p class="muted">Tatoeba <a href="https://tatoeba.org/en/sentences/show/{{ tatoeba_id }}">#{{ tatoeba_id }}</a> · raw furigana <code>{{ first.row.furigana }}</code></p>
+{% set page_url = url_for('sentence', tatoeba_id=key | int) %}
+<p class="crumbs"><a href="{{ url_for('table', name='sentences') }}">Sentences</a> / #{{ key }}{% if editing %} / <strong>Editing</strong>{% endif %}</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
 
-<p><a href="{{ url_for('correction', kind='sentences', key=tatoeba_id) }}">Correct the furigana or a translation</a></p>
-
-{% include "_overrides.html" %}
-
-<div class="columns">
+{% if editing %}
+<form method="post" action="{{ url_for('correction', kind='sentences', key=key) }}" class="edit-form" {% if existing %}data-existing{% endif %}>
+  <p class="sentence-big jp" id="furigana-preview" aria-live="polite">{{ values.furigana | ruby }}</p>
+  <div class="sentence-fields">
+    <div class="field" data-name="Furigana">
+      <label class="field-label" for="f_furigana">Furigana, as <code>{漢字|かんじ}</code>{{ edit.corrected('furigana') }}</label>
+      <input type="text" id="f_furigana" name="f_furigana" value="{{ values.furigana }}" data-was="{{ current.furigana }}" class="jp" data-ruby-preview="furigana-preview">
+    </div>
+  </div>
   <section>
     <h2>Translations</h2>
-    <table>
-      <tbody>{% for locale, text in first.translations.items() %}<tr><td><code>{{ locale }}</code></td><td>{{ text }}</td></tr>{% endfor %}</tbody>
-    </table>
+    <div class="lang-rows">
+      {% for locale, text in values.translations.items() %}
+      <div class="field lang-row" data-name="{{ locale | language }} translation">
+        <label class="field-label" for="t_{{ locale }}">{{ locale | language }}{% if existing and locale in existing.get('translations', {}) %} <span class="tag warn">corrected</span>{% endif %}</label>
+        <input type="text" id="t_{{ locale }}" name="translations_{{ locale }}" value="{{ text }}" data-was="{{ current.translations[locale] }}">
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {{ edit.edit_bar(page_url, values.reason if 'reason' in values else existing.reason if existing else '') }}
+</form>
+
+{% else %}
+<div class="title-row">
+  <p class="sentence-big jp detail-title">{{ first.row.furigana | ruby }}</p>
+  <div class="detail-actions">
+    <a class="button ghost" href="{{ url_for('table', name='sentences', col='tatoeba_id', val=key) }}">Raw row</a>
+    <a class="button" href="{{ page_url }}?edit=1">Edit</a>
+  </div>
+</div>
+<p class="muted">Tatoeba <a href="https://tatoeba.org/en/sentences/show/{{ key }}">#{{ key }}</a> · furigana <code>{{ first.row.furigana }}</code></p>
+
+{{ edit.corrections_banner(overrides, page_url ~ '?edit=1', 'sentences', key) }}
+
+<div class="detail-columns">
+  <section class="wide">
+    <h2>Translations</h2>
+    <dl class="lang-rows">
+      {% for locale, text in first.translations.items() %}
+      <div class="lang-row"><dt>{{ locale | language }}</dt><dd>{{ text }}</dd></div>
+      {% endfor %}
+    </dl>
   </section>
   <section>
     <h2>Illustrates</h2>
@@ -24,4 +58,6 @@
     </ul>
   </section>
 </div>
+{% endif %}
+<script src="{{ url_for('static', filename='detail.js') }}"></script>
 {% endblock %}

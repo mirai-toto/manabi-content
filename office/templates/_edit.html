@@ -1,0 +1,73 @@
+{#- Editing a page in place: each field carries its value before the edit in
+    data-was, and static/detail.js marks the changed ones, offers Undo and
+    counts them in the save bar. -#}
+
+{% macro corrected(field) -%}
+{%- if existing and field in existing %} <span class="tag warn">corrected</span>{% endif -%}
+{%- endmacro %}
+
+{% macro field(name, label, value, was, jp=False, big=False) %}
+<div class="field" data-name="{{ label }}">
+  <label class="field-label" for="f_{{ name }}">{{ label }}{{ corrected(name) }}</label>
+  <input type="text" id="f_{{ name }}" name="f_{{ name }}" value="{{ value }}" data-was="{{ was }}" class="{{ 'jp' if jp }} {{ 'big-input' if big }}">
+</div>
+{% endmacro %}
+
+{#- A list kept in one text column, like コウ、ギョウ: one chip per item. -#}
+{% macro chips(name, label, value, was, sep='、') %}
+<div class="field" data-name="{{ label }}">
+  <span class="field-label">{{ label }}{{ corrected(name) }}</span>
+  <div class="chips-edit jp" data-sep="{{ sep }}">
+    <input type="hidden" name="f_{{ name }}" value="{{ value }}" data-was="{{ was }}">
+    <span class="chip-list"></span>
+    <input type="text" class="chip-input" placeholder="add, Enter" aria-label="Add to {{ label | lower }}">
+  </div>
+</div>
+{% endmacro %}
+
+{#- The bar pinned to the bottom of an edited page: what changed, the
+    reason, and save. `back` is the page without edit mode. -#}
+{% macro edit_bar(back, reason) %}
+<div class="edit-bar" role="region" aria-label="Save the correction">
+  <div class="edit-bar-inner">
+    <details class="edit-changes">
+      <summary class="edit-count">No changes</summary>
+      <ul class="edit-list"></ul>
+    </details>
+    <label class="edit-reason">
+      <span>Reason</span>
+      <input type="text" name="reason" value="{{ reason }}" placeholder="Why the source is wrong here">
+    </label>
+    <a class="button secondary" href="{{ back }}">Discard</a>
+    <button type="submit" class="edit-save" disabled>Save and apply</button>
+    <span class="edit-hint muted"></span>
+  </div>
+</div>
+{% endmacro %}
+
+{% set FIELD_NAMES = {'meaning': 'Meaning', 'on_reading': 'On readings', 'kun_reading': 'Kun readings',
+                      'word': 'Word', 'reading': 'Reading', 'part_of_speech': 'Part of speech',
+                      'furigana': 'Furigana'} %}
+
+{#- What the page's correction changes, and its reason, above the facts. -#}
+{% macro corrections_banner(overrides, edit_url, kind, key) %}
+{% for o in overrides %}
+<section class="corrected-banner">
+  <div>
+    <strong>Corrected:</strong>
+    {% set names = [] %}
+    {%- for f, v in o.items() if f not in ('reason', 'jmdict_id', 'character', 'tatoeba_id') -%}
+      {%- if v is mapping -%}
+        {%- for locale in v %}{% do names.append(locale | language ~ (' senses' if f == 'senses' else ' translation' if kind == 'sentences' else ' meaning')) %}{% endfor -%}
+      {%- else %}{% do names.append(FIELD_NAMES.get(f, f)) %}{% endif -%}
+    {%- endfor %}
+    {{ names | join(', ') }}.
+    <span class="muted">{{ o.reason }}</span>
+  </div>
+  <a href="{{ edit_url }}">Edit</a>
+  <form method="post" action="{{ url_for('correction_delete', kind=kind, key=key) }}" onsubmit="return confirm('Remove this correction? The sync writes the source values back.')">
+    <button type="submit" class="link">Remove</button>
+  </form>
+</section>
+{% endfor %}
+{% endmacro %}

@@ -17,6 +17,7 @@ from office.docs import table_docs
 app = Flask(__name__)
 # Page edits show on reload, without restarting the office.
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+app.jinja_env.add_extension("jinja2.ext.do")
 jmdict.start()
 
 # Which syncs read each source, in pipeline order. An upgrade runs them, then
@@ -150,6 +151,21 @@ def svg(text: str | None) -> Markup:
     return Markup(text[text.index("<svg"):])
 
 
+# Locale codes as they appear in the tables: two letters for kanji and
+# senses, three for Tatoeba's sentence translations.
+LANGUAGES: dict[str, str] = {
+    "en": "English", "eng": "English", "fr": "French", "fra": "French", "de": "German", "deu": "German",
+    "es": "Spanish", "spa": "Spanish", "pt": "Portuguese", "por": "Portuguese", "it": "Italian",
+    "ita": "Italian", "nl": "Dutch", "nld": "Dutch", "hu": "Hungarian", "hun": "Hungarian",
+    "ru": "Russian", "rus": "Russian", "sl": "Slovenian", "slv": "Slovenian", "sv": "Swedish", "swe": "Swedish",
+}
+
+
+@app.template_filter("language")
+def language(locale: str) -> str:
+    return LANGUAGES.get(locale, locale)
+
+
 @app.context_processor
 def helpers() -> dict:
     return {"link_for": browse.link_for, "running_job": jobs.running()}
@@ -186,7 +202,7 @@ def schema_diagram():
 
 BROWSE_ENDPOINTS: frozenset[str] = frozenset({
     "browse_home", "browse_kana", "browse_kanji", "browse_vocabulary", "browse_vocabulary_group",
-    "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence",
+    "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence", "correction",
 })
 
 
@@ -288,31 +304,45 @@ def table(name: str) -> str:
     return render_template("table.html", name=name, page=page, doc=table_docs().get(name), args=request.args)
 
 
+# Each correctable kind's page: its endpoint, the URL argument holding the
+# key, and its template. The page reads its facts, and with ?edit turns them
+# into a correction form in place.
+DETAIL: dict[str, tuple[str, str, str]] = {
+    "kanji": ("kanji", "character", "kanji.html"),
+    "vocabulary": ("word", "jmdict_id", "word.html"),
+    "sentences": ("sentence", "tatoeba_id", "sentence.html"),
+}
+LOADERS = {"kanji": browse.kanji, "vocabulary": browse.word, "sentences": browse.sentence}
+
+
+def _detail(kind: str, key: str, editing: bool = False, form=None, error: str = "") -> str:
+    """A word, kanji or sentence page. Editing, it also gets the correctable
+    values (from the failed form when there is one)."""
+    with state.connect() as db:
+        found = LOADERS[kind](db, int(key) if kind == "sentences" else key)
+        if found is None:
+            abort(404)
+        if editing:
+            current = state.current_values(db, kind, key)
+            found |= {"current": current, "values": state.form_values(kind, current, form) if form else current}
+    return render_template(DETAIL[kind][2], kind=kind, key=key, editing=editing, error=error,
+                           existing=next(iter(state.overrides_for(kind, key)), None),
+                           labels=state.sense_labels(), groups=state.LABEL_GROUPS, **found)
+
+
 @app.get("/words/<jmdict_id>")
 def word(jmdict_id: str) -> str:
-    with state.connect() as db:
-        found = browse.word(db, jmdict_id)
-    if found is None:
-        abort(404)
-    return render_template("word.html", labels=state.sense_labels(), **found)
+    return _detail("vocabulary", jmdict_id, "edit" in request.args)
 
 
 @app.get("/kanji/<character>")
 def kanji(character: str) -> str:
-    with state.connect() as db:
-        found = browse.kanji(db, character)
-    if found is None:
-        abort(404)
-    return render_template("kanji.html", **found)
+    return _detail("kanji", character, "edit" in request.args)
 
 
 @app.get("/sentences/<int:tatoeba_id>")
 def sentence(tatoeba_id: int) -> str:
-    with state.connect() as db:
-        found = browse.sentence(db, tatoeba_id)
-    if found is None:
-        abort(404)
-    return render_template("sentence.html", tatoeba_id=tatoeba_id, **found)
+    return _detail("sentences", str(tatoeba_id), "edit" in request.args)
 
 
 @app.get("/go/<kind>/<int:row_id>")
@@ -551,30 +581,31 @@ def corrections() -> str:
 
 @app.route("/corrections/<kind>/<key>", methods=["GET", "POST"])
 def correction(kind: str, key: str):
+    """Corrections are made on the page itself: a GET opens it in edit mode,
+    a POST saves, or shows the page again with the problem."""
     if kind not in state.CORRECTABLE:
         abort(404)
+    endpoint, argument, _ = DETAIL[kind]
+    if request.method == "GET":
+        return redirect(url_for(endpoint, **{argument: key}, edit=1))
     with state.connect() as db:
         current = state.current_values(db, kind, key)
     if current is None:
         abort(404)
     existing = next(iter(state.overrides_for(kind, key)), None)
-    error = ""
-    if request.method == "POST":
-        entry = state.correction_entry(kind, key, current, request.form, existing)
-        plain = FURIGANA.sub(r"\1", entry.get("furigana", ""))
-        if "furigana" in entry and plain != current.get("japanese"):
-            error = f"The furigana must spell the sentence: without readings it reads {plain}."
+    entry = state.correction_entry(kind, key, current, request.form, existing)
+    plain = FURIGANA.sub(r"\1", entry.get("furigana", ""))
+    if "furigana" in entry and plain != current.get("japanese"):
+        error = f"The furigana must spell the sentence: without readings it reads {plain}."
+    else:
+        try:
+            state.save_correction(kind, entry)
+        except ValueError as problem:
+            error = str(problem).capitalize() + "."
         else:
-            try:
-                state.save_correction(kind, entry)
-            except ValueError as problem:
-                error = str(problem).capitalize() + "."
-            else:
-                return _start(f"Correct {key}", [jobs.python("pipeline/apply_overrides.py"),
-                                                 jobs.python("tools/diff.py")])
-    return render_template("correction.html", kind=kind, key=key, spec=state.CORRECTABLE[kind],
-                           current=current, existing=existing, error=error, form=request.form,
-                           labels=state.sense_labels(), groups=state.LABEL_GROUPS)
+            return _start(f"Correct {key}", [jobs.python("pipeline/apply_overrides.py"),
+                                             jobs.python("tools/diff.py")])
+    return _detail(kind, key, editing=True, form=request.form, error=error)
 
 
 @app.route("/corrections/labels", methods=["GET", "POST"])

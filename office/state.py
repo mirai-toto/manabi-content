@@ -253,6 +253,27 @@ def current_values(db: sqlite3.Connection, kind: str, key: str) -> dict | None:
     return values
 
 
+def form_values(kind: str, current: dict, form) -> dict:
+    """A submitted edit form (a MultiDict) in current_values' shape, plus its
+    reason, to show the page again as it was sent when the save fails."""
+    spec = CORRECTABLE[kind]
+    values: dict = {**current, "reason": form.get("reason", "")}
+    for field in spec["fields"]:
+        values[field] = form.get(f"f_{field}", current[field])
+    lists = spec["lists"]
+    if lists == "senses":
+        values["senses"] = {
+            locale: [{"glosses": glosses, "labels": [c for c in labels.split(",") if c], "note": note}
+                     for glosses, labels, note in zip(form.getlist(f"senses_{locale}_glosses"),
+                                                      form.getlist(f"senses_{locale}_labels"),
+                                                      form.getlist(f"senses_{locale}_note"))]
+            for locale in current["senses"]
+        }
+    else:
+        values[lists] = {locale: form.get(f"{lists}_{locale}", old) for locale, old in current[lists].items()}
+    return values
+
+
 def _form_senses(form, locale: str) -> list:
     """The senses a form gives for one language, rows with no glosses dropped;
     a sense with neither labels nor a note is saved as its glosses alone."""
