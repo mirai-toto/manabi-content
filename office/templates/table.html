@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ name }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{{ url_for('tables') }}">Tables</a> /</p>
+<p class="crumbs"><a href="{{ url_for('browse_tables') }}">Browse</a> /</p>
 <h1><code>{{ name }}</code></h1>
 {% if doc and (doc.model or doc.schema) %}<p class="lead">{{ (doc.model or doc.schema) | code }}</p>{% endif %}
 

@@ -34,12 +34,12 @@
 
 <div class="columns">
   <section>
-    <h2>Tables <a class="h-link" href="{{ url_for('schema_diagram') }}">Schema diagram →</a></h2>
+    <h2>Tables <a class="h-link" href="{{ url_for('tables') }}">Schema →</a></h2>
     <table>
       <thead><tr><th>Table</th><th class="num">Rows</th></tr></thead>
       <tbody>
         {% for t in tables %}
-        <tr><td><code>{{ t.name }}</code></td><td class="num">{{ '{:,}'.format(t.rows) }}</td></tr>
+        <tr><td><a href="{{ url_for('table', name=t.name) }}"><code>{{ t.name }}</code></a></td><td class="num">{{ '{:,}'.format(t.rows) }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

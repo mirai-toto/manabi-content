@@ -1,19 +1,114 @@
 {% extends "base.html" %}
 {% block title %}Tables{% endblock %}
 {% block content %}
-<h1>Tables <a class="h-link" href="{{ url_for('schema_diagram') }}">Schema diagram →</a></h1>
-<p class="muted">Every table in <code>db/manabi_do_content.db</code>. Descriptions come from <code>docs/02_data_model.md</code> and the comments in <code>schema/content.drift</code>.</p>
-<table>
-  <thead><tr><th>Table</th><th class="num">Rows</th><th>What it holds</th></tr></thead>
-  <tbody>
-    {% for t in tables %}
-    {% set doc = docs.get(t.name) %}
-    <tr>
-      <td><a href="{{ url_for('table', name=t.name) }}"><code>{{ t.name }}</code></a></td>
-      <td class="num">{{ '{:,}'.format(t.rows) }}</td>
-      <td class="desc">{% if t.user %}<span class="muted">Learner data, filled on the device; always empty here.</span> {% endif %}{{ ((doc.model or doc.schema) if doc else '') | code }}</td>
-    </tr>
+<h1>Tables <a class="h-link" href="{{ url_for('browse_tables') }}">Browse the rows →</a></h1>
+<p class="muted">The content schema, from <code>schema/content.drift</code>. A solid line is a <code>REFERENCES</code>; a dashed one is a join the code relies on without one. Hover a table to follow its links; open one to browse its rows.</p>
+
+{% macro card_html(c) %}
+<article class="t-card" id="t-{{ c.name }}" data-table="{{ c.name }}">
+  <a class="t-head" href="{{ url_for('table', name=c.name) }}">
+    <code class="t-name">{{ c.name }}</code>
+    <span class="t-rows">{{ '{:,}'.format(c.rows) }}</span>
+  </a>
+  {% if c.description %}<p class="t-desc">{{ c.description | code }}</p>{% endif %}
+  <ul class="t-cols">
+    {% for col in c.columns %}
+    <li {% if col.references %}data-ref="{{ col.references }}" {% if col.logical %}data-logical{% endif %}{% endif %}>
+      <span class="t-key">{% if col.primary %}<abbr title="Primary key">PK</abbr>{% endif %}</span>
+      <span class="t-col">{{ col.name }}</span>
+      {% if col.references %}<a class="t-ref {{ 'logical' if col.logical }}" href="#t-{{ col.references }}" title="{{ 'Joins' if col.logical else 'References' }} {{ col.references }}">→ {{ col.references }}</a>{% endif %}
+      <span class="t-type">{{ col.type | lower }}</span>
+    </li>
     {% endfor %}
-  </tbody>
-</table>
+  </ul>
+</article>
+{% endmacro %}
+
+<div class="schema-map" id="schema-map">
+  <svg class="schema-lines" id="schema-lines" aria-hidden="true"></svg>
+  {% for lane in lanes %}
+  <section class="lane lane-{{ lane.name | lower }}">
+    <h2 class="lane-name">{{ lane.name }}</h2>
+    {% for c in lane.cards %}{{ card_html(c) }}{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+
+<details class="learner">
+  <summary>Learner tables ({{ learner | length }}): filled on the device, always empty here</summary>
+  <div class="learner-cards">{% for c in learner %}{{ card_html(c) }}{% endfor %}</div>
+</details>
+
+<script>
+(() => {
+  const map = document.getElementById("schema-map");
+  const svg = document.getElementById("schema-lines");
+  const NS = "http://www.w3.org/2000/svg";
+
+  function draw() {
+    svg.replaceChildren();
+    const box = map.getBoundingClientRect();
+    svg.setAttribute("width", map.scrollWidth);
+    svg.setAttribute("height", map.scrollHeight);
+    if (getComputedStyle(svg).display === "none") return;
+    for (const row of map.querySelectorAll("li[data-ref]")) {
+      const from = row.closest(".t-card");
+      const to = document.getElementById("t-" + row.dataset.ref);
+      if (!to || !map.contains(to) || from === to) continue;
+      const a = row.getBoundingClientRect();
+      const b = to.querySelector(".t-head").getBoundingClientRect();
+      const y1 = a.top + a.height / 2 - box.top;
+      const y2 = b.top + b.height / 2 - box.top;
+      // Leave from the side facing the target; same lane: loop out on the right.
+      let x1, x2, bend, d;
+      if (Math.abs(a.left - b.left) < 20) {
+        x1 = a.right - box.left; x2 = b.right - box.left; bend = 40;
+        d = `M${x1},${y1} C${x1 + bend},${y1} ${x2 + bend},${y2} ${x2},${y2}`;
+      } else if (b.left > a.left) {
+        x1 = a.right - box.left; x2 = b.left - box.left;
+        bend = Math.max(30, (x2 - x1) / 2);
+        d = `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
+      } else {
+        x1 = a.left - box.left; x2 = b.right - box.left;
+        bend = Math.max(30, (x1 - x2) / 2);
+        d = `M${x1},${y1} C${x1 - bend},${y1} ${x2 + bend},${y2} ${x2},${y2}`;
+      }
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d);
+      path.dataset.from = from.dataset.table;
+      path.dataset.to = row.dataset.ref;
+      if ("logical" in row.dataset) path.classList.add("logical");
+      svg.append(path);
+      const dot = document.createElementNS(NS, "circle");
+      dot.setAttribute("cx", x2); dot.setAttribute("cy", y2); dot.setAttribute("r", 3);
+      dot.dataset.from = path.dataset.from; dot.dataset.to = path.dataset.to;
+      svg.append(dot);
+    }
+  }
+
+  function focus(name) {
+    const linked = new Set([name]);
+    for (const el of svg.children) {
+      const on = el.dataset.from === name || el.dataset.to === name;
+      el.classList.toggle("on", on);
+      if (on) { linked.add(el.dataset.from); linked.add(el.dataset.to); }
+    }
+    map.classList.add("focusing");
+    for (const card of map.querySelectorAll(".t-card")) card.classList.toggle("linked", linked.has(card.dataset.table));
+  }
+
+  function blur() {
+    map.classList.remove("focusing");
+    for (const el of svg.children) el.classList.remove("on");
+  }
+
+  for (const card of map.querySelectorAll(".t-card")) {
+    card.addEventListener("mouseenter", () => focus(card.dataset.table));
+    card.addEventListener("mouseleave", blur);
+  }
+  new ResizeObserver(draw).observe(map);
+  addEventListener("load", draw);
+  draw();
+})();
+</script>
 {% endblock %}

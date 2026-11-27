@@ -119,18 +119,24 @@ def overview() -> str:
 @app.get("/tables")
 def tables() -> str:
     with state.connect() as db:
-        listed = state.tables(db)
-    return render_template("tables.html", tables=listed, docs=table_docs())
+        rows = {t.name: t.rows for t in state.tables(db)}
+    lanes, learner = schema_graph.lanes(rows, table_docs())
+    return render_template("tables.html", lanes=lanes, learner=learner)
 
 
 @app.get("/schema")
-def schema_diagram() -> str:
-    learner = request.args.get("learner") == "1"
-    return render_template("schema.html", diagram=schema_graph.mermaid(learner), learner=learner,
-                           tables=sorted(t for t in schema_graph.tables() if learner or t not in state.USER_TABLES))
+def schema_diagram():
+    return redirect(url_for("tables"))
 
 
-@app.get("/tables/<name>")
+@app.get("/browse")
+def browse_tables() -> str:
+    with state.connect() as db:
+        listed = state.tables(db)
+    return render_template("browse.html", tables=listed, docs=table_docs())
+
+
+@app.get("/browse/<name>")
 def table(name: str) -> str:
     with state.connect() as db:
         if name not in browse.table_names(db):

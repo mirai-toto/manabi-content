@@ -79,7 +79,8 @@ only through overrides.
 | Page | What it does |
 | --- | --- |
 | Overview | Row counts, schema version, pinned sources, every check, uncommitted files |
-| Tables | Every table and column with its meaning; search, filter, sort; a page per word, kanji and sentence |
+| Tables | The schema as a map: tables grouped by domain, their columns, and the links between them |
+| Browse | Every table's rows: search, filter, sort; a page per word, kanji and sentence |
 | Curriculum | The sync's proposals: accept (runs `tools/curriculum.py`) or reject with a reason; add, move or remove a word; the groups of each level |
 | Corrections | Every override; "Correct" on a word, kanji or sentence page writes one and applies it in seconds |
 | Sources | Check each source for a newer version; upgrade and sync, or sync only, as a background job with a live log |
