@@ -18,13 +18,12 @@
 
   <h2>{{ spec.lists | capitalize }}</h2>
   {% if spec.lists == 'senses' %}
-  <p class="muted">Empty a sense's glosses to drop it.</p>
+  <p class="muted">Empty a sense's glosses to drop it. Labels are limited to transitive and intransitive: the app shows no others yet (see "Sense labels beyond vt and vi" in <code>docs/03_backlog.md</code>).</p>
   {% macro kind_select(locale, value) %}
   <select name="senses_{{ locale }}_kind" class="sense-kind" aria-label="Label">
     <option value="" {% if not value %}selected{% endif %}>—</option>
     {% for code in kinds %}<option value="{{ code }}" {% if code == value %}selected{% endif %}>{{ code | tag_label | striptags }}</option>{% endfor %}
     {% if value and value not in kinds %}<option value="{{ value }}" selected>{{ value | tag_label | striptags }}</option>{% endif %}
-    <option value="__new__">+ New label…</option>
   </select>
   {% endmacro %}
   {% macro sense_row(locale, n, glosses, kind, note) %}
@@ -79,22 +78,6 @@ for (const button of document.querySelectorAll(".add-sense")) {
     row.querySelector("input").focus();
   });
 }
-// "+ New label…": ask for the code, add it to every label list, select it.
-document.addEventListener("change", (event) => {
-  const select = event.target;
-  if (!select.matches?.(".sense-kind") || select.value !== "__new__") return;
-  const code = (prompt("New label, as a JMdict code (e.g. vt, vi, uk, col):") || "").trim();
-  if (!code) { select.value = select.dataset.previous || ""; return; }
-  for (const other of document.querySelectorAll(".sense-kind")) {
-    if (![...other.options].some((o) => o.value === code)) {
-      other.insertBefore(new Option(code, code), other.querySelector('option[value="__new__"]'));
-    }
-  }
-  select.value = code;
-});
-document.addEventListener("focusin", (event) => {
-  if (event.target.matches?.(".sense-kind")) event.target.dataset.previous = event.target.value;
-});
 (() => {
   const input = document.querySelector('input[name="f_furigana"]');
   const preview = document.querySelector(".preview");

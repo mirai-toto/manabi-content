@@ -237,6 +237,9 @@ def put(kind: str, entry: dict) -> None:
         raise ValueError("a language's senses cannot be empty")
     if any(not s["glosses"].strip() for senses in entry.get("senses", {}).values() for s in sense_items(senses)):
         raise ValueError("a sense needs its glosses")
+    if any(s["kind"] not in ("", "vt", "vi") for senses in entry.get("senses", {}).values()
+           for s in sense_items(senses)):
+        raise ValueError("a sense's kind can only be vt or vi: the app shows no other label yet")
     if any(not str(text).strip() for text in entry.get("translations", {}).values()):
         raise ValueError("a translation cannot be empty")
     others = [e for e in load(kind) if str(e[spec.key]) != str(entry[spec.key])]

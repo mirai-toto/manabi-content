@@ -572,9 +572,7 @@ def correction(kind: str, key: str):
             else:
                 return _start(f"Correct {key}", [jobs.python("pipeline/apply_overrides.py"),
                                                  jobs.python("tools/diff.py")])
-    with state.connect() as db:
-        kinds = [row[0] for row in db.execute(
-            "SELECT DISTINCT kind FROM vocabulary_senses WHERE kind <> '' ORDER BY kind")] if kind == "vocabulary" else []
+    kinds = ["vt", "vi"] if kind == "vocabulary" else []
     return render_template("correction.html", kind=kind, key=key, spec=state.CORRECTABLE[kind],
                            current=current, existing=existing, error=error, form=request.form, kinds=kinds)
 
