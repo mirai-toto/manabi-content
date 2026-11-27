@@ -14,6 +14,7 @@ drops. Each proposal is accepted with tools/curriculum.py, or rejected.
 """
 
 import json
+import sqlite3
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -145,3 +146,87 @@ def load(kind: str) -> tuple[list, float | None]:
     if not saved:
         return [], None
     return [KINDS[kind](**p) for p in saved["proposals"]], saved["at"]
+
+
+@dataclass(frozen=True)
+class Status:
+    pending: list
+    """Word proposals neither rejected nor already applied, add first."""
+    kanji: list
+    """Kanji proposals neither rejected nor already applied."""
+    kanji_at: float | None
+    rejected: list[dict]
+    """Rejection entries from content/curriculum_decisions.json."""
+    applied: int
+    """Proposals the curriculum already matches, accepted since the sync."""
+    at: float | None
+
+
+def status(db: sqlite3.Connection) -> Status:
+    """The latest syncs' proposals against the curriculum now: pending ones,
+    rejected ones, and how many were accepted since."""
+    found, at = load("vocabulary")
+    rejected = rejections()
+    levels: dict[str, int] = dict(db.execute("SELECT jmdict_id, vocabulary_level FROM vocabulary_entries"))
+
+    def applied(p) -> bool:
+        if p.action == "add":
+            return p.jmdict_id in levels
+        if p.action == "remove":
+            return p.jmdict_id not in levels
+        return levels.get(p.jmdict_id) == p.level
+
+    order = {"add": 0, "move": 1, "remove": 2}
+    pending = sorted(
+        (p for p in found if p.key not in rejected and not applied(p)),
+        key=lambda p: (order[p.action], p.level or 0, p.word),
+    )
+
+    kanji_found, kanji_at = load("kanji")
+    jlpt: dict[str, str] = dict(db.execute("SELECT character, jlpt_level FROM kanjis"))
+
+    def kanji_applied(p) -> bool:
+        if p.action == "add":
+            return p.character in jlpt
+        if p.action == "remove":
+            return p.character not in jlpt
+        return jlpt.get(p.character) == p.level
+
+    kanji = sorted(
+        (p for p in kanji_found if p.key not in rejected and not kanji_applied(p)),
+        key=lambda p: (order[p.action], p.level or "", p.character),
+    )
+    return Status(pending, kanji, kanji_at, list(rejected.values()),
+                     sum(1 for p in found if applied(p)) + sum(1 for p in kanji_found if kanji_applied(p)), at)
+
+
+def by_key(key: str):
+    """The latest sync's word or kanji proposal with this key, if any."""
+    kind = "kanji" if key.startswith("kanji-") else "vocabulary"
+    return next((p for p in load(kind)[0] if p.key == key), None)
+
+
+JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
+
+
+def accept_commands(chosen: list) -> list[list[str]]:
+    """The tools/curriculum.py arguments that accept these proposals: one
+    command per action, and per target level for moves. Adding or removing a
+    kanji has no command and is left out."""
+    words = [p for p in chosen if isinstance(p, Proposal)]
+    kanji = [p for p in chosen if isinstance(p, KanjiProposal) and p.action == "move"]
+    commands: list[list[str]] = []
+    adds = [p.jmdict_id for p in words if p.action == "add"]
+    if adds:
+        commands.append(["add", *adds])
+    for level in sorted({p.level for p in words if p.action == "move"}):
+        commands.append(["move", *[p.jmdict_id for p in words if p.action == "move" and p.level == level],
+                         "--level", str(level)])
+    removes = [p.jmdict_id for p in words if p.action == "remove"]
+    if removes:
+        commands.append(["remove", *removes])
+    for level in JLPT:
+        characters = [p.character for p in kanji if p.level == level]
+        if characters:
+            commands.append(["move-kanji", *characters, "--level", level])
+    return commands

@@ -11,8 +11,13 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from office import browse, catalog, jmdict, jobs, schema_graph, state, upstream, versions
+from office import browse, catalog, jmdict, jobs, schema_graph, state, versions
 from office.docs import table_docs
+
+# pipeline/ modules, on the path once office.state is imported.
+import overrides  # noqa: E402
+import proposals  # noqa: E402
+import upstream  # noqa: E402
 
 app = Flask(__name__)
 # Page edits show on reload, without restarting the office.
@@ -323,7 +328,7 @@ def _detail(kind: str, key: str, editing: bool = False, form=None, error: str = 
         if found is None:
             abort(404)
         if editing:
-            current = state.current_values(db, kind, key)
+            current = overrides.current_values(db, kind, key)
             found |= {"current": current, "values": state.form_values(kind, current, form) if form else current}
     return render_template(DETAIL[kind][2], kind=kind, key=key, editing=editing, error=error,
                            existing=next(iter(state.overrides_for(kind, key)), None),
@@ -450,7 +455,7 @@ def job_log(job_id: int):
 def curriculum() -> str:
     find = request.args.get("find", "").strip()
     with state.connect() as db:
-        found = state.curriculum_proposals(db)
+        found = proposals.status(db)
         taught: dict[str, tuple[int, int]] = {
             row[0]: (row[1], row[2])
             for row in db.execute("SELECT jmdict_id, vocabulary_level, group_index FROM vocabulary_entries")
@@ -460,27 +465,6 @@ def curriculum() -> str:
         "curriculum.html", p=found, error=request.args.get("error", "") or search_error,
         find=find, results=results, taught=taught,
     )
-
-
-def _curriculum_commands(keys: list[str]) -> list[list[str]]:
-    """tools/curriculum.py commands accepting these proposals: one per action,
-    and per target level for moves."""
-    chosen = [p for p in (state.proposal_by_key(key) for key in keys) if p]
-    commands: list[list[str]] = []
-    adds = [p.jmdict_id for p in chosen if p.action == "add" and hasattr(p, "jmdict_id")]
-    removes = [p.jmdict_id for p in chosen if p.action == "remove" and hasattr(p, "jmdict_id")]
-    if adds:
-        commands.append(jobs.python("tools/curriculum.py", "add", *adds))
-    for level in sorted({p.level for p in chosen if p.action == "move" and hasattr(p, "jmdict_id")}):
-        ids = [p.jmdict_id for p in chosen if p.action == "move" and p.level == level and hasattr(p, "jmdict_id")]
-        commands.append(jobs.python("tools/curriculum.py", "move", *ids, "--level", str(level)))
-    if removes:
-        commands.append(jobs.python("tools/curriculum.py", "remove", *removes))
-    for level in catalog.JLPT:
-        characters = [p.character for p in chosen if p.action == "move" and p.level == level and hasattr(p, "character")]
-        if characters:
-            commands.append(jobs.python("tools/curriculum.py", "move-kanji", *characters, "--level", level))
-    return commands
 
 
 @app.post("/curriculum/decide")
@@ -497,7 +481,8 @@ def curriculum_decide():
     if any(key.startswith(("kanji-add:", "kanji-remove:")) for key in keys):
         return redirect(url_for("curriculum", error="Adding or removing a kanji has no command yet: "
                                                     "reject the suggestion, or leave it pending."))
-    commands = _curriculum_commands(keys)
+    chosen = [p for p in (proposals.by_key(key) for key in keys) if p]
+    commands = [jobs.python("tools/curriculum.py", *args) for args in proposals.accept_commands(chosen)]
     return _start(f"Accept {len(keys)} curriculum proposal{'s' if len(keys) > 1 else ''}",
                   commands + [jobs.python("tools/diff.py")])
 
@@ -589,7 +574,7 @@ def correction(kind: str, key: str):
     if request.method == "GET":
         return redirect(url_for(endpoint, **{argument: key}, edit=1))
     with state.connect() as db:
-        current = state.current_values(db, kind, key)
+        current = overrides.current_values(db, kind, key)
     if current is None:
         abort(404)
     existing = next(iter(state.overrides_for(kind, key)), None)

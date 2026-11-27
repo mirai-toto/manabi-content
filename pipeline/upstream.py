@@ -19,8 +19,11 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 
-from office.state import ROOT, fetch
+import fetch
+
+ROOT = Path(__file__).resolve().parent.parent
 
 VERSIONED: frozenset[str] = frozenset({"jmdict/json", "kanji_data/json", "kanjivg/main_zip"})
 
@@ -68,7 +71,7 @@ def last() -> CheckRun | None:
 
 
 def _modified(url: str) -> str:
-    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "manabi-content/office"})
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "manabi-content"})
     with urllib.request.urlopen(request, timeout=20) as response:
         header = response.headers.get("Last-Modified")
     if not header:
@@ -94,7 +97,7 @@ def _changed(key: str, url: str) -> bool | None:
     path = ROOT / fetch.DOWNLOADS[key].path
     if not path.exists():
         return None
-    request = urllib.request.Request(url, headers={"User-Agent": "manabi-content/office"})
+    request = urllib.request.Request(url, headers={"User-Agent": "manabi-content"})
     with urllib.request.urlopen(request, timeout=120) as response:
         upstream = response.read()
     return _content_hash(upstream) != _content_hash(path.read_bytes())

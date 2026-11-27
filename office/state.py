@@ -145,63 +145,8 @@ def git_state() -> GitState:
     )
 
 
-@dataclass(frozen=True)
-class Proposals:
-    pending: list
-    """Word proposals neither rejected nor already applied, add first."""
-    kanji: list
-    """Kanji proposals neither rejected nor already applied."""
-    kanji_at: float | None
-    rejected: list[dict]
-    """Rejection entries from content/curriculum_decisions.json."""
-    applied: int
-    """Proposals the curriculum already matches, accepted since the sync."""
-    at: float | None
-
-
-def curriculum_proposals(db: sqlite3.Connection) -> Proposals:
-    found, at = proposals.load("vocabulary")
-    rejected = proposals.rejections()
-    levels: dict[str, int] = dict(db.execute("SELECT jmdict_id, vocabulary_level FROM vocabulary_entries"))
-
-    def applied(p) -> bool:
-        if p.action == "add":
-            return p.jmdict_id in levels
-        if p.action == "remove":
-            return p.jmdict_id not in levels
-        return levels.get(p.jmdict_id) == p.level
-
-    order = {"add": 0, "move": 1, "remove": 2}
-    pending = sorted(
-        (p for p in found if p.key not in rejected and not applied(p)),
-        key=lambda p: (order[p.action], p.level or 0, p.word),
-    )
-
-    kanji_found, kanji_at = proposals.load("kanji")
-    jlpt: dict[str, str] = dict(db.execute("SELECT character, jlpt_level FROM kanjis"))
-
-    def kanji_applied(p) -> bool:
-        if p.action == "add":
-            return p.character in jlpt
-        if p.action == "remove":
-            return p.character not in jlpt
-        return jlpt.get(p.character) == p.level
-
-    kanji = sorted(
-        (p for p in kanji_found if p.key not in rejected and not kanji_applied(p)),
-        key=lambda p: (order[p.action], p.level or "", p.character),
-    )
-    return Proposals(pending, kanji, kanji_at, list(rejected.values()),
-                     sum(1 for p in found if applied(p)) + sum(1 for p in kanji_found if kanji_applied(p)), at)
-
-
-def proposal_by_key(key: str):
-    kind = "kanji" if key.startswith("kanji-") else "vocabulary"
-    return next((p for p in proposals.load(kind)[0] if p.key == key), None)
-
-
 def reject_proposals(keys: list[str], reason: str) -> None:
-    found = [p for p in (proposal_by_key(key) for key in keys) if p]
+    found = [p for p in (proposals.by_key(key) for key in keys) if p]
     proposals.reject(found, reason)
 
 
@@ -222,35 +167,6 @@ CORRECTABLE: dict[str, dict] = {
 
 def all_overrides() -> dict[str, list[dict]]:
     return {kind: overrides.load(kind) for kind in CORRECTABLE}
-
-
-def current_values(db: sqlite3.Connection, kind: str, key: str) -> dict | None:
-    """The row's present values for every correctable field, overrides
-    included. None when the key is not in the database."""
-    spec = CORRECTABLE[kind]
-    row = db.execute(f"SELECT * FROM {spec['table']} WHERE {spec['key']} = ? LIMIT 1", (key,)).fetchone()
-    if row is None:
-        return None
-    values: dict = {field: row[field] or "" for field in spec["fields"]}
-    if kind == "kanji":
-        values["translations"] = dict(db.execute(
-            "SELECT locale, meaning FROM kanji_translations WHERE kanji_id = ? ORDER BY locale <> 'en', locale",
-            (row["id"],)).fetchall())
-    elif kind == "sentences":
-        values["japanese"] = row["japanese"]
-        values["translations"] = dict(db.execute(
-            "SELECT locale, translation FROM sentence_translations WHERE sentence_id = ? "
-            "ORDER BY locale <> 'eng', locale", (row["id"],)).fetchall())
-    else:
-        senses: dict[str, list[dict]] = {}
-        for locale, glosses, labels, note in db.execute(
-            "SELECT locale, glosses, labels, note FROM vocabulary_senses WHERE vocabulary_id = ? "
-            "ORDER BY locale <> 'en', locale, position", (row["id"],)
-        ):
-            senses.setdefault(locale, []).append(
-                {"glosses": glosses, "labels": [c for c in (labels or "").split(",") if c], "note": note or ""})
-        values["senses"] = senses
-    return values
 
 
 def form_values(kind: str, current: dict, form) -> dict:

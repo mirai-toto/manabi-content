@@ -220,6 +220,36 @@ def mismatches(db: sqlite3.Connection) -> list[str]:
     return faults
 
 
+def current_values(db: sqlite3.Connection, kind: str, key: object) -> dict | None:
+    """What a row holds now, overrides included, for every field an override
+    may set: its plain columns, then "translations" (language → text) or
+    "senses" (language → [{glosses, labels, note}]). A sentence also gets its
+    "japanese", which its furigana must spell. None when the key is not in the
+    database."""
+    spec = KINDS[kind]
+    columns = sorted(spec.columns) + (["japanese"] if kind == "sentences" else [])
+    row = db.execute(f"SELECT id, {', '.join(columns)} FROM {spec.table} WHERE {spec.key} = ? LIMIT 1",
+                     (str(key) if spec.key == "jmdict_id" else key,)).fetchone()
+    if row is None:
+        return None
+    values: dict = {column: row[i + 1] or "" for i, column in enumerate(columns)}
+    if kind == "vocabulary":
+        senses: dict[str, list[dict]] = {}
+        for locale, glosses, labels, note in db.execute(
+            "SELECT locale, glosses, labels, note FROM vocabulary_senses WHERE vocabulary_id = ? "
+            "ORDER BY locale <> 'en', locale, position", (row[0],)
+        ):
+            senses.setdefault(locale, []).append(
+                {"glosses": glosses, "labels": [c for c in (labels or "").split(",") if c], "note": note or ""})
+        values["senses"] = senses
+    else:
+        table, foreign_key, text = spec.translations
+        values["translations"] = dict(db.execute(
+            f"SELECT locale, {text} FROM {table} WHERE {foreign_key} = ? "
+            "ORDER BY locale NOT IN ('en', 'eng'), locale", (row[0],)).fetchall())
+    return values
+
+
 def _save(kind: str, entries: list[dict]) -> None:
     spec = KINDS[kind]
     path = OVERRIDES_DIR / spec.file

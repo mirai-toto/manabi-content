@@ -18,7 +18,7 @@ Dart and no UI.
 | `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
 | `dist/` | Where the release workflow stages the published file. Git ignores this |
 | `office/` | The content back office, a local web page over the pipeline |
-| `tools/` | Setup, browsing, diffing and curriculum edits |
+| `tools/` | Setup, browsing, diffing, curriculum edits and corrections |
 
 ## Run it
 
@@ -57,6 +57,7 @@ pipeline with an error.
 python3 pipeline/fetch.py                     # fetch what is missing, verify all
 python3 pipeline/fetch.py --upgrade           # take the latest of every source
 python3 pipeline/fetch.py --upgrade tatoeba   # or just one
+python3 pipeline/fetch.py --check             # which sources have something newer, changing nothing
 ```
 
 Taking a newer source is always an upgrade, reviewed as a diff of
@@ -98,10 +99,13 @@ tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:80
 tools/check.py     # the rules the database must hold; fails when one breaks
 tools/diff.py      # what changed since the last commit, in words: words moved, meanings, sentences…
 tools/curriculum.py add|remove|move <jmdict_id>…   # change which words are taught, and where
+tools/curriculum.py proposals [--json]              # what the syncs propose, each with its key
+tools/correct.py show|list|set|delete               # correct facts, one or a batch (below)
 ```
 
 The syncs print their curriculum proposals as `tools/curriculum.py` commands;
-run a line to accept it. A rejected proposal is recorded with its reason in
+run a line to accept it, or `tools/curriculum.py accept KEY…` and
+`reject KEY… --reason "…"`. A rejected proposal is recorded with its reason in
 `content/curriculum_decisions.json`, and the sync stops proposing it. A
 removal leaves its group short rather than reshuffling the groups after it.
 
@@ -137,6 +141,12 @@ facts and fails, leaving `db/` unchanged, when a key is gone, a field is not
 allowed, a `reason` is missing or a furigana no longer spells its sentence. It
 says when the source has caught up and an override can go. `tools/check.py`
 fails when the database does not hold an override.
+
+`tools/correct.py` does the same from the command line, one entry or a batch:
+`show` prints a row's values in an override's own shape, `set` takes JSON
+Lines entries (each an override plus its `"kind"`), checks them all before
+writing, applies them, and puts every file back if one entry or the applied
+result fails. `delete` removes corrections and runs the owning sync.
 
 When the same mistake shows up in many rows, fix the rule instead.
 
