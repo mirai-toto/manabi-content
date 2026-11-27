@@ -11,12 +11,13 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from office import browse, jobs, state, upstream, versions
+from office import browse, jmdict, jobs, state, upstream, versions
 from office.docs import table_docs
 
 app = Flask(__name__)
 # Page edits show on reload, without restarting the office.
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+jmdict.start()
 
 # Which syncs read each source, in pipeline order. An upgrade runs them, then
 # the diff report.
@@ -268,9 +269,18 @@ def job_log(job_id: int):
 
 @app.get("/curriculum")
 def curriculum() -> str:
+    find = request.args.get("find", "").strip()
     with state.connect() as db:
         found = state.curriculum_proposals(db)
-    return render_template("curriculum.html", p=found, error=request.args.get("error", ""))
+        taught: dict[str, tuple[int, int]] = {
+            row[0]: (row[1], row[2])
+            for row in db.execute("SELECT jmdict_id, vocabulary_level, group_index FROM vocabulary_entries")
+        } if find else {}
+    results, search_error = jmdict.search(find) if find else ([], "")
+    return render_template(
+        "curriculum.html", p=found, error=request.args.get("error", "") or search_error,
+        find=find, results=results, taught=taught,
+    )
 
 
 def _curriculum_commands(keys: list[str]) -> list[list[str]]:
@@ -343,9 +353,9 @@ def group(level: int, group: int) -> str:
 
 @app.post("/curriculum/add")
 def curriculum_add():
-    ids = request.form.get("jmdict_ids", "").split()
+    ids = request.form.getlist("jmdict_id")
     if not ids or not all(i.isdigit() for i in ids):
-        return redirect(url_for("curriculum", error="Give one or more JMdict ids, separated by spaces."))
+        return redirect(url_for("curriculum", find=request.form.get("find", ""), error="Select at least one word."))
     level = request.form.get("level", "")
     extra = ["--level", level] if level in ("1", "2", "3", "4", "5") else []
     return _start(f"Add {' '.join(ids)}", [jobs.python("tools/curriculum.py", "add", *ids, *extra),
