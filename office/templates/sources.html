@@ -21,12 +21,16 @@
   </div>
   <p class="muted">Runs {% for s in f.syncs %}<code>{{ s }}.py</code>{{ ', ' if not loop.last }}{% endfor %}, then <code>tools/diff.py</code>.</p>
   <table>
-    <thead><tr><th>File</th><th>Pinned</th><th>Fetched</th><th>Upstream</th></tr></thead>
+    <thead><tr><th>File</th><th>Retrieved from</th><th>Pinned</th><th>Fetched</th><th>Upstream</th></tr></thead>
     <tbody>
       {% for src in f.pinned %}
       {% set up = f.upstream[loop.index0] if f.upstream else None %}
       <tr>
         <td><code>{{ src.key }}</code></td>
+        <td>
+          {% set via = retrieval.get(src.key) %}
+          {% if via %}<a class="tag via" href="{{ src.url }}" title="{{ via.how }}">{{ via.label }}</a>{% else %}<span class="muted">—</span>{% endif %}
+        </td>
         <td class="mono">{{ src.version[:24] }}</td>
         <td>{{ src.fetched }}</td>
         <td>

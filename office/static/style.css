@@ -113,6 +113,8 @@ button.secondary { background: var(--surface); color: var(--text); border-color:
 .source-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .source-head h2 { margin: 12px 0 0; }
 .buttons { display: flex; gap: 8px; margin-top: 10px; }
+a.tag.via { color: var(--text); text-decoration: none; white-space: nowrap; }
+a.tag.via:hover { border-color: var(--accent); }
 .tag.newer { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .good-text { color: var(--good); }
 .bad-text { color: var(--bad); }

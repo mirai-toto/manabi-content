@@ -213,7 +213,7 @@ def sources() -> str:
             "upstream": [check.results.get(src.key) for src in pinned] if check else [],
             "newer": bool(check) and any(check.results.get(src.key) and check.results[src.key].newer for src in pinned),
         })
-    return render_template("sources.html", families=families, check=check)
+    return render_template("sources.html", families=families, check=check, retrieval=upstream.RETRIEVAL)
 
 
 @app.post("/sources/check")

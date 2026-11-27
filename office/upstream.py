@@ -18,6 +18,25 @@ VERSIONED: frozenset[str] = frozenset({"jmdict/json", "kanji_data/json", "kanjiv
 
 
 @dataclass(frozen=True)
+class Retrieval:
+    label: str
+    how: str
+    """How the file is downloaded and how a newer one is found."""
+
+
+RETRIEVAL: dict[str, Retrieval] = {
+    "jmdict/json": Retrieval("GitHub release", "A release asset; the GitHub API names the latest release."),
+    "kanjivg/main_zip": Retrieval("GitHub release", "A release asset; the GitHub API names the latest release."),
+    "kanji_data/json": Retrieval("GitHub raw file", "The file at a pinned commit; the GitHub API names the latest commit."),
+    "jmdict/raw_xml": Retrieval("FTP mirror", "EDRDG's latest file, no versions; its Last-Modified date tells if it changed."),
+    "kanjidic2/xml_gz": Retrieval("Website file", "EDRDG's latest file, no versions; its Last-Modified date tells if it changed."),
+    "tatoeba/sentences": Retrieval("Weekly export", "Tatoeba's latest export, no versions; its Last-Modified date tells if it changed."),
+    "tatoeba/links": Retrieval("Weekly export", "Tatoeba's latest export, no versions; its Last-Modified date tells if it changed."),
+    "bccwj/main_goihyo": Retrieval("Website file", "NINJAL's fixed 2011 word list; its Last-Modified date tells if it changed."),
+}
+
+
+@dataclass(frozen=True)
 class Upstream:
     key: str
     latest: str

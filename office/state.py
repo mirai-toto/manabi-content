@@ -73,13 +73,15 @@ class Source:
     version: str
     fetched: str
     cached: bool
+    url: str
 
 
 def sources() -> list[Source]:
     """Every pinned download, and whether its file is in data/ already."""
     lock: dict[str, dict[str, str]] = fetch.load_lock()
     return [
-        Source(key, entry["version"], entry.get("fetched", ""), (ROOT / fetch.DOWNLOADS[key].path).exists())
+        Source(key, entry["version"], entry.get("fetched", ""), (ROOT / fetch.DOWNLOADS[key].path).exists(),
+               entry.get("url", ""))
         for key, entry in sorted(lock.items())
     ]
 
