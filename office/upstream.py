@@ -4,15 +4,23 @@ A versioned source (jmdict-simplified, kanji-data, KanjiVG) is asked for its
 latest version. An unversioned one (raw JMdict, KANJIDIC2, Tatoeba, BCCWJ)
 serves only its latest file, so its Last-Modified date is compared with the
 day the pin was fetched.
+
+EDRDG rebuilds raw JMdict and KANJIDIC2 every night, and each build stamps its
+date inside the file, so neither the date nor a plain checksum says whether
+anything changed. Those two are small enough to download: their content,
+without the stamp, is compared with the cached file's.
 """
 
+import gzip
+import hashlib
+import re
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 
-from office.state import fetch
+from office.state import ROOT, fetch
 
 VERSIONED: frozenset[str] = frozenset({"jmdict/json", "kanji_data/json", "kanjivg/main_zip"})
 
@@ -68,13 +76,42 @@ def _modified(url: str) -> str:
     return parsedate_to_datetime(header).date().isoformat()
 
 
+# Rebuilt nightly with the build date inside; compared by content instead.
+NIGHTLY: frozenset[str] = frozenset({"jmdict/raw_xml", "kanjidic2/xml_gz"})
+STAMP = re.compile(rb"^.*(JMdict created:|<date_of_creation>|<database_version>).*$\n?", re.MULTILINE)
+
+
+def _content_hash(data: bytes) -> str:
+    """The checksum of a file's content without its build stamp."""
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    return hashlib.sha256(STAMP.sub(b"", data)).hexdigest()
+
+
+def _changed(key: str, url: str) -> bool | None:
+    """Whether the upstream file differs from the cached one beyond its build
+    stamp. None when nothing is cached to compare with."""
+    path = ROOT / fetch.DOWNLOADS[key].path
+    if not path.exists():
+        return None
+    request = urllib.request.Request(url, headers={"User-Agent": "manabi-content/office"})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        upstream = response.read()
+    return _content_hash(upstream) != _content_hash(path.read_bytes())
+
+
 def _check(key: str, entry: dict[str, str]) -> Upstream:
     try:
         if key in VERSIONED:
             latest = fetch.DOWNLOADS[key].latest()[0]
             return Upstream(key, latest, latest != entry["version"])
         modified = _modified(entry["url"])
-        return Upstream(key, modified, modified > entry.get("fetched", ""))
+        newer = modified > entry.get("fetched", "")
+        if newer and key in NIGHTLY:
+            changed = _changed(key, entry["url"])
+            if changed is not None:
+                return Upstream(key, modified if changed else f"{modified}, same content", changed)
+        return Upstream(key, modified, newer)
     except Exception as error:  # a network failure is a result to show, not a crash
         return Upstream(key, "", None, str(error)[:120])
 
