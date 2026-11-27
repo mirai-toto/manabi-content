@@ -2,9 +2,18 @@
 {% block title %}Curriculum{% endblock %}
 {% block content %}
 <h1>Curriculum</h1>
-<p class="lead">The sync never changes which words are taught or where. It proposes; you accept (runs <code>tools/curriculum.py</code>) or reject with a reason (saved in <code>content/curriculum_decisions.json</code>, so the next sync does not ask again).</p>
+<div class="explain">
+  <p><strong>Suggestions</strong> come from the vocabulary sync (JMdict, KANJIDIC2 or BCCWJ on <a href="{{ url_for('sources') }}">Sources</a>). It compares the 12,000 words the rules would teach with the words the app teaches:</p>
+  <ul>
+    <li><span class="tag action-add">add</span> the rules would teach it, the app does not</li>
+    <li><span class="tag action-remove">remove</span> the app teaches it, the rules would not</li>
+    <li><span class="tag action-move">move</span> the rules would put it in another level</li>
+  </ul>
+  <p>Nothing changes until you accept. A rejection is kept with its reason, so the next sync does not ask again.</p>
+  <p class="muted">Not suggestions: meanings, readings, translations and furigana are facts the sync updates on its own. Fix a wrong one in <a href="{{ url_for('corrections') }}">Corrections</a>.</p>
+</div>
 <p class="muted">
-  {% if p.at %}Proposals from the vocabulary sync {{ p.at | ago }}.{% else %}No proposals yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
+  {% if p.at %}Suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
   {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
   <a href="{{ url_for('levels') }}">Levels and groups →</a>
 </p>

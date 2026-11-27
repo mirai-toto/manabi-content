@@ -15,6 +15,8 @@ from office import browse, jobs, state, upstream, versions
 from office.docs import table_docs
 
 app = Flask(__name__)
+# Page edits show on reload, without restarting the office.
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 # Which syncs read each source, in pipeline order. An upgrade runs them, then
 # the diff report.
