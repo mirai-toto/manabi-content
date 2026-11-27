@@ -128,7 +128,7 @@ and not a hand edit, which the next sync would undo:
 | File | Key | Fields |
 | --- | --- | --- |
 | `kanji.json` | `character` | `meaning`, `on_reading`, `kun_reading`, `translations` (language → text) |
-| `vocabulary.json` | `jmdict_id` | `word`, `reading`, `meaning`, `part_of_speech`, `senses` (language → list of glosses) |
+| `vocabulary.json` | `jmdict_id` | `word`, `reading`, `meaning`, `part_of_speech`, `senses` (language → list of senses: the glosses, or `{glosses, kind, note}`) |
 | `sentences.json` | `tatoeba_id` | `furigana`, `translations` (language → text) |
 
 Then run `pipeline/apply_overrides.py`, which applies all three files in

@@ -241,19 +241,34 @@ def current_values(db: sqlite3.Connection, kind: str, key: str) -> dict | None:
             "SELECT locale, translation FROM sentence_translations WHERE sentence_id = ? "
             "ORDER BY locale <> 'eng', locale", (row["id"],)).fetchall())
     else:
-        senses: dict[str, list[str]] = {}
-        for locale, glosses in db.execute(
-            "SELECT locale, glosses FROM vocabulary_senses WHERE vocabulary_id = ? "
+        senses: dict[str, list[dict[str, str]]] = {}
+        for locale, glosses, kind, note in db.execute(
+            "SELECT locale, glosses, kind, note FROM vocabulary_senses WHERE vocabulary_id = ? "
             "ORDER BY locale <> 'en', locale, position", (row["id"],)
         ):
-            senses.setdefault(locale, []).append(glosses)
+            senses.setdefault(locale, []).append({"glosses": glosses, "kind": kind or "", "note": note or ""})
         values["senses"] = senses
     return values
 
 
-def correction_entry(kind: str, key: str, current: dict, form: dict[str, str], existing: dict | None) -> dict:
-    """The override a submitted form asks for: the fields that differ from the
-    row now, plus those the existing override already sets."""
+def _form_senses(form, locale: str) -> list:
+    """The senses a form gives for one language, rows with no glosses dropped;
+    a sense with neither kind nor note is saved as its glosses alone."""
+    rows = zip(form.getlist(f"senses_{locale}_glosses"), form.getlist(f"senses_{locale}_kind"),
+               form.getlist(f"senses_{locale}_note"))
+    senses: list = []
+    for glosses, sense_kind, note in rows:
+        glosses, sense_kind, note = glosses.strip(), sense_kind.strip(), note.strip()
+        if not glosses:
+            continue
+        extra = {k: v for k, v in (("kind", sense_kind), ("note", note)) if v}
+        senses.append({"glosses": glosses, **extra} if extra else glosses)
+    return senses
+
+
+def correction_entry(kind: str, key: str, current: dict, form, existing: dict | None) -> dict:
+    """The override a submitted form (a MultiDict) asks for: the fields that
+    differ from the row now, plus those the existing override already sets."""
     spec = CORRECTABLE[kind]
     entry: dict = {overrides.KINDS[kind].key: int(key) if kind == "sentences" else key}
     keep = set(existing or {}) - {"reason"}
@@ -266,12 +281,16 @@ def correction_entry(kind: str, key: str, current: dict, form: dict[str, str], e
     lists = spec["lists"]
     changed: dict = dict((existing or {}).get(lists, {}))
     for locale, old in current[lists].items():
-        if f"{lists}_{locale}" not in form:
-            continue
-        raw = form[f"{lists}_{locale}"]
-        new = [line.strip() for line in raw.splitlines() if line.strip()] if lists == "senses" else raw.strip()
-        if new != old:
-            changed[locale] = new
+        if lists == "senses":
+            if f"senses_{locale}_glosses" not in form:
+                continue
+            new = _form_senses(form, locale)
+            if overrides.sense_items(new) != old:
+                changed[locale] = new
+        elif f"{lists}_{locale}" in form:
+            new = form[f"{lists}_{locale}"].strip()
+            if new != old:
+                changed[locale] = new
     if changed:
         entry[lists] = changed
     entry["reason"] = form.get("reason", "").strip()

@@ -274,3 +274,10 @@ h3.minor, h2.minor { font-size: 14px; margin: 18px 0 8px; color: var(--muted); f
 .word-ruby a { text-decoration: none; }
 .word-ruby rt { font-size: 10px; color: var(--muted); }
 .kanji-words td { vertical-align: middle; }
+.senses-edit { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.senses-edit summary { margin: 0; }
+.sense-rows { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.sense-row { display: grid; grid-template-columns: 22px 2fr 80px 1fr; gap: 6px; align-items: center; }
+.sense-no { color: var(--muted); font-size: 12px; text-align: right; }
+@media (max-width: 760px) { .sense-row { grid-template-columns: 22px 1fr; } .sense-row .sense-kind, .sense-row .sense-note { grid-column: 2; } }
+.correction:has(.senses-edit) { max-width: 1100px; }

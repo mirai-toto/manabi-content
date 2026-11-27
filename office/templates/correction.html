@@ -17,17 +17,45 @@
   {% endfor %}
 
   <h2>{{ spec.lists | capitalize }}</h2>
+  {% if spec.lists == 'senses' %}
+  <p class="muted">Each sense: its glosses separated by "; ", a label (transitive, intransitive…) and a note. Empty the glosses to drop a sense.</p>
+  <datalist id="sense-kinds"><option value="vt">transitive verb</option><option value="vi">intransitive verb</option></datalist>
+  {% for locale, senses in current.senses.items() %}
+  <details class="senses-edit" {% if loop.first or (existing and locale in existing.get('senses', {})) %}open{% endif %}>
+    <summary><code>{{ locale }}</code> · {{ senses | length }} sense{{ 's' if senses | length != 1 }}{% if existing and locale in existing.get('senses', {}) %} <span class="tag">corrected</span>{% endif %}</summary>
+    <div class="sense-rows" data-locale="{{ locale }}">
+      {% if form %}
+        {% for g in form.getlist('senses_' ~ locale ~ '_glosses') %}
+        {% set i = loop.index0 %}
+        <div class="sense-row">
+          <span class="sense-no">{{ loop.index }}</span>
+          <input type="text" name="senses_{{ locale }}_glosses" value="{{ g }}" placeholder="glosses">
+          <input type="text" name="senses_{{ locale }}_kind" value="{{ form.getlist('senses_' ~ locale ~ '_kind')[i] }}" list="sense-kinds" placeholder="label" class="sense-kind">
+          <input type="text" name="senses_{{ locale }}_note" value="{{ form.getlist('senses_' ~ locale ~ '_note')[i] }}" placeholder="note" class="sense-note">
+        </div>
+        {% endfor %}
+      {% else %}
+        {% for s in senses %}
+        <div class="sense-row">
+          <span class="sense-no">{{ loop.index }}</span>
+          <input type="text" name="senses_{{ locale }}_glosses" value="{{ s.glosses }}" placeholder="glosses">
+          <input type="text" name="senses_{{ locale }}_kind" value="{{ s.kind }}" list="sense-kinds" placeholder="label" class="sense-kind" title="{{ s.kind | tag_label | striptags }}">
+          <input type="text" name="senses_{{ locale }}_note" value="{{ s.note }}" placeholder="note" class="sense-note">
+        </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <button type="button" class="secondary small add-sense" data-locale="{{ locale }}">+ Add a sense</button>
+  </details>
+  {% endfor %}
+  {% else %}
   {% for locale, value in current[spec.lists].items() %}
   <label>
     <span><code>{{ locale }}</code>{% if existing and locale in existing.get(spec.lists, {}) %} <span class="tag">corrected</span>{% endif %}</span>
-    {% if spec.lists == 'senses' %}
-    <textarea name="senses_{{ locale }}" rows="{{ [value | length, 2] | max }}">{{ form.get('senses_' ~ locale, value | join('\n')) }}</textarea>
-    {% else %}
     <input type="text" name="translations_{{ locale }}" value="{{ form.get('translations_' ~ locale, value) }}">
-    {% endif %}
   </label>
   {% endfor %}
-  {% if spec.lists == 'senses' %}<p class="muted">One sense per line, glosses separated by "; ".</p>{% endif %}
+  {% endif %}
 
   <label>
     <span>Reason (required)</span>
@@ -36,6 +64,17 @@
   <div class="actions"><button type="submit">Save and apply</button><a href="{{ pages[kind] }}">Cancel</a></div>
 </form>
 <script>
+for (const button of document.querySelectorAll(".add-sense")) {
+  button.addEventListener("click", () => {
+    const rows = document.querySelector(`.sense-rows[data-locale="${button.dataset.locale}"]`);
+    const last = rows.lastElementChild;
+    const row = last.cloneNode(true);
+    for (const input of row.querySelectorAll("input")) { input.value = ""; input.removeAttribute("title"); }
+    row.querySelector(".sense-no").textContent = rows.children.length + 1;
+    rows.append(row);
+    row.querySelector("input").focus();
+  });
+}
 (() => {
   const input = document.querySelector('input[name="f_furigana"]');
   const preview = document.querySelector(".preview");

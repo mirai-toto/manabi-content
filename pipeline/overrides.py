@@ -7,7 +7,9 @@ The files live in content/overrides/, one per kind:
     sentences.json   keyed on "tatoeba_id"
 
 Each entry names one row by its stable key, gives only the fields to replace,
-and a "reason". See docs/01_philosophy.md: an override fixes one value; a
+and a "reason". A word's "senses" maps a language to its list of senses, each
+either the glosses alone ("to stop; to halt") or an object with the glosses and
+an optional "kind" (vt, vi) and "note". See docs/01_philosophy.md: an override fixes one value; a
 source wrong for a class of values needs a rule fix instead.
 
 A sync applies its file right after writing the facts, in the same
@@ -96,11 +98,28 @@ def _translations(db: sqlite3.Connection, spec: Kind, row_id: int) -> dict[str, 
     return dict(db.execute(f"SELECT locale, {text} FROM {table} WHERE {foreign_key} = ?", (row_id,)).fetchall())
 
 
-def _senses(db: sqlite3.Connection, row_id: int, locale: str) -> list[str]:
-    return [row[0] for row in db.execute(
-        "SELECT glosses FROM vocabulary_senses WHERE vocabulary_id = ? AND locale = ? ORDER BY position",
+def sense_items(senses: list) -> list[dict[str, str]]:
+    """Senses as {glosses, kind, note}, from glosses alone or objects."""
+    return [
+        {"glosses": s, "kind": "", "note": ""} if isinstance(s, str)
+        else {"glosses": s.get("glosses", ""), "kind": s.get("kind", ""), "note": s.get("note", "")}
+        for s in senses
+    ]
+
+
+def _senses(db: sqlite3.Connection, row_id: int, locale: str) -> list[dict[str, str]]:
+    return [{"glosses": glosses, "kind": kind or "", "note": note or ""} for glosses, kind, note in db.execute(
+        "SELECT glosses, kind, note FROM vocabulary_senses WHERE vocabulary_id = ? AND locale = ? ORDER BY position",
         (row_id, locale),
     )]
+
+
+def _wanted(entry: dict, fields: list[str]) -> dict:
+    """What `entry` sets for `fields`, senses in the form _current reads them."""
+    wanted = {f: entry[f] for f in fields}
+    if "senses" in wanted:
+        wanted["senses"] = {locale: sense_items(senses) for locale, senses in wanted["senses"].items()}
+    return wanted
 
 
 def _current(db: sqlite3.Connection, spec: Kind, row_id: int, entry: dict) -> dict:
@@ -125,11 +144,13 @@ def _write(db: sqlite3.Connection, spec: Kind, row_id: int, entry: dict) -> None
             f"INSERT OR REPLACE INTO {table} ({foreign_key}, locale, {text}) VALUES (?, ?, ?)",
             (row_id, locale, translation),
         )
-    for locale, glosses in entry.get("senses", {}).items():
+    for locale, senses in entry.get("senses", {}).items():
         db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ? AND locale = ?", (row_id, locale))
         db.executemany(
-            "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses) VALUES (?, ?, ?, ?)",
-            [(row_id, locale, position, gloss) for position, gloss in enumerate(glosses, start=1)],
+            "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, kind, note) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [(row_id, locale, position, s["glosses"], s["kind"], s["note"])
+             for position, s in enumerate(sense_items(senses), start=1)],
         )
 
 
@@ -162,7 +183,7 @@ def apply(db: sqlite3.Connection, kind: str, keys: set | None = None, after_sync
                         f"{OVERRIDES_DIR / spec.file}: {key!r}'s furigana does not spell the sentence "
                         f"any more ({text}); update or delete the override"
                     )
-            redundant = after_sync and _current(db, spec, row_id, entry) == {f: entry[f] for f in fields}
+            redundant = after_sync and _current(db, spec, row_id, entry) == _wanted(entry, fields)
             _write(db, spec, row_id, entry)
         verdict = "redundant, the source agrees now; delete it" if redundant else "applied"
         notes.append(f"override {key} ({', '.join(fields)}): {verdict}")
@@ -181,7 +202,7 @@ def mismatches(db: sqlite3.Connection) -> list[str]:
                 faults.append(f"{kind} {key}: not in the database")
             fields = sorted(set(entry) - {spec.key, "reason"})
             for row_id in row_ids:
-                if _current(db, spec, row_id, entry) != {f: entry[f] for f in fields}:
+                if _current(db, spec, row_id, entry) != _wanted(entry, fields):
                     faults.append(f"{kind} {key}: does not hold its override")
                     break
     return faults
@@ -212,8 +233,10 @@ def put(kind: str, entry: dict) -> None:
         raise ValueError("the override changes nothing")
     if "furigana" in entry and not entry["furigana"].strip():
         raise ValueError("furigana cannot be empty")
-    if any(not glosses for glosses in entry.get("senses", {}).values()):
+    if any(not senses for senses in entry.get("senses", {}).values()):
         raise ValueError("a language's senses cannot be empty")
+    if any(not s["glosses"].strip() for senses in entry.get("senses", {}).values() for s in sense_items(senses)):
+        raise ValueError("a sense needs its glosses")
     if any(not str(text).strip() for text in entry.get("translations", {}).values()):
         raise ValueError("a translation cannot be empty")
     others = [e for e in load(kind) if str(e[spec.key]) != str(entry[spec.key])]
