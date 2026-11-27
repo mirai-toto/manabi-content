@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sense labels{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('corrections') }}">Corrections</a> /</p>
+<h1>Sense labels</h1>
+<p class="lead">What each JMdict tag on a sense reads as in the app, in its three languages. Saved to <code>content/sense_labels.json</code> and loaded into <code>sense_labels</code>; the app shows these texts, so a new label needs no app release.</p>
+<p class="muted">A sync fails when a word brings a tag with no text here (<code>tools/check.py</code>). Senses in the other languages show the English text.</p>
+{% if unlabelled %}<p class="error">Used but missing here: {% for c in unlabelled %}<code>{{ c }}</code>{{ ', ' if not loop.last }}{% endfor %}. Add them below.</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post">
+  {% for group, name in groups %}
+  <h2>{{ name }}</h2>
+  <table class="labels-table">
+    <thead><tr><th>Code</th><th>English</th><th>French</th><th>German</th><th class="num">Senses</th></tr></thead>
+    <tbody>
+      {% for code, l in labels.items() if l.group == group %}
+      <tr>
+        <td><code>{{ code }}</code><input type="hidden" name="code" value="{{ code }}"><input type="hidden" name="group" value="{{ group }}"></td>
+        {% for locale in locales %}<td><input type="text" name="{{ locale }}" value="{{ l[locale] }}" required aria-label="{{ code }} in {{ locale }}"></td>{% endfor %}
+        <td class="num muted">{{ '{:,}'.format(usage.get(code, 0)) if usage.get(code) else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  <h2>Add a label</h2>
+  <table class="labels-table">
+    <thead><tr><th>Code</th><th>Group</th><th>English</th><th>French</th><th>German</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><input type="text" name="code" value="{{ unlabelled[0] if unlabelled else '' }}" placeholder="net-sl" aria-label="New code"></td>
+        <td><select name="group" aria-label="Group">{% for group, name in groups %}<option value="{{ group }}" {% if group == 'usage' %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
+        {% for locale in locales %}<td><input type="text" name="{{ locale }}" aria-label="New label in {{ locale }}"></td>{% endfor %}
+      </tr>
+    </tbody>
+  </table>
+  <div class="actions"><button type="submit">Save and load</button></div>
+</form>
+{% endblock %}

@@ -294,7 +294,7 @@ def word(jmdict_id: str) -> str:
         found = browse.word(db, jmdict_id)
     if found is None:
         abort(404)
-    return render_template("word.html", **found)
+    return render_template("word.html", labels=state.sense_labels(), **found)
 
 
 @app.get("/kanji/<character>")
@@ -572,9 +572,30 @@ def correction(kind: str, key: str):
             else:
                 return _start(f"Correct {key}", [jobs.python("pipeline/apply_overrides.py"),
                                                  jobs.python("tools/diff.py")])
-    kinds = ["vt", "vi"] if kind == "vocabulary" else []
     return render_template("correction.html", kind=kind, key=key, spec=state.CORRECTABLE[kind],
-                           current=current, existing=existing, error=error, form=request.form, kinds=kinds)
+                           current=current, existing=existing, error=error, form=request.form,
+                           labels=state.sense_labels(), groups=state.LABEL_GROUPS)
+
+
+@app.route("/corrections/labels", methods=["GET", "POST"])
+def sense_labels():
+    error = ""
+    if request.method == "POST":
+        rows = [dict(zip(("code", "group", "en", "fr", "de"), values)) for values in zip(
+            *(request.form.getlist(field) for field in ("code", "group", "en", "fr", "de")))]
+        try:
+            state.save_sense_labels(rows)
+        except ValueError as problem:
+            error = str(problem)
+        else:
+            return _start("Load the sense labels", [jobs.python("pipeline/load_authored.py"),
+                                                    jobs.python("tools/diff.py")])
+    with state.connect() as db:
+        usage = state.label_usage(db)
+    labels = state.sense_labels()
+    return render_template("sense_labels.html", labels=labels, usage=usage, groups=state.LABEL_GROUPS,
+                           locales=state.LABEL_LOCALES, error=error,
+                           unlabelled=sorted(set(usage) - set(labels)))
 
 
 @app.post("/corrections/<kind>/<key>/delete")

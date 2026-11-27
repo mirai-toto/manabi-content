@@ -18,33 +18,36 @@
 
   <h2>{{ spec.lists | capitalize }}</h2>
   {% if spec.lists == 'senses' %}
-  <p class="muted">Empty a sense's glosses to drop it. Labels are limited to transitive and intransitive: the app shows no others yet (see "Sense labels beyond vt and vi" in <code>docs/03_backlog.md</code>).</p>
-  {% macro kind_select(locale, value) %}
-  <select name="senses_{{ locale }}_kind" class="sense-kind" aria-label="Label">
-    <option value="" {% if not value %}selected{% endif %}>—</option>
-    {% for code in kinds %}<option value="{{ code }}" {% if code == value %}selected{% endif %}>{{ code | tag_label | striptags }}</option>{% endfor %}
-    {% if value and value not in kinds %}<option value="{{ value }}" selected>{{ value | tag_label | striptags }}</option>{% endif %}
-  </select>
+  <p class="muted">Empty a sense's glosses to drop it. Labels come from <a href="{{ url_for('sense_labels') }}">Sense labels</a>, where a new one can be added with its texts.</p>
+  {% macro label_picker(locale, codes) %}
+  <div class="label-picker">
+    <input type="hidden" name="senses_{{ locale }}_labels" value="{{ codes | join(',') }}">
+    <span class="picked">{% for code in codes %}<span class="tag label-{{ labels.get(code, {}).get('group', 'unknown') }}" data-code="{{ code }}" title="{{ code }}">{{ labels.get(code, {}).get('en', code) }} <button type="button" class="unpick" aria-label="Remove {{ code }}">×</button></span>{% endfor %}</span>
+    <select class="pick" aria-label="Add a label">
+      <option value="">+ label</option>
+      {% for group, name in groups %}<optgroup label="{{ name }}">{% for code, l in labels.items() if l.group == group %}<option value="{{ code }}" data-group="{{ l.group }}">{{ l.en }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+  </div>
   {% endmacro %}
-  {% macro sense_row(locale, n, glosses, kind, note) %}
+  {% macro sense_row(locale, n, glosses, codes, note) %}
   <div class="sense-row">
     <span class="sense-no">{{ n }}</span>
     <input type="text" name="senses_{{ locale }}_glosses" value="{{ glosses }}" aria-label="Glosses">
-    {{ kind_select(locale, kind) }}
+    {{ label_picker(locale, codes) }}
     <input type="text" name="senses_{{ locale }}_note" value="{{ note }}" class="sense-note" aria-label="Note">
   </div>
   {% endmacro %}
   {% for locale, senses in current.senses.items() %}
   <details class="senses-edit" {% if loop.first or (existing and locale in existing.get('senses', {})) %}open{% endif %}>
     <summary><code>{{ locale }}</code> · {{ senses | length }} sense{{ 's' if senses | length != 1 }}{% if existing and locale in existing.get('senses', {}) %} <span class="tag">corrected</span>{% endif %}</summary>
-    <div class="sense-row sense-head" aria-hidden="true"><span></span><span>Glosses, separated by “; ”</span><span>Label</span><span>Note</span></div>
+    <div class="sense-row sense-head" aria-hidden="true"><span></span><span>Glosses, separated by “; ”</span><span>Labels</span><span>Note</span></div>
     <div class="sense-rows" data-locale="{{ locale }}">
       {% if form %}
-        {% set kinds_in = form.getlist('senses_' ~ locale ~ '_kind') %}
+        {% set labels_in = form.getlist('senses_' ~ locale ~ '_labels') %}
         {% set notes_in = form.getlist('senses_' ~ locale ~ '_note') %}
-        {% for g in form.getlist('senses_' ~ locale ~ '_glosses') %}{{ sense_row(locale, loop.index, g, kinds_in[loop.index0], notes_in[loop.index0]) }}{% endfor %}
+        {% for g in form.getlist('senses_' ~ locale ~ '_glosses') %}{{ sense_row(locale, loop.index, g, labels_in[loop.index0].split(',') | select | list, notes_in[loop.index0]) }}{% endfor %}
       {% else %}
-        {% for s in senses %}{{ sense_row(locale, loop.index, s.glosses, s.kind, s.note) }}{% endfor %}
+        {% for s in senses %}{{ sense_row(locale, loop.index, s.glosses, s.labels, s.note) }}{% endfor %}
       {% endif %}
     </div>
     <button type="button" class="secondary small add-sense" data-locale="{{ locale }}">+ Add a sense</button>
@@ -72,12 +75,46 @@ for (const button of document.querySelectorAll(".add-sense")) {
     const last = rows.lastElementChild;
     const row = last.cloneNode(true);
     for (const input of row.querySelectorAll("input")) input.value = "";
-    row.querySelector("select").value = "";
+    row.querySelector(".picked").replaceChildren();
     row.querySelector(".sense-no").textContent = rows.children.length + 1;
     rows.append(row);
     row.querySelector("input").focus();
   });
 }
+// Labels: pick from the list to add a pill, × to remove it; the hidden input
+// carries the codes.
+function syncLabels(picker) {
+  picker.querySelector("input[type=hidden]").value =
+    [...picker.querySelectorAll(".picked [data-code]")].map((p) => p.dataset.code).join(",");
+}
+document.addEventListener("change", (event) => {
+  const select = event.target;
+  if (!select.matches?.(".pick") || !select.value) return;
+  const picker = select.closest(".label-picker");
+  const code = select.value;
+  select.value = "";
+  if (picker.querySelector(`.picked [data-code="${CSS.escape(code)}"]`)) return;
+  const option = [...select.options].find((o) => o.value === code);
+  const pill = document.createElement("span");
+  pill.className = "tag label-" + option.dataset.group;
+  pill.dataset.code = code;
+  pill.title = code;
+  pill.append(option.textContent + " ");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "unpick";
+  remove.setAttribute("aria-label", "Remove " + code);
+  remove.textContent = "×";
+  pill.append(remove);
+  picker.querySelector(".picked").append(pill);
+  syncLabels(picker);
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.matches?.(".unpick")) return;
+  const picker = event.target.closest(".label-picker");
+  event.target.closest("[data-code]").remove();
+  syncLabels(picker);
+});
 (() => {
   const input = document.querySelector('input[name="f_furigana"]');
   const preview = document.querySelector(".preview");

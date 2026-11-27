@@ -36,7 +36,7 @@ Every step writes straight into `db/manabi_do_content.db`, on a copy that
 | `sync_kanji.py` | kanji facts from KANJIDIC2 and KanjiVG |
 | `sync_vocabulary.py` | word facts from JMdict and BCCWJ |
 | `sync_sentences.py` | example sentences from Tatoeba |
-| `load_authored.py` | kana and grammar from `content/` |
+| `load_authored.py` | kana, grammar and sense labels from `content/` |
 
 Facts are updated: kanji meanings, readings, grade, frequency and drawings;
 word spelling, meanings, senses, frequency band and difficulty; sentence text,
@@ -82,7 +82,7 @@ only through overrides.
 | Tables | The schema as a map: tables grouped by domain, their columns, and the links between them |
 | Browse | The content as the app shows it: kana, kanji by JLPT level, words by level and group, grammar lessons rendered; a page per word, kanji and sentence; and the raw tables, with search, filter and sort |
 | Curriculum | The sync's proposals: accept (runs `tools/curriculum.py`) or reject with a reason; add, move or remove a word; the groups of each level |
-| Corrections | Every override; "Correct" on a word, kanji or sentence page writes one and applies it in seconds |
+| Corrections | Every override; "Correct" on a word, kanji or sentence page writes one and applies it in seconds; the sense labels and their texts in en, fr and de |
 | Sources | Check each source for a newer version; upgrade and sync, or sync only, as a background job with a live log |
 | Versions | What changed since the last commit; commit (message checked like CI's commitlint) or revert it; the releases |
 
@@ -128,7 +128,7 @@ and not a hand edit, which the next sync would undo:
 | File | Key | Fields |
 | --- | --- | --- |
 | `kanji.json` | `character` | `meaning`, `on_reading`, `kun_reading`, `translations` (language → text) |
-| `vocabulary.json` | `jmdict_id` | `word`, `reading`, `meaning`, `part_of_speech`, `senses` (language → list of senses: the glosses, or `{glosses, kind, note}`) |
+| `vocabulary.json` | `jmdict_id` | `word`, `reading`, `meaning`, `part_of_speech`, `senses` (language → list of senses: the glosses, or `{glosses, labels, note}`) |
 | `sentences.json` | `tatoeba_id` | `furigana`, `translations` (language → text) |
 
 Then run `pipeline/apply_overrides.py`, which applies all three files in

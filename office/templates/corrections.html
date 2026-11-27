@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Corrections</h1>
 <p class="lead">Facts the sources get wrong, fixed one value at a time in <code>content/overrides/</code>. Every sync re-applies them, so a fix survives source upgrades. To add one, open the word, kanji or sentence and choose "Correct". When the same mistake shows up in many rows, fix the rule instead.</p>
+<p><a href="{{ url_for('sense_labels') }}">Sense labels →</a> <span class="muted">what each label on a word's senses reads as, in English, French and German</span></p>
 {% for kind, spec in kinds.items() %}
 <h2>{{ spec.label }}s ({{ overrides[kind] | length }})</h2>
 {% if overrides[kind] %}

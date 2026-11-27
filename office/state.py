@@ -1,6 +1,7 @@
 """What the back office reads: the committed database, the sources lock, the
 checks and git. Nothing here writes."""
 
+import json
 import re
 import sqlite3
 import subprocess
@@ -241,29 +242,72 @@ def current_values(db: sqlite3.Connection, kind: str, key: str) -> dict | None:
             "SELECT locale, translation FROM sentence_translations WHERE sentence_id = ? "
             "ORDER BY locale <> 'eng', locale", (row["id"],)).fetchall())
     else:
-        senses: dict[str, list[dict[str, str]]] = {}
-        for locale, glosses, kind, note in db.execute(
-            "SELECT locale, glosses, kind, note FROM vocabulary_senses WHERE vocabulary_id = ? "
+        senses: dict[str, list[dict]] = {}
+        for locale, glosses, labels, note in db.execute(
+            "SELECT locale, glosses, labels, note FROM vocabulary_senses WHERE vocabulary_id = ? "
             "ORDER BY locale <> 'en', locale, position", (row["id"],)
         ):
-            senses.setdefault(locale, []).append({"glosses": glosses, "kind": kind or "", "note": note or ""})
+            senses.setdefault(locale, []).append(
+                {"glosses": glosses, "labels": [c for c in (labels or "").split(",") if c], "note": note or ""})
         values["senses"] = senses
     return values
 
 
 def _form_senses(form, locale: str) -> list:
     """The senses a form gives for one language, rows with no glosses dropped;
-    a sense with neither kind nor note is saved as its glosses alone."""
-    rows = zip(form.getlist(f"senses_{locale}_glosses"), form.getlist(f"senses_{locale}_kind"),
+    a sense with neither labels nor a note is saved as its glosses alone."""
+    rows = zip(form.getlist(f"senses_{locale}_glosses"), form.getlist(f"senses_{locale}_labels"),
                form.getlist(f"senses_{locale}_note"))
     senses: list = []
-    for glosses, sense_kind, note in rows:
-        glosses, sense_kind, note = glosses.strip(), sense_kind.strip(), note.strip()
+    for glosses, labels, note in rows:
+        glosses, note = glosses.strip(), note.strip()
+        codes = [c.strip() for c in labels.split(",") if c.strip()]
         if not glosses:
             continue
-        extra = {k: v for k, v in (("kind", sense_kind), ("note", note)) if v}
+        extra = {k: v for k, v in (("labels", codes), ("note", note)) if v}
         senses.append({"glosses": glosses, **extra} if extra else glosses)
     return senses
+
+
+LABEL_GROUPS: list[tuple[str, str]] = [
+    ("grammar", "Grammar"), ("usage", "Usage"), ("subject", "Subject"), ("dialect", "Dialect"),
+]
+LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
+
+
+def sense_labels() -> dict[str, dict[str, str]]:
+    """content/sense_labels.json: code → {group, en, fr, de}."""
+    return json.loads(overrides.SENSE_LABELS_PATH.read_text(encoding="utf-8"))
+
+
+def label_usage(db: sqlite3.Connection) -> dict[str, int]:
+    """How many English senses carry each label."""
+    found: dict[str, int] = {}
+    for (labels,) in db.execute("SELECT labels FROM vocabulary_senses WHERE locale = 'en' AND labels <> ''"):
+        for code in labels.split(","):
+            found[code] = found.get(code, 0) + 1
+    return found
+
+
+def save_sense_labels(rows: list[dict[str, str]]) -> None:
+    """Write content/sense_labels.json from the labels page, checked first:
+    a code once, made of letters and dashes, with a text in every language."""
+    labels: dict[str, dict[str, str]] = {}
+    for row in rows:
+        code = row["code"].strip()
+        if not code:
+            continue
+        if not re.fullmatch(r"[A-Za-z][A-Za-z-]*", code):
+            raise ValueError(f"{code!r} is not a code: letters and dashes only, like col or net-sl")
+        if code in labels:
+            raise ValueError(f"{code} is listed twice")
+        missing = [locale for locale in LABEL_LOCALES if not row.get(locale, "").strip()]
+        if missing:
+            raise ValueError(f"{code} has no text in {', '.join(missing)}")
+        if row.get("group") not in dict(LABEL_GROUPS):
+            raise ValueError(f"{code} has no group")
+        labels[code] = {"group": row["group"], **{locale: row[locale].strip() for locale in LABEL_LOCALES}}
+    overrides.SENSE_LABELS_PATH.write_text(json.dumps(labels, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def correction_entry(kind: str, key: str, current: dict, form, existing: dict | None) -> dict:
