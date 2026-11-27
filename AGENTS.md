@@ -54,7 +54,8 @@ with its abbreviation and name in en, fr and de, before using it.
 - `db/` is committed: a content change is a commit of `db/` with the files
   that caused it (`content/`, `sources.lock`).
 - The schema belongs to manabi-do (`schema/content.drift` is a copy, taken with
-  `tools/take_schema.sh`). A schema change is made in the app first.
-- Release order for a schema change: merge here, tag `v<schema>.<revision>`,
-  pin the tag in manabi-do's `manabi_do/content.lock`, then merge the app.
+  `tools/take_schema.sh` from an app branch that drafts the change, unmerged).
+- Release order for a schema change: merge here, tag `v<schema>.0`, pin the tag
+  in manabi-do's `manabi_do/content.lock` on that app branch, then merge the
+  app. This repo never checks the app; the app checks the release it pins.
 - Docs are written in English.

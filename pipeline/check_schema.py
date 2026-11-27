@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Compare the vendored schema with the app's own copy.
+"""Compare the vendored schema with an app checkout's copy, by hand.
 
 The app owns `schema.drift`, because drift generates its Dart code from that
 file. This repo keeps a copy so the pipeline can create the tables without the
-app checked out. Two copies can disagree, so this script makes them fail
-loudly instead.
+app checked out. This answers "does my copy match that checkout?" while a
+schema change is drafted. CI does not run it: this repo checks only itself,
+and the app checks the release it pins.
 
 Run from the repo root, with the app repo beside this one:
     python3 pipeline/check_schema.py [--app ../manabi-do]

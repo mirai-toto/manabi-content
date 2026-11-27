@@ -24,14 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Only this repo is checked: the database against its own schema copy
+      # (tools/check.py). Whether the app fits a release is the app's check,
+      # against the release it pins.
       - uses: actions/checkout@v5
-
-      # The app owns schema.drift; this repo's copy must match its main.
-      # During a schema change the app pull request merges first.
-      - uses: actions/checkout@v5
-        with:
-          repository: mirai-toto/manabi-do
-          path: manabi-do
 
       - uses: actions/setup-python@v6
         with:
@@ -42,9 +38,6 @@ jobs:
 
       - name: The attribution file is current
         run: python3 pipeline/gen_attribution.py --check
-
-      - name: The schema matches the app's
-        run: python3 pipeline/check_schema.py --app manabi-do
 
   lint:
     name: Python lint

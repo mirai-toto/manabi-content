@@ -150,29 +150,37 @@ result fails. `delete` removes corrections and runs the owning sync.
 
 When the same mistake shows up in many rows, fix the rule instead.
 
-## The schema is shared, so check it
+## The schema is shared, and only the app checks it
 
 The app owns `schema.drift`, because drift generates its Dart code from that
-file. This repo keeps a copy so the pipeline can create the tables on its own.
-Two copies can disagree, so check them before a release:
+file, the same file defines the learners' own tables, and the app holds the
+migrations that upgrade them. This repo keeps a copy so the pipeline can
+create the tables on its own, and `tools/check.py` holds `db/` to that copy and
+to `schema/version.txt`.
 
-```bash
-python3 pipeline/check_schema.py --app ../manabi-do
-```
+The dependency runs one way: the app pins a release of this database, so the
+app checks that the release it pins fits (manabi-do's
+`content_asset_schema_test.dart`). This repo never looks at the app's state.
 
-It compares the file and the version number, and it fails when either differs.
+A schema change, in order:
 
-After an app schema change has merged, take it:
+1. Draft it on an app branch: `schema.drift`, the migration, the code. Do not
+   merge it yet.
+2. Here, with that branch checked out beside this repo:
 
-```bash
-tools/take_schema.sh   # copy schema.drift and its version, migrate db/, check
-```
+   ```bash
+   tools/take_schema.sh   # copy schema.drift and its version, migrate db/, check
+   ```
 
-It copies the app's `schema.drift` over `schema/content.drift`, writes the
-app's `schemaVersion` to `schema/version.txt`, rebuilds `db/` on the new schema
-keeping every shared column (`pipeline/migrate.py`), and checks the result.
-The app keeps owning the schema on purpose: the same file defines the
-learners' own tables, and the app holds the migrations that upgrade them.
+   It copies the app's `schema.drift` over `schema/content.drift`, writes its
+   `schemaVersion` to `schema/version.txt`, and rebuilds `db/` on the new
+   schema keeping every shared column (`pipeline/migrate.py`). Run the sync
+   that fills any new column, then merge and tag `v<schema>.0`.
+3. On the app branch, pin the tag in `manabi_do/content.lock`. Its CI checks
+   the release fits; merge it.
+
+`python3 pipeline/check_schema.py --app ../manabi-do` compares this copy with
+an app checkout by hand while a change is drafted.
 
 A new column starts empty; the sync that owns it fills it.
 
@@ -255,12 +263,13 @@ gh api -X POST repos/mirai-toto/manabi-content/rulesets \
 
 | Job | Checks |
 | --- | --- |
-| Content checks | `tools/check.py` on `db/`, `gen_attribution.py --check`, `check_schema.py` against manabi-do's `main` |
+| Content checks | `tools/check.py` on `db/` (rules, and the tables against `schema/content.drift`), `gen_attribution.py --check` |
 | Python lint | `pyflakes` on `pipeline/`, `tools/` and `office/` |
 | Commit messages | commitlint with `@commitlint/config-conventional`, as in manabi-do (headers up to 100 characters) |
 
-No sync runs in CI: it checks what was committed, which is what ships. During
-a schema change, merge the app's pull request first, or the schema check fails.
+No sync runs in CI: it checks what was committed, which is what ships. Nothing
+here depends on manabi-do's state; during a schema change this repo merges and
+tags first, and the app pins the tag.
 
 ## Releasing a database
 
