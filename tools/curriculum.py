@@ -18,7 +18,9 @@ proposals as these very commands, so accepting one is running its line.
 - **add** fills the word's facts the way the sync does, at the level the rules
   give it unless `--level` says otherwise. Only common JMdict entries can be
   added. It gets example sentences on the next pipeline/sync_sentences.py.
-- **remove** deletes the word with its senses, kanji links and sentences.
+- **remove** deletes the word with its senses, kanji links and sentences, and
+  takes it out of every sentence's word list. A word added here appears in
+  other sentences' word lists on the next pipeline/sync_sentences.py.
 - **move** changes its level.
 - **move-kanji** changes a kanji's JLPT level. pipeline/sync_kanji.py never
   changes it; it only reports where kanji-data disagrees.
@@ -120,6 +122,8 @@ def remove(db: sqlite3.Connection, jmdict_ids: list[str]) -> list[str]:
             ("vocabulary_entries", "id"),
         ):
             db.execute(f"DELETE FROM {table} WHERE {column} = ?", (word_id,))
+        db.execute("DELETE FROM sentence_words WHERE vocabulary_id = ? "
+                   "OR tatoeba_id NOT IN (SELECT tatoeba_id FROM sentences WHERE tatoeba_id IS NOT NULL)", (word_id,))
         done.append(f"removed {word} ({jmdict_id})")
     return done
 

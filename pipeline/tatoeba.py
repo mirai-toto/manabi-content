@@ -20,6 +20,11 @@ TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
 _tokenizer = Tokenizer()
 
 
+def tokenize(text: str) -> list:
+    """Janome's tokens for `text`, shared so the dictionary loads once."""
+    return list(_tokenizer.tokenize(text))
+
+
 def _is_kana(ch: str) -> bool:
     return ("぀" <= ch <= "ゟ") or ("゠" <= ch <= "ヿ")
 

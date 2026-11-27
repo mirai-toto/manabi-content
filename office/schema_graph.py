@@ -15,13 +15,14 @@ from office.state import ROOT, USER_TABLES
 LOGICAL: list[tuple[str, tuple[str, ...], str]] = [
     ("vocabulary_entries", ("vocabulary_level", "group_index"), "coverage_groups"),
     ("grammar_exercises", ("lesson_path",), "grammar_lessons"),
+    ("sentence_words", ("tatoeba_id",), "sentences"),
 ]
 
 # Lanes, left to right; a table in none of them lands in "Other".
 DOMAINS: list[tuple[str, list[str]]] = [
     ("Kanji", ["kanjis", "kanji_translations"]),
     ("Vocabulary", ["vocabulary_kanji", "vocabulary_entries", "vocabulary_senses", "coverage_groups"]),
-    ("Sentences", ["sentences", "sentence_translations"]),
+    ("Sentences", ["sentences", "sentence_translations", "sentence_words"]),
     ("Grammar", ["grammar_lessons", "grammar_exercises"]),
     ("Kana", ["kanas"]),
 ]

@@ -51,11 +51,26 @@
       {% endfor %}
     </dl>
   </section>
-  <section>
-    <h2>Illustrates</h2>
-    <ul class="chips">
-      {% for w in words %}<li><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}"><span class="jp">{{ w.word }}</span></a></li>{% endfor %}
-    </ul>
+  <section class="side">
+    <section>
+      <h2>Illustrates</h2>
+      <ul class="chips">
+        {% for w in words %}<li><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}"><span class="jp">{{ w.word }}</span></a></li>{% endfor %}
+      </ul>
+    </section>
+    <section>
+      <h2>Words in this sentence <span class="muted-count">{{ contains | length }}</span></h2>
+      {% if contains %}
+      <ul class="word-lines">
+        {% for w in contains %}
+        <li><a href="{{ url_for('word', jmdict_id=w.jmdict_id) }}">
+          <span class="jp word-ruby">{{ w.word | furigana(w.reading) }}{% if w.surface != w.word %} <span class="muted">{{ w.surface }}</span>{% endif %}</span>
+          <span class="word-line-meaning">{{ w.meaning }}</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">No taught word found.</p>{% endif %}
+    </section>
   </section>
 </div>
 {% endif %}
