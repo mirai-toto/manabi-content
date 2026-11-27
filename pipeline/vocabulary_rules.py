@@ -269,9 +269,11 @@ def read_candidates(kanji: dict[int, int | None]) -> list[dict]:
             # JMdict's own usage note, verbatim: "as 〜にする,〜とする" is the
             # editors' text, and the most teachable part of an entry.
             note: str = "; ".join(sense.get("info", []))
-            kinds: list[str] = [
-                p for p in sense.get("partOfSpeech", []) if p in ("vt", "vi")
-            ]
+            # The sense's own labels, in this order: transitivity off its part
+            # of speech, then its usage, subject and dialect tags. Every one
+            # needs a text in content/sense_labels.json (tools/check.py).
+            labels: list[str] = [p for p in sense.get("partOfSpeech", []) if p in ("vt", "vi")]
+            labels += sense.get("misc", []) + sense.get("field", []) + sense.get("dialect", [])
             for lang, texts in per_language.items():
                 position[lang] = position.get(lang, 0) + 1
                 senses.append({
@@ -279,7 +281,7 @@ def read_candidates(kanji: dict[int, int | None]) -> list[dict]:
                     "position": position[lang],
                     "glosses": "; ".join(texts),
                     "note": note,
-                    "kind": kinds[0] if kinds else "",
+                    "labels": ",".join(dict.fromkeys(labels)),
                 })
 
         merged: dict[str, str] = {

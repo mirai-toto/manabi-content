@@ -55,10 +55,10 @@ def write_facts(db: sqlite3.Connection, vocabulary_id: int, entry: dict, taught:
     )
     db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ?", (vocabulary_id,))
     db.executemany(
-        "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, note, kind) "
+        "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, note, labels) "
         "VALUES (?, ?, ?, ?, ?, ?)",
         [
-            (vocabulary_id, s["locale"], s["position"], s["glosses"], s["note"], s["kind"])
+            (vocabulary_id, s["locale"], s["position"], s["glosses"], s["note"], s["labels"])
             for s in entry["senses"]
         ],
     )

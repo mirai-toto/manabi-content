@@ -9,7 +9,8 @@ The files live in content/overrides/, one per kind:
 Each entry names one row by its stable key, gives only the fields to replace,
 and a "reason". A word's "senses" maps a language to its list of senses, each
 either the glosses alone ("to stop; to halt") or an object with the glosses and
-an optional "kind" (vt, vi) and "note". See docs/01_philosophy.md: an override fixes one value; a
+optional "labels" (codes from content/sense_labels.json: ["vt", "col"]) and
+"note". See docs/01_philosophy.md: an override fixes one value; a
 source wrong for a class of values needs a rule fix instead.
 
 A sync applies its file right after writing the facts, in the same
@@ -98,20 +99,31 @@ def _translations(db: sqlite3.Connection, spec: Kind, row_id: int) -> dict[str, 
     return dict(db.execute(f"SELECT locale, {text} FROM {table} WHERE {foreign_key} = ?", (row_id,)).fetchall())
 
 
-def sense_items(senses: list) -> list[dict[str, str]]:
-    """Senses as {glosses, kind, note}, from glosses alone or objects."""
+SENSE_LABELS_PATH = Path("content/sense_labels.json")
+
+
+def sense_items(senses: list) -> list[dict]:
+    """Senses as {glosses, labels, note}, from glosses alone or objects."""
     return [
-        {"glosses": s, "kind": "", "note": ""} if isinstance(s, str)
-        else {"glosses": s.get("glosses", ""), "kind": s.get("kind", ""), "note": s.get("note", "")}
+        {"glosses": s, "labels": [], "note": ""} if isinstance(s, str)
+        else {"glosses": s.get("glosses", ""), "labels": list(s.get("labels", [])), "note": s.get("note", "")}
         for s in senses
     ]
 
 
-def _senses(db: sqlite3.Connection, row_id: int, locale: str) -> list[dict[str, str]]:
-    return [{"glosses": glosses, "kind": kind or "", "note": note or ""} for glosses, kind, note in db.execute(
-        "SELECT glosses, kind, note FROM vocabulary_senses WHERE vocabulary_id = ? AND locale = ? ORDER BY position",
-        (row_id, locale),
-    )]
+def label_codes() -> set[str]:
+    """Every code content/sense_labels.json gives a text for."""
+    return set(json.loads(SENSE_LABELS_PATH.read_text(encoding="utf-8"))) if SENSE_LABELS_PATH.exists() else set()
+
+
+def _senses(db: sqlite3.Connection, row_id: int, locale: str) -> list[dict]:
+    return [
+        {"glosses": glosses, "labels": [c for c in (labels or "").split(",") if c], "note": note or ""}
+        for glosses, labels, note in db.execute(
+            "SELECT glosses, labels, note FROM vocabulary_senses WHERE vocabulary_id = ? AND locale = ? "
+            "ORDER BY position", (row_id, locale),
+        )
+    ]
 
 
 def _wanted(entry: dict, fields: list[str]) -> dict:
@@ -147,9 +159,9 @@ def _write(db: sqlite3.Connection, spec: Kind, row_id: int, entry: dict) -> None
     for locale, senses in entry.get("senses", {}).items():
         db.execute("DELETE FROM vocabulary_senses WHERE vocabulary_id = ? AND locale = ?", (row_id, locale))
         db.executemany(
-            "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, kind, note) "
+            "INSERT INTO vocabulary_senses (vocabulary_id, locale, position, glosses, labels, note) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            [(row_id, locale, position, s["glosses"], s["kind"], s["note"])
+            [(row_id, locale, position, s["glosses"], ",".join(s["labels"]), s["note"])
              for position, s in enumerate(sense_items(senses), start=1)],
         )
 
@@ -237,9 +249,10 @@ def put(kind: str, entry: dict) -> None:
         raise ValueError("a language's senses cannot be empty")
     if any(not s["glosses"].strip() for senses in entry.get("senses", {}).values() for s in sense_items(senses)):
         raise ValueError("a sense needs its glosses")
-    if any(s["kind"] not in ("", "vt", "vi") for senses in entry.get("senses", {}).values()
-           for s in sense_items(senses)):
-        raise ValueError("a sense's kind can only be vt or vi: the app shows no other label yet")
+    unknown_labels = {code for senses in entry.get("senses", {}).values() for s in sense_items(senses)
+                      for code in s["labels"]} - label_codes()
+    if unknown_labels:
+        raise ValueError(f"no text in {SENSE_LABELS_PATH} for the label {', '.join(sorted(unknown_labels))}")
     if any(not str(text).strip() for text in entry.get("translations", {}).values()):
         raise ValueError("a translation cannot be empty")
     others = [e for e in load(kind) if str(e[spec.key]) != str(entry[spec.key])]

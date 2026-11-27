@@ -1,0 +1,974 @@
+{
+  "vt": {
+    "group": "grammar",
+    "en": "transitive",
+    "fr": "transitif",
+    "de": "transitiv"
+  },
+  "vi": {
+    "group": "grammar",
+    "en": "intransitive",
+    "fr": "intransitif",
+    "de": "intransitiv"
+  },
+  "abbr": {
+    "group": "usage",
+    "en": "abbreviation",
+    "fr": "abréviation",
+    "de": "Abkürzung"
+  },
+  "arch": {
+    "group": "usage",
+    "en": "archaic",
+    "fr": "archaïque",
+    "de": "veraltet"
+  },
+  "char": {
+    "group": "usage",
+    "en": "character",
+    "fr": "personnage",
+    "de": "Figur"
+  },
+  "chn": {
+    "group": "usage",
+    "en": "children's language",
+    "fr": "langage enfantin",
+    "de": "Kindersprache"
+  },
+  "col": {
+    "group": "usage",
+    "en": "colloquial",
+    "fr": "familier",
+    "de": "umgangssprachlich"
+  },
+  "company": {
+    "group": "usage",
+    "en": "company name",
+    "fr": "nom d'entreprise",
+    "de": "Firmenname"
+  },
+  "creat": {
+    "group": "usage",
+    "en": "creature",
+    "fr": "créature",
+    "de": "Wesen"
+  },
+  "dated": {
+    "group": "usage",
+    "en": "dated",
+    "fr": "vieilli",
+    "de": "altmodisch"
+  },
+  "dei": {
+    "group": "usage",
+    "en": "deity",
+    "fr": "divinité",
+    "de": "Gottheit"
+  },
+  "derog": {
+    "group": "usage",
+    "en": "derogatory",
+    "fr": "péjoratif",
+    "de": "abwertend"
+  },
+  "doc": {
+    "group": "usage",
+    "en": "document",
+    "fr": "document",
+    "de": "Dokument"
+  },
+  "euph": {
+    "group": "usage",
+    "en": "euphemism",
+    "fr": "euphémisme",
+    "de": "Euphemismus"
+  },
+  "ev": {
+    "group": "usage",
+    "en": "event",
+    "fr": "événement",
+    "de": "Ereignis"
+  },
+  "fam": {
+    "group": "usage",
+    "en": "familiar",
+    "fr": "intime",
+    "de": "vertraulich"
+  },
+  "fem": {
+    "group": "usage",
+    "en": "feminine speech",
+    "fr": "langage féminin",
+    "de": "Frauensprache"
+  },
+  "fict": {
+    "group": "usage",
+    "en": "fiction",
+    "fr": "fiction",
+    "de": "Fiktion"
+  },
+  "form": {
+    "group": "usage",
+    "en": "formal or literary",
+    "fr": "soutenu ou littéraire",
+    "de": "gehoben oder literarisch"
+  },
+  "given": {
+    "group": "usage",
+    "en": "given name",
+    "fr": "prénom",
+    "de": "Vorname"
+  },
+  "group": {
+    "group": "usage",
+    "en": "group",
+    "fr": "groupe",
+    "de": "Gruppe"
+  },
+  "hist": {
+    "group": "usage",
+    "en": "historical",
+    "fr": "historique",
+    "de": "historisch"
+  },
+  "hon": {
+    "group": "usage",
+    "en": "honorific",
+    "fr": "honorifique",
+    "de": "ehrerbietig"
+  },
+  "hum": {
+    "group": "usage",
+    "en": "humble",
+    "fr": "humble",
+    "de": "bescheiden"
+  },
+  "id": {
+    "group": "usage",
+    "en": "idiom",
+    "fr": "expression idiomatique",
+    "de": "Redewendung"
+  },
+  "joc": {
+    "group": "usage",
+    "en": "humorous",
+    "fr": "humoristique",
+    "de": "scherzhaft"
+  },
+  "leg": {
+    "group": "usage",
+    "en": "legend",
+    "fr": "légende",
+    "de": "Legende"
+  },
+  "m-sl": {
+    "group": "usage",
+    "en": "manga slang",
+    "fr": "argot manga",
+    "de": "Manga-Slang"
+  },
+  "male": {
+    "group": "usage",
+    "en": "masculine speech",
+    "fr": "langage masculin",
+    "de": "Männersprache"
+  },
+  "myth": {
+    "group": "usage",
+    "en": "mythology",
+    "fr": "mythologie",
+    "de": "Mythologie"
+  },
+  "net-sl": {
+    "group": "usage",
+    "en": "internet slang",
+    "fr": "argot internet",
+    "de": "Internetslang"
+  },
+  "obj": {
+    "group": "usage",
+    "en": "object",
+    "fr": "objet",
+    "de": "Gegenstand"
+  },
+  "obs": {
+    "group": "usage",
+    "en": "obsolete",
+    "fr": "obsolète",
+    "de": "obsolet"
+  },
+  "on-mim": {
+    "group": "usage",
+    "en": "onomatopoeia",
+    "fr": "onomatopée",
+    "de": "Lautmalerei"
+  },
+  "organization": {
+    "group": "usage",
+    "en": "organization name",
+    "fr": "nom d'organisation",
+    "de": "Name einer Organisation"
+  },
+  "person": {
+    "group": "usage",
+    "en": "person's name",
+    "fr": "nom de personne",
+    "de": "Personenname"
+  },
+  "place": {
+    "group": "usage",
+    "en": "place name",
+    "fr": "nom de lieu",
+    "de": "Ortsname"
+  },
+  "poet": {
+    "group": "usage",
+    "en": "poetic",
+    "fr": "poétique",
+    "de": "poetisch"
+  },
+  "pol": {
+    "group": "usage",
+    "en": "polite",
+    "fr": "poli",
+    "de": "höflich"
+  },
+  "product": {
+    "group": "usage",
+    "en": "product name",
+    "fr": "nom de produit",
+    "de": "Produktname"
+  },
+  "proverb": {
+    "group": "usage",
+    "en": "proverb",
+    "fr": "proverbe",
+    "de": "Sprichwort"
+  },
+  "quote": {
+    "group": "usage",
+    "en": "quotation",
+    "fr": "citation",
+    "de": "Zitat"
+  },
+  "rare": {
+    "group": "usage",
+    "en": "rare",
+    "fr": "rare",
+    "de": "selten"
+  },
+  "relig": {
+    "group": "usage",
+    "en": "religion",
+    "fr": "religion",
+    "de": "Religion"
+  },
+  "sens": {
+    "group": "usage",
+    "en": "sensitive",
+    "fr": "sensible",
+    "de": "heikel"
+  },
+  "serv": {
+    "group": "usage",
+    "en": "service",
+    "fr": "service",
+    "de": "Dienstleistung"
+  },
+  "ship": {
+    "group": "usage",
+    "en": "ship name",
+    "fr": "nom de navire",
+    "de": "Schiffsname"
+  },
+  "sl": {
+    "group": "usage",
+    "en": "slang",
+    "fr": "argot",
+    "de": "Slang"
+  },
+  "surname": {
+    "group": "usage",
+    "en": "surname",
+    "fr": "nom de famille",
+    "de": "Nachname"
+  },
+  "uk": {
+    "group": "usage",
+    "en": "usually in kana",
+    "fr": "souvent en kana",
+    "de": "meist in Kana"
+  },
+  "unclass": {
+    "group": "usage",
+    "en": "name",
+    "fr": "nom",
+    "de": "Name"
+  },
+  "vulg": {
+    "group": "usage",
+    "en": "vulgar",
+    "fr": "vulgaire",
+    "de": "vulgär"
+  },
+  "work": {
+    "group": "usage",
+    "en": "title of a work",
+    "fr": "titre d'œuvre",
+    "de": "Werktitel"
+  },
+  "yoji": {
+    "group": "usage",
+    "en": "four-character idiom",
+    "fr": "expression en quatre kanji",
+    "de": "Vier-Zeichen-Idiom"
+  },
+  "Buddh": {
+    "group": "subject",
+    "en": "Buddhism",
+    "fr": "bouddhisme",
+    "de": "Buddhismus"
+  },
+  "Christn": {
+    "group": "subject",
+    "en": "Christianity",
+    "fr": "christianisme",
+    "de": "Christentum"
+  },
+  "MA": {
+    "group": "subject",
+    "en": "martial arts",
+    "fr": "arts martiaux",
+    "de": "Kampfkunst"
+  },
+  "Shinto": {
+    "group": "subject",
+    "en": "Shinto",
+    "fr": "shintoïsme",
+    "de": "Shintoismus"
+  },
+  "agric": {
+    "group": "subject",
+    "en": "agriculture",
+    "fr": "agriculture",
+    "de": "Landwirtschaft"
+  },
+  "anat": {
+    "group": "subject",
+    "en": "anatomy",
+    "fr": "anatomie",
+    "de": "Anatomie"
+  },
+  "archeol": {
+    "group": "subject",
+    "en": "archaeology",
+    "fr": "archéologie",
+    "de": "Archäologie"
+  },
+  "archit": {
+    "group": "subject",
+    "en": "architecture",
+    "fr": "architecture",
+    "de": "Architektur"
+  },
+  "art": {
+    "group": "subject",
+    "en": "art",
+    "fr": "art",
+    "de": "Kunst"
+  },
+  "astron": {
+    "group": "subject",
+    "en": "astronomy",
+    "fr": "astronomie",
+    "de": "Astronomie"
+  },
+  "audvid": {
+    "group": "subject",
+    "en": "audiovisual",
+    "fr": "audiovisuel",
+    "de": "Audiovisuelles"
+  },
+  "aviat": {
+    "group": "subject",
+    "en": "aviation",
+    "fr": "aviation",
+    "de": "Luftfahrt"
+  },
+  "baseb": {
+    "group": "subject",
+    "en": "baseball",
+    "fr": "baseball",
+    "de": "Baseball"
+  },
+  "biochem": {
+    "group": "subject",
+    "en": "biochemistry",
+    "fr": "biochimie",
+    "de": "Biochemie"
+  },
+  "biol": {
+    "group": "subject",
+    "en": "biology",
+    "fr": "biologie",
+    "de": "Biologie"
+  },
+  "bot": {
+    "group": "subject",
+    "en": "botany",
+    "fr": "botanique",
+    "de": "Botanik"
+  },
+  "boxing": {
+    "group": "subject",
+    "en": "boxing",
+    "fr": "boxe",
+    "de": "Boxen"
+  },
+  "bus": {
+    "group": "subject",
+    "en": "business",
+    "fr": "affaires",
+    "de": "Wirtschaft"
+  },
+  "cards": {
+    "group": "subject",
+    "en": "card games",
+    "fr": "jeux de cartes",
+    "de": "Kartenspiele"
+  },
+  "chem": {
+    "group": "subject",
+    "en": "chemistry",
+    "fr": "chimie",
+    "de": "Chemie"
+  },
+  "chmyth": {
+    "group": "subject",
+    "en": "Chinese mythology",
+    "fr": "mythologie chinoise",
+    "de": "chinesische Mythologie"
+  },
+  "civeng": {
+    "group": "subject",
+    "en": "civil engineering",
+    "fr": "génie civil",
+    "de": "Bauingenieurwesen"
+  },
+  "cloth": {
+    "group": "subject",
+    "en": "clothing",
+    "fr": "vêtements",
+    "de": "Kleidung"
+  },
+  "comp": {
+    "group": "subject",
+    "en": "computing",
+    "fr": "informatique",
+    "de": "Informatik"
+  },
+  "cryst": {
+    "group": "subject",
+    "en": "crystallography",
+    "fr": "cristallographie",
+    "de": "Kristallographie"
+  },
+  "dent": {
+    "group": "subject",
+    "en": "dentistry",
+    "fr": "dentisterie",
+    "de": "Zahnmedizin"
+  },
+  "ecol": {
+    "group": "subject",
+    "en": "ecology",
+    "fr": "écologie",
+    "de": "Ökologie"
+  },
+  "econ": {
+    "group": "subject",
+    "en": "economics",
+    "fr": "économie",
+    "de": "Volkswirtschaft"
+  },
+  "elec": {
+    "group": "subject",
+    "en": "electrical engineering",
+    "fr": "électrotechnique",
+    "de": "Elektrotechnik"
+  },
+  "electr": {
+    "group": "subject",
+    "en": "electronics",
+    "fr": "électronique",
+    "de": "Elektronik"
+  },
+  "embryo": {
+    "group": "subject",
+    "en": "embryology",
+    "fr": "embryologie",
+    "de": "Embryologie"
+  },
+  "engr": {
+    "group": "subject",
+    "en": "engineering",
+    "fr": "ingénierie",
+    "de": "Ingenieurwesen"
+  },
+  "ent": {
+    "group": "subject",
+    "en": "entomology",
+    "fr": "entomologie",
+    "de": "Entomologie"
+  },
+  "figskt": {
+    "group": "subject",
+    "en": "figure skating",
+    "fr": "patinage artistique",
+    "de": "Eiskunstlauf"
+  },
+  "film": {
+    "group": "subject",
+    "en": "film",
+    "fr": "cinéma",
+    "de": "Film"
+  },
+  "finc": {
+    "group": "subject",
+    "en": "finance",
+    "fr": "finance",
+    "de": "Finanzen"
+  },
+  "fish": {
+    "group": "subject",
+    "en": "fishing",
+    "fr": "pêche",
+    "de": "Fischerei"
+  },
+  "food": {
+    "group": "subject",
+    "en": "food",
+    "fr": "cuisine",
+    "de": "Essen"
+  },
+  "gardn": {
+    "group": "subject",
+    "en": "gardening",
+    "fr": "jardinage",
+    "de": "Gartenbau"
+  },
+  "genet": {
+    "group": "subject",
+    "en": "genetics",
+    "fr": "génétique",
+    "de": "Genetik"
+  },
+  "geogr": {
+    "group": "subject",
+    "en": "geography",
+    "fr": "géographie",
+    "de": "Geographie"
+  },
+  "geol": {
+    "group": "subject",
+    "en": "geology",
+    "fr": "géologie",
+    "de": "Geologie"
+  },
+  "geom": {
+    "group": "subject",
+    "en": "geometry",
+    "fr": "géométrie",
+    "de": "Geometrie"
+  },
+  "go": {
+    "group": "subject",
+    "en": "go (game)",
+    "fr": "go (jeu)",
+    "de": "Go (Spiel)"
+  },
+  "golf": {
+    "group": "subject",
+    "en": "golf",
+    "fr": "golf",
+    "de": "Golf"
+  },
+  "gramm": {
+    "group": "subject",
+    "en": "grammar",
+    "fr": "grammaire",
+    "de": "Grammatik"
+  },
+  "grmyth": {
+    "group": "subject",
+    "en": "Greek mythology",
+    "fr": "mythologie grecque",
+    "de": "griechische Mythologie"
+  },
+  "hanaf": {
+    "group": "subject",
+    "en": "hanafuda",
+    "fr": "hanafuda",
+    "de": "Hanafuda"
+  },
+  "horse": {
+    "group": "subject",
+    "en": "horse racing",
+    "fr": "courses hippiques",
+    "de": "Pferderennen"
+  },
+  "internet": {
+    "group": "subject",
+    "en": "internet",
+    "fr": "internet",
+    "de": "Internet"
+  },
+  "jpmyth": {
+    "group": "subject",
+    "en": "Japanese mythology",
+    "fr": "mythologie japonaise",
+    "de": "japanische Mythologie"
+  },
+  "kabuki": {
+    "group": "subject",
+    "en": "kabuki",
+    "fr": "kabuki",
+    "de": "Kabuki"
+  },
+  "law": {
+    "group": "subject",
+    "en": "law",
+    "fr": "droit",
+    "de": "Recht"
+  },
+  "ling": {
+    "group": "subject",
+    "en": "linguistics",
+    "fr": "linguistique",
+    "de": "Linguistik"
+  },
+  "logic": {
+    "group": "subject",
+    "en": "logic",
+    "fr": "logique",
+    "de": "Logik"
+  },
+  "mahj": {
+    "group": "subject",
+    "en": "mahjong",
+    "fr": "mahjong",
+    "de": "Mahjong"
+  },
+  "manga": {
+    "group": "subject",
+    "en": "manga",
+    "fr": "manga",
+    "de": "Manga"
+  },
+  "math": {
+    "group": "subject",
+    "en": "mathematics",
+    "fr": "mathématiques",
+    "de": "Mathematik"
+  },
+  "mech": {
+    "group": "subject",
+    "en": "mechanical engineering",
+    "fr": "génie mécanique",
+    "de": "Maschinenbau"
+  },
+  "med": {
+    "group": "subject",
+    "en": "medicine",
+    "fr": "médecine",
+    "de": "Medizin"
+  },
+  "met": {
+    "group": "subject",
+    "en": "meteorology",
+    "fr": "météorologie",
+    "de": "Meteorologie"
+  },
+  "mil": {
+    "group": "subject",
+    "en": "military",
+    "fr": "militaire",
+    "de": "Militär"
+  },
+  "min": {
+    "group": "subject",
+    "en": "mineralogy",
+    "fr": "minéralogie",
+    "de": "Mineralogie"
+  },
+  "mining": {
+    "group": "subject",
+    "en": "mining",
+    "fr": "exploitation minière",
+    "de": "Bergbau"
+  },
+  "motor": {
+    "group": "subject",
+    "en": "motorsport",
+    "fr": "sport automobile",
+    "de": "Motorsport"
+  },
+  "music": {
+    "group": "subject",
+    "en": "music",
+    "fr": "musique",
+    "de": "Musik"
+  },
+  "noh": {
+    "group": "subject",
+    "en": "noh",
+    "fr": "nô",
+    "de": "Nō"
+  },
+  "ornith": {
+    "group": "subject",
+    "en": "ornithology",
+    "fr": "ornithologie",
+    "de": "Ornithologie"
+  },
+  "paleo": {
+    "group": "subject",
+    "en": "paleontology",
+    "fr": "paléontologie",
+    "de": "Paläontologie"
+  },
+  "pathol": {
+    "group": "subject",
+    "en": "pathology",
+    "fr": "pathologie",
+    "de": "Pathologie"
+  },
+  "pharm": {
+    "group": "subject",
+    "en": "pharmacology",
+    "fr": "pharmacologie",
+    "de": "Pharmakologie"
+  },
+  "phil": {
+    "group": "subject",
+    "en": "philosophy",
+    "fr": "philosophie",
+    "de": "Philosophie"
+  },
+  "photo": {
+    "group": "subject",
+    "en": "photography",
+    "fr": "photographie",
+    "de": "Fotografie"
+  },
+  "physics": {
+    "group": "subject",
+    "en": "physics",
+    "fr": "physique",
+    "de": "Physik"
+  },
+  "physiol": {
+    "group": "subject",
+    "en": "physiology",
+    "fr": "physiologie",
+    "de": "Physiologie"
+  },
+  "politics": {
+    "group": "subject",
+    "en": "politics",
+    "fr": "politique",
+    "de": "Politik"
+  },
+  "print": {
+    "group": "subject",
+    "en": "printing",
+    "fr": "imprimerie",
+    "de": "Druckwesen"
+  },
+  "prowres": {
+    "group": "subject",
+    "en": "pro wrestling",
+    "fr": "catch",
+    "de": "Wrestling"
+  },
+  "psy": {
+    "group": "subject",
+    "en": "psychiatry",
+    "fr": "psychiatrie",
+    "de": "Psychiatrie"
+  },
+  "psyanal": {
+    "group": "subject",
+    "en": "psychoanalysis",
+    "fr": "psychanalyse",
+    "de": "Psychoanalyse"
+  },
+  "psych": {
+    "group": "subject",
+    "en": "psychology",
+    "fr": "psychologie",
+    "de": "Psychologie"
+  },
+  "rail": {
+    "group": "subject",
+    "en": "railways",
+    "fr": "chemins de fer",
+    "de": "Eisenbahn"
+  },
+  "rommyth": {
+    "group": "subject",
+    "en": "Roman mythology",
+    "fr": "mythologie romaine",
+    "de": "römische Mythologie"
+  },
+  "shogi": {
+    "group": "subject",
+    "en": "shogi",
+    "fr": "shōgi",
+    "de": "Shōgi"
+  },
+  "ski": {
+    "group": "subject",
+    "en": "skiing",
+    "fr": "ski",
+    "de": "Skifahren"
+  },
+  "sports": {
+    "group": "subject",
+    "en": "sports",
+    "fr": "sport",
+    "de": "Sport"
+  },
+  "stat": {
+    "group": "subject",
+    "en": "statistics",
+    "fr": "statistique",
+    "de": "Statistik"
+  },
+  "stockm": {
+    "group": "subject",
+    "en": "stock market",
+    "fr": "bourse",
+    "de": "Börse"
+  },
+  "sumo": {
+    "group": "subject",
+    "en": "sumo",
+    "fr": "sumo",
+    "de": "Sumō"
+  },
+  "surg": {
+    "group": "subject",
+    "en": "surgery",
+    "fr": "chirurgie",
+    "de": "Chirurgie"
+  },
+  "telec": {
+    "group": "subject",
+    "en": "telecommunications",
+    "fr": "télécommunications",
+    "de": "Telekommunikation"
+  },
+  "tradem": {
+    "group": "subject",
+    "en": "trademark",
+    "fr": "marque déposée",
+    "de": "Markenname"
+  },
+  "tv": {
+    "group": "subject",
+    "en": "television",
+    "fr": "télévision",
+    "de": "Fernsehen"
+  },
+  "vet": {
+    "group": "subject",
+    "en": "veterinary",
+    "fr": "vétérinaire",
+    "de": "Tiermedizin"
+  },
+  "vidg": {
+    "group": "subject",
+    "en": "video games",
+    "fr": "jeux vidéo",
+    "de": "Videospiele"
+  },
+  "zool": {
+    "group": "subject",
+    "en": "zoology",
+    "fr": "zoologie",
+    "de": "Zoologie"
+  },
+  "bra": {
+    "group": "dialect",
+    "en": "Brazilian Japanese",
+    "fr": "japonais du Brésil",
+    "de": "brasilianisches Japanisch"
+  },
+  "hob": {
+    "group": "dialect",
+    "en": "Hokkaido dialect",
+    "fr": "dialecte de Hokkaidō",
+    "de": "Hokkaidō-Dialekt"
+  },
+  "ksb": {
+    "group": "dialect",
+    "en": "Kansai dialect",
+    "fr": "dialecte du Kansai",
+    "de": "Kansai-Dialekt"
+  },
+  "ktb": {
+    "group": "dialect",
+    "en": "Kantō dialect",
+    "fr": "dialecte du Kantō",
+    "de": "Kantō-Dialekt"
+  },
+  "kyb": {
+    "group": "dialect",
+    "en": "Kyoto dialect",
+    "fr": "dialecte de Kyōto",
+    "de": "Kyōto-Dialekt"
+  },
+  "kyu": {
+    "group": "dialect",
+    "en": "Kyushu dialect",
+    "fr": "dialecte de Kyūshū",
+    "de": "Kyūshū-Dialekt"
+  },
+  "nab": {
+    "group": "dialect",
+    "en": "Nagano dialect",
+    "fr": "dialecte de Nagano",
+    "de": "Nagano-Dialekt"
+  },
+  "osb": {
+    "group": "dialect",
+    "en": "Osaka dialect",
+    "fr": "dialecte d'Ōsaka",
+    "de": "Ōsaka-Dialekt"
+  },
+  "rkb": {
+    "group": "dialect",
+    "en": "Ryukyu dialect",
+    "fr": "dialecte des Ryūkyū",
+    "de": "Ryūkyū-Dialekt"
+  },
+  "thb": {
+    "group": "dialect",
+    "en": "Tohoku dialect",
+    "fr": "dialecte du Tōhoku",
+    "de": "Tōhoku-Dialekt"
+  },
+  "tsb": {
+    "group": "dialect",
+    "en": "Tosa dialect",
+    "fr": "dialecte de Tosa",
+    "de": "Tosa-Dialekt"
+  },
+  "tsug": {
+    "group": "dialect",
+    "en": "Tsugaru dialect",
+    "fr": "dialecte de Tsugaru",
+    "de": "Tsugaru-Dialekt"
+  }
+}

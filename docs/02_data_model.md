@@ -95,7 +95,16 @@ A word's meanings as JMdict groups them, rewritten by every sync.
 | `vocabulary_id`, `locale`, `position` | Key. `position` counts per language, from 1. |
 | `glosses` | That sense's glosses in that language. |
 | `note` | JMdict `info`, verbatim. |
-| `kind` | `vt` / `vi` from that sense's own part of speech, else empty. |
+| `labels` | That sense's JMdict tags, comma-separated: `vt` / `vi` from its own part of speech, then its usage (`misc`), subject (`field`) and dialect tags, e.g. `vi,uk,col`. Empty when it has none. Schema 31; was `kind`, `vt` or `vi` only. |
+
+### `sense_labels`
+
+What each label reads as: `(code, locale, label)`, one row per code per app
+language (`en`, `fr`, `de`). Loaded by `load_authored.py` from
+`content/sense_labels.json`, which covers all 160 usage, subject and dialect
+tags JMdict defines, plus `vt` and `vi`, so a new word rarely brings an unknown
+one. `tools/check.py` fails when a sense uses a code without a text in all
+three languages.
 
 ### `vocabulary_kanji`
 

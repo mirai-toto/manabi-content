@@ -62,6 +62,11 @@ RULES: list[tuple[str, str]] = [
      "SELECT DISTINCT vocabulary_level, group_index FROM vocabulary_entries v WHERE NOT EXISTS "
      "(SELECT 1 FROM coverage_groups c WHERE c.vocabulary_level = v.vocabulary_level "
      "AND c.group_index = v.group_index)"),
+    ("every sense label has a text in en, fr and de",
+     "WITH used AS (SELECT DISTINCT j.value AS code FROM vocabulary_senses s, "
+     "json_each('[\"' || replace(s.labels, ',', '\",\"') || '\"]') j WHERE s.labels <> '') "
+     "SELECT code, (SELECT group_concat(locale) FROM sense_labels l WHERE l.code = used.code) FROM used "
+     "WHERE (SELECT count(*) FROM sense_labels l WHERE l.code = used.code AND l.locale IN ('en', 'fr', 'de')) < 3"),
 
     # Kanji
     ("every kanji id is its code point",

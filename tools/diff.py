@@ -148,12 +148,18 @@ def words(db: sqlite3.Connection, r: Report) -> None:
         f"{new[k][0]}: {old[k][5]} → {new[k][5]}" for k in both if old[k][5] != new[k][5]
     ])
 
-    sense_sql = (
-        "SELECT v.jmdict_id || ' ' || s.locale, group_concat(s.glosses || '|' || s.note || '|' || s.kind, ' / ') "
-        "FROM (SELECT * FROM {s}.vocabulary_senses ORDER BY vocabulary_id, locale, position) s "
-        "JOIN {s}.vocabulary_entries v ON v.id = s.vocabulary_id GROUP BY 1"
-    )
-    s_old, s_new = _keyed(db, "old", sense_sql), _keyed(db, "new", sense_sql)
+    def sense_sql(schema: str) -> str:
+        # Schema 31 renamed `kind` (vt or vi) to `labels`; a diff across the
+        # change compares one against the other, so vt and vi stay unchanged.
+        columns = {r[1] for r in _q(db, f"PRAGMA {schema}.table_info(vocabulary_senses)")}
+        labels = "labels" if "labels" in columns else "kind"
+        return (
+            f"SELECT v.jmdict_id || ' ' || s.locale, group_concat(s.glosses || '|' || s.note || '|' || s.{labels}, ' / ') "
+            "FROM (SELECT * FROM {s}.vocabulary_senses ORDER BY vocabulary_id, locale, position) s "
+            "JOIN {s}.vocabulary_entries v ON v.id = s.vocabulary_id GROUP BY 1"
+        )
+
+    s_old, s_new = _keyed(db, "old", sense_sql("old")), _keyed(db, "new", sense_sql("new"))
     changed: dict[str, list[str]] = {}
     for key in sorted(s_old.keys() | s_new.keys()):
         if s_old.get(key) != s_new.get(key):
