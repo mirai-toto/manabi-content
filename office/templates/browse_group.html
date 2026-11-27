@@ -17,7 +17,7 @@
     <span class="word-jp jp word-ruby"><span class="word-text">{{ w.word | furigana(w.reading) }}</span></span>
     <span class="word-meaning">{{ w.meaning | cell }}</span>
     <span class="word-meta">
-      {% if w.part_of_speech %}<span class="tag">{{ w.part_of_speech.split(',')[0] }}</span>{% endif %}
+      {% if w.part_of_speech %}<span class="tag">{{ w.part_of_speech.split(",")[0] | tag_label }}</span>{% endif %}
       {% if not w.sentences %}<span class="tag warn" title="No example sentence">no sentence</span>{% endif %}
     </span>
   </a>

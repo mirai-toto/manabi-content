@@ -14,7 +14,7 @@
 <section class="cards">
   <div class="card"><div class="label">Level · group</div><div class="value">{{ entry.vocabulary_level }} · {{ entry.group_index }}</div>
     {% if group %}<div class="note-muted">group is {{ '%.2f' | format(group.corpus_share * 100) }}% of written Japanese</div>{% endif %}</div>
-  <div class="card"><div class="label">Part of speech</div><div class="value small">{{ entry.part_of_speech }}</div></div>
+  <div class="card"><div class="label">Part of speech</div><div class="value small">{{ entry.part_of_speech | tag_label }}</div></div>
   <div class="card"><div class="label">Difficulty</div><div class="value">{{ entry.difficulty }}</div><div class="note-muted">{{ entry.difficulty_source }}</div></div>
   <div class="card"><div class="label">JMdict</div><div class="value small"><a href="https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q={{ entry.jmdict_id }}">{{ entry.jmdict_id }}</a></div>
     <div class="note-muted">frequency band {{ entry.freq_band if entry.freq_band is not none else '—' }}</div></div>
@@ -45,7 +45,7 @@
       <summary>{{ locale }} ({{ rows | length }})</summary>
       <ol>
         {% for s in rows %}
-        <li>{{ s.glosses }}{% if s.kind %} <span class="tag">{{ s.kind }}</span>{% endif %}{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</li>
+        <li>{{ s.glosses }}{% if s.kind %} <span class="tag">{{ s.kind | tag_label }}</span>{% endif %}{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</li>
         {% endfor %}
       </ol>
     </details>

@@ -92,6 +92,19 @@ def furigana(word: str, reading: str | None) -> Markup:
     ))
 
 
+@app.template_filter("tag_label")
+def tag_label(text: str | None) -> Markup:
+    """Comma-separated JMdict codes (vt, adj-pn) as their descriptions, the
+    code on hover. Words that are not codes (noun, verb) stay as they are."""
+    parts: list[str] = []
+    for part in (text or "").split(","):
+        part = part.strip()
+        described = jmdict.tag(part)
+        parts.append(f'<abbr title="JMdict code: {escape(part)}">{escape(described)}</abbr>' if described
+                     else str(escape(part)))
+    return Markup(", ".join(parts))
+
+
 @app.template_filter("lesson_text")
 def lesson_text(text: str | None) -> Markup:
     """Lesson text: furigana as ruby, **bold** and *italic*."""

@@ -24,6 +24,7 @@ class Entry:
 
 
 _index: list[Entry] = []
+_tags: dict[str, str] = {}
 _ready = threading.Event()
 _error: list[str] = []
 
@@ -31,7 +32,9 @@ _error: list[str] = []
 def _build() -> None:
     try:
         with open(ROOT / "data" / "jmdict.json", encoding="utf-8") as f:
-            words: list[dict] = json.load(f)["words"]
+            data: dict = json.load(f)
+        words: list[dict] = data.pop("words")
+        _tags.update(data.get("tags", {}))
         for w in words:
             glosses = [g["text"] for s in w.get("sense", [])[:3] for g in s.get("gloss", []) if g.get("lang") == "eng"]
             _index.append(Entry(
@@ -41,7 +44,7 @@ def _build() -> None:
                 any(f.get("common") for f in w.get("kanji", []) + w.get("kana", [])),
                 "; ".join(glosses)[:160],
             ))
-        del words
+        del words, data
     except (OSError, ValueError, KeyError) as error:
         _error.append(f"data/jmdict.json could not be read: {error}")
     finally:
@@ -52,6 +55,12 @@ def start() -> None:
     """Build the index in the background, once."""
     if not _ready.is_set() and not any(t.name == "jmdict-index" for t in threading.enumerate()):
         threading.Thread(target=_build, name="jmdict-index", daemon=True).start()
+
+
+def tag(code: str) -> str:
+    """JMdict's description of a tag such as vt or adj-pn; "" when unknown or
+    while the index is still loading."""
+    return _tags.get(code, "") if _ready.is_set() else ""
 
 
 def search(query: str, limit: int = 30) -> tuple[list[Entry], str]:
