@@ -581,8 +581,9 @@ def correction(kind: str, key: str):
 def sense_labels():
     error = ""
     if request.method == "POST":
-        rows = [dict(zip(("code", "group", "en", "fr", "de"), values)) for values in zip(
-            *(request.form.getlist(field) for field in ("code", "group", "en", "fr", "de")))]
+        fields = ["code", "group"] + [f"{locale}_{kind}" for locale in state.LABEL_LOCALES
+                                      for kind in ("short", "long")]
+        rows = [dict(zip(fields, values)) for values in zip(*(request.form.getlist(f) for f in fields))]
         try:
             state.save_sense_labels(rows)
         except ValueError as problem:

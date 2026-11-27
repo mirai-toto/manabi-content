@@ -45,7 +45,7 @@
       <summary>{{ locale }} ({{ rows | length }})</summary>
       <ol>
         {% for s in rows %}
-        <li>{{ s.glosses }}{% for code in s.labels.split(',') if code %} <span class="tag label-{{ labels.get(code, {}).get('group', 'unknown') }}" title="{{ code }}">{{ labels.get(code, {}).get('en', code) }}</span>{% endfor %}{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</li>
+        <li>{{ s.glosses }}{% for code in s.labels.split(',') if code %}{% set l = labels.get(code) %} <span class="tag label-{{ l.group if l else 'unknown' }}" title="{{ l.en.long if l else 'no text for ' ~ code }} ({{ code }})">{{ l.en.short if l else code }}</span>{% endfor %}{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</li>
         {% endfor %}
       </ol>
     </details>

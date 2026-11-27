@@ -3,7 +3,7 @@
 {% block content %}
 <p class="crumbs"><a href="{{ url_for('corrections') }}">Corrections</a> /</p>
 <h1>Sense labels</h1>
-<p class="lead">What each JMdict tag on a sense reads as in the app, in its three languages. Saved to <code>content/sense_labels.json</code> and loaded into <code>sense_labels</code>; the app shows these texts, so a new label needs no app release.</p>
+<p class="lead">What each JMdict tag on a sense reads as in the app, in its three languages: the abbreviation a pill shows, and the name a press on it spells out. Saved to <code>content/sense_labels.json</code> and loaded into <code>sense_labels</code>; the app shows these texts, so a new label needs no app release.</p>
 <p class="muted">A sync fails when a word brings a tag with no text here (<code>tools/check.py</code>). Senses in the other languages show the English text.</p>
 {% if unlabelled %}<p class="error">Used but missing here: {% for c in unlabelled %}<code>{{ c }}</code>{{ ', ' if not loop.last }}{% endfor %}. Add them below.</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
@@ -11,12 +11,13 @@
   {% for group, name in groups %}
   <h2>{{ name }}</h2>
   <table class="labels-table">
-    <thead><tr><th>Code</th><th>English</th><th>French</th><th>German</th><th class="num">Senses</th></tr></thead>
+    <thead><tr><th rowspan="2">Code</th>{% for locale in locales %}<th colspan="2">{{ {'en': 'English', 'fr': 'French', 'de': 'German'}[locale] }}</th>{% endfor %}<th rowspan="2" class="num">Senses</th></tr>
+    <tr>{% for locale in locales %}<th>Abbr.</th><th>Name</th>{% endfor %}</tr></thead>
     <tbody>
       {% for code, l in labels.items() if l.group == group %}
       <tr>
         <td><code>{{ code }}</code><input type="hidden" name="code" value="{{ code }}"><input type="hidden" name="group" value="{{ group }}"></td>
-        {% for locale in locales %}<td><input type="text" name="{{ locale }}" value="{{ l[locale] }}" required aria-label="{{ code }} in {{ locale }}"></td>{% endfor %}
+        {% for locale in locales %}<td class="abbr"><input type="text" name="{{ locale }}_short" value="{{ l[locale].short }}" required aria-label="{{ code }} abbreviation in {{ locale }}"></td><td><input type="text" name="{{ locale }}_long" value="{{ l[locale].long }}" required aria-label="{{ code }} name in {{ locale }}"></td>{% endfor %}
         <td class="num muted">{{ '{:,}'.format(usage.get(code, 0)) if usage.get(code) else '—' }}</td>
       </tr>
       {% endfor %}
@@ -25,12 +26,13 @@
   {% endfor %}
   <h2>Add a label</h2>
   <table class="labels-table">
-    <thead><tr><th>Code</th><th>Group</th><th>English</th><th>French</th><th>German</th></tr></thead>
+    <thead><tr><th rowspan="2">Code</th><th rowspan="2">Group</th>{% for locale in locales %}<th colspan="2">{{ {'en': 'English', 'fr': 'French', 'de': 'German'}[locale] }}</th>{% endfor %}</tr>
+    <tr>{% for locale in locales %}<th>Abbr.</th><th>Name</th>{% endfor %}</tr></thead>
     <tbody>
       <tr>
         <td><input type="text" name="code" value="{{ unlabelled[0] if unlabelled else '' }}" placeholder="net-sl" aria-label="New code"></td>
         <td><select name="group" aria-label="Group">{% for group, name in groups %}<option value="{{ group }}" {% if group == 'usage' %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
-        {% for locale in locales %}<td><input type="text" name="{{ locale }}" aria-label="New label in {{ locale }}"></td>{% endfor %}
+        {% for locale in locales %}<td class="abbr"><input type="text" name="{{ locale }}_short" aria-label="New label abbreviation in {{ locale }}"></td><td><input type="text" name="{{ locale }}_long" aria-label="New label name in {{ locale }}"></td>{% endfor %}
       </tr>
     </tbody>
   </table>

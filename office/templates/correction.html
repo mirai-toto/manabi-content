@@ -22,10 +22,10 @@
   {% macro label_picker(locale, codes) %}
   <div class="label-picker">
     <input type="hidden" name="senses_{{ locale }}_labels" value="{{ codes | join(',') }}">
-    <span class="picked">{% for code in codes %}<span class="tag label-{{ labels.get(code, {}).get('group', 'unknown') }}" data-code="{{ code }}" title="{{ code }}">{{ labels.get(code, {}).get('en', code) }} <button type="button" class="unpick" aria-label="Remove {{ code }}">×</button></span>{% endfor %}</span>
+    <span class="picked">{% for code in codes %}{% set l = labels.get(code) %}<span class="tag label-{{ l.group if l else 'unknown' }}" data-code="{{ code }}" title="{{ l.en.long if l else code }}">{{ l.en.short if l else code }} <button type="button" class="unpick" aria-label="Remove {{ code }}">×</button></span>{% endfor %}</span>
     <select class="pick" aria-label="Add a label">
       <option value="">+ label</option>
-      {% for group, name in groups %}<optgroup label="{{ name }}">{% for code, l in labels.items() if l.group == group %}<option value="{{ code }}" data-group="{{ l.group }}">{{ l.en }}</option>{% endfor %}</optgroup>{% endfor %}
+      {% for group, name in groups %}<optgroup label="{{ name }}">{% for code, l in labels.items() if l.group == group %}<option value="{{ code }}" data-group="{{ l.group }}" data-short="{{ l.en.short }}">{{ l.en.long }}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
   </div>
   {% endmacro %}
@@ -98,8 +98,8 @@ document.addEventListener("change", (event) => {
   const pill = document.createElement("span");
   pill.className = "tag label-" + option.dataset.group;
   pill.dataset.code = code;
-  pill.title = code;
-  pill.append(option.textContent + " ");
+  pill.title = option.textContent;
+  pill.append(option.dataset.short + " ");
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "unpick";

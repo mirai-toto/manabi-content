@@ -275,8 +275,9 @@ LABEL_GROUPS: list[tuple[str, str]] = [
 LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
 
 
-def sense_labels() -> dict[str, dict[str, str]]:
-    """content/sense_labels.json: code → {group, en, fr, de}."""
+def sense_labels() -> dict[str, dict]:
+    """content/sense_labels.json: code → {group, en, fr, de}, each language
+    {short, long}."""
     return json.loads(overrides.SENSE_LABELS_PATH.read_text(encoding="utf-8"))
 
 
@@ -291,8 +292,9 @@ def label_usage(db: sqlite3.Connection) -> dict[str, int]:
 
 def save_sense_labels(rows: list[dict[str, str]]) -> None:
     """Write content/sense_labels.json from the labels page, checked first:
-    a code once, made of letters and dashes, with a text in every language."""
-    labels: dict[str, dict[str, str]] = {}
+    a code once, made of letters and dashes, with an abbreviation and a name
+    in every language."""
+    labels: dict[str, dict] = {}
     for row in rows:
         code = row["code"].strip()
         if not code:
@@ -301,12 +303,16 @@ def save_sense_labels(rows: list[dict[str, str]]) -> None:
             raise ValueError(f"{code!r} is not a code: letters and dashes only, like col or net-sl")
         if code in labels:
             raise ValueError(f"{code} is listed twice")
-        missing = [locale for locale in LABEL_LOCALES if not row.get(locale, "").strip()]
+        missing = [f"{locale} {kind}" for locale in LABEL_LOCALES for kind in ("short", "long")
+                   if not row.get(f"{locale}_{kind}", "").strip()]
         if missing:
-            raise ValueError(f"{code} has no text in {', '.join(missing)}")
+            raise ValueError(f"{code} has no {', '.join(missing).replace('short', 'abbreviation').replace('long', 'name')}")
         if row.get("group") not in dict(LABEL_GROUPS):
             raise ValueError(f"{code} has no group")
-        labels[code] = {"group": row["group"], **{locale: row[locale].strip() for locale in LABEL_LOCALES}}
+        labels[code] = {"group": row["group"], **{
+            locale: {"short": row[f"{locale}_short"].strip(), "long": row[f"{locale}_long"].strip()}
+            for locale in LABEL_LOCALES
+        }}
     overrides.SENSE_LABELS_PATH.write_text(json.dumps(labels, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
