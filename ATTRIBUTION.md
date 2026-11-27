@@ -15,7 +15,7 @@ it. A source that is not in this table is not used; the registry in
 | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | which kanji exist in the app, kanji JLPT level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
 | [Bluskyo/JLPT_Vocabulary](https://github.com/Bluskyo/JLPT_Vocabulary) (retired, credit still owed) | nothing, since v24. Was the word list and every level | MIT, over data by Jonathan Waller (CC BY) | ships to users | yes |
 | [Janome](https://mocobeta.github.io/janome/en/) | which words a sentence contains, the lemma of an inflected form, and the furigana over every kanji | Apache-2.0 | derived output ships, source does not | yes |
-| [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | the frequency order the whole word list is cut on, the five coverage bands, a share of running Japanese per study group of thirty words | Credited to NINJAL; see their site for terms | derived output ships, source does not | yes |
+| [BCCWJ word frequency lists, NINJAL](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html) | the frequency order the whole word list is cut on, the five coverage bands, a share of running Japanese per study group of thirty words | Free for research and education; no redistribution; commercial use by agreement with NINJAL | derived output ships, source does not | yes |
 
 ## Notes per source
 
@@ -44,7 +44,7 @@ Decides whether a word really occurs in a sentence. A substring test could not: 
 **BCCWJ word frequency lists, NINJAL**  
 The primary frequency signal. JMdict's own bands come from a newspaper corpus, which under-ranks the words a learner meets first: 食べる sits in band 25 while 私 is band 1. BCCWJ counts six registers separately — library books, published books, magazines, newspapers, Q&A, blogs — and summing them puts 食べる at rank 110. Keyed on UniDic lemmas, which are written in kanji even where nobody writes them that way — する is filed under 為る — so the join matches our reading as well as our spelling and gives each corpus row to a single word. It covers 14,509 of 22,595 common JMdict entries, which account for 77.8% of the corpus by token. JMdict's bands cover the rest.
 
-Used with credit to NINJAL. What reaches the shipped database is the derived difficulty score, each word's level and study group, and a share of running Japanese per group of thirty words. The word lists themselves stay on the build machine.
+Terms, from the word list manual (ver.1.0, 2013, section 6): free for research and educational use; the list may not be redistributed; commercial use needs NINJAL's agreement; a citation names the list and its version; NINJAL holds the compilation copyright. What reaches the shipped database is the derived difficulty score, each word's level and study group, and a share of running Japanese per group of thirty words: no word's own rank or count. The word lists themselves stay on the build machine (data/ is never committed).
 
 
 ---
