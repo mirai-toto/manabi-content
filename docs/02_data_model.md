@@ -99,12 +99,14 @@ A word's meanings as JMdict groups them, rewritten by every sync.
 
 ### `sense_labels`
 
-What each label reads as: `(code, locale, label)`, one row per code per app
-language (`en`, `fr`, `de`). Loaded by `load_authored.py` from
+What each label reads as: `(code, locale, label, short)`, one row per code per
+app language (`en`, `fr`, `de`). `short` is the abbreviation a pill shows
+("intr.", "coll."), `label` the name a press on it spells out ("intransitive
+verb"); schema 32 added `short`. Loaded by `load_authored.py` from
 `content/sense_labels.json`, which covers all 160 usage, subject and dialect
 tags JMdict defines, plus `vt` and `vi`, so a new word rarely brings an unknown
-one. `tools/check.py` fails when a sense uses a code without a text in all
-three languages.
+one. `tools/check.py` fails when a sense uses a code without a name and an
+abbreviation in all three languages.
 
 ### `vocabulary_kanji`
 

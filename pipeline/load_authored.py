@@ -24,20 +24,21 @@ LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
 """The app's languages. Every label has a text in each."""
 
 
-def read_sense_labels() -> dict[str, dict[str, str]]:
-    """content/sense_labels.json: code → {group, en, fr, de}."""
+def read_sense_labels() -> dict[str, dict]:
+    """content/sense_labels.json: code → {group, en, fr, de}, each language
+    {short, long}: the pill's abbreviation and the name a press shows."""
     with open(SENSE_LABELS_PATH, encoding="utf-8") as f:
         return json.load(f)
 
 
 def insert_sense_labels(db: sqlite3.Connection) -> int:
     rows = [
-        (code, locale, label[locale])
-        for code, label in read_sense_labels().items()
+        (code, locale, texts[locale]["long"], texts[locale]["short"])
+        for code, texts in read_sense_labels().items()
         for locale in LABEL_LOCALES
-        if label.get(locale, "").strip()
+        if locale in texts
     ]
-    db.executemany("INSERT INTO sense_labels (code, locale, label) VALUES (?, ?, ?)", rows)
+    db.executemany("INSERT INTO sense_labels (code, locale, label, short) VALUES (?, ?, ?, ?)", rows)
     return len({row[0] for row in rows})
 
 
