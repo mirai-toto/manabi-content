@@ -1,19 +1,26 @@
 """Background jobs: pipeline scripts run one after another, their output kept
 line by line for the job page. One job at a time, because every script
-rewrites db/ and two at once would race."""
+rewrites db/ and two at once would race.
+
+Each job is saved to data/jobs/<id>.json when it starts and when it ends, so
+the logs outlive a restart of the office. A job still running when the office
+stopped is loaded back as interrupted.
+"""
 
 import codecs
 import itertools
+import json
 import os
 import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from office.state import ROOT
 
 HISTORY = 20
+JOBS_DIR = ROOT / "data" / "jobs"
 
 
 @dataclass
@@ -22,7 +29,7 @@ class Job:
     title: str
     commands: list[list[str]]
     status: str = "running"
-    """running, ok or failed."""
+    """running, ok, failed or interrupted."""
     lines: list[str] = field(default_factory=list)
     started: float = field(default_factory=time.time)
     finished: float | None = None
@@ -32,8 +39,29 @@ class Job:
         return int((self.finished or time.time()) - self.started)
 
 
-_jobs: dict[int, Job] = {}
-_ids = itertools.count(1)
+def _save(job: Job) -> None:
+    JOBS_DIR.mkdir(parents=True, exist_ok=True)
+    (JOBS_DIR / f"{job.id}.json").write_text(json.dumps(asdict(job), ensure_ascii=False), encoding="utf-8")
+
+
+def _load() -> dict[int, Job]:
+    found: dict[int, Job] = {}
+    for path in JOBS_DIR.glob("*.json"):
+        try:
+            job = Job(**json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            continue
+        if job.status == "running":
+            job.status = "interrupted"
+            job.lines.append("✗ the office stopped while this job was running")
+            job.finished = job.finished or path.stat().st_mtime
+            _save(job)
+        found[job.id] = job
+    return found
+
+
+_jobs: dict[int, Job] = _load()
+_ids = itertools.count(max(_jobs, default=0) + 1)
 _lock = threading.Lock()
 
 
@@ -64,8 +92,10 @@ def start(title: str, commands: list[list[str]]) -> Job:
             raise Busy(running().title)
         job = Job(next(_ids), title, commands)
         _jobs[job.id] = job
+        _save(job)
         for old in sorted(_jobs)[:-HISTORY]:
             del _jobs[old]
+            (JOBS_DIR / f"{old}.json").unlink(missing_ok=True)
     threading.Thread(target=_run, args=(job,), daemon=True).start()
     return job
 
@@ -90,6 +120,7 @@ def _run(job: Job) -> None:
         job.status = "failed"
     finally:
         job.finished = time.time()
+        _save(job)
 
 
 def _read(stream, lines: list[str]) -> None:

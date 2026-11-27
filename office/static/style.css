@@ -125,6 +125,7 @@ a.tag.via:hover { border-color: var(--accent); }
 .status.running { background: var(--warn-bg); color: var(--warn); }
 .status.ok { background: var(--good-bg); color: var(--good); }
 .status.failed { background: var(--bad-bg); color: var(--bad); }
+.status.interrupted { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
 .error { color: var(--bad); background: var(--bad-bg); padding: 8px 12px; border-radius: 6px; }
 button.danger { background: var(--surface); color: var(--bad); border-color: var(--bad); }
 button.small { padding: 2px 8px; font-size: 12px; }
