@@ -85,53 +85,6 @@ manabi-do grammar screen one to one (notes, patterns, tables, exercises).
 Idea: plan it with manabi-do; either share one description of the lesson
 blocks both sides render, or compare the office preview with app screenshots.
 
-## Command line for batch changes
-
-Everything the office does is a script or a data file underneath, so large
-changes (by hand or by an agent) can already skip the UI: edit
-`content/overrides/<kind>.json`, run `pipeline/apply_overrides.py`, read
-`tools/diff.py`, commit. What is missing makes that path less safe or less
-complete than the office.
-
-### A command for corrections
-
-The office saves a correction through `overrides.put`, which refuses a bad
-entry before anything is written: no reason, an unknown field, a change that
-changes nothing, empty glosses, an unknown label code. Editing the JSON by
-hand skips those checks; a mistake shows up only when the apply step or
-`tools/check.py` fails, or not at all if it is valid but unintended.
-
-Idea: `tools/correct.py` with `set`, `delete`, and a batch mode reading many
-entries from a JSON Lines file, each through `overrides.put`, then one apply
-and one diff for the whole batch.
-
-### Accept or reject curriculum proposals
-
-Only the office accepts or rejects the syncs' proposals (rejections land in
-`curriculum_decisions.json`). `tools/curriculum.py` can add, move and remove
-words, but cannot act on a proposal by its key or record a rejection with a
-reason.
-
-Idea: `tools/curriculum.py proposals` to list them, plus `accept KEY...` and
-`reject KEY... --reason`, reusing `pipeline/proposals.py`.
-
-### Check sources for newer versions
-
-The upstream check (`office/upstream.py`, nightly EDRDG files compared by
-content) has no command; upgrading and syncing do.
-
-Idea: `tools/upstream.py` printing each source's pinned and latest version.
-
-### A guide for agents
-
-Nothing in the repo tells an agent how to change content in bulk: which files
-to edit, which script applies them, that `db/` is never edited directly, and
-that `tools/check.py` and `tools/diff.py` decide whether the result is right.
-
-Idea: an `AGENTS.md` at the root with that workflow, the commit rules
-(commitlint, one-line headers of 100 characters at most) and the release
-order shared with manabi-do.
-
 ## Potential improvements
 
 Ideas worth keeping, not planned yet.
