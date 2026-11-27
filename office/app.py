@@ -11,7 +11,7 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from office import browse, jmdict, jobs, schema_graph, state, upstream, versions
+from office import browse, catalog, jmdict, jobs, schema_graph, state, upstream, versions
 from office.docs import table_docs
 
 app = Flask(__name__)
@@ -56,6 +56,14 @@ def ruby(text: str | None) -> Markup:
         last = match.end()
     out.append(str(escape(text[last:])))
     return Markup("".join(out))
+
+
+@app.template_filter("lesson_text")
+def lesson_text(text: str | None) -> Markup:
+    """Lesson text: furigana as ruby, **bold** and *italic*."""
+    html = str(ruby(text))
+    html = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html)
+    return Markup(re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", html))
 
 
 @app.template_filter("cell")
@@ -129,14 +137,95 @@ def schema_diagram():
     return redirect(url_for("tables"))
 
 
+BROWSE_ENDPOINTS: frozenset[str] = frozenset({
+    "browse_home", "browse_kana", "browse_kanji", "browse_vocabulary", "browse_vocabulary_group",
+    "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence",
+})
+
+
+@app.context_processor
+def browse_context() -> dict:
+    return {"in_browse": request.endpoint in BROWSE_ENDPOINTS}
+
+
 @app.get("/browse")
+def browse_home() -> str:
+    with state.connect() as db:
+        found = catalog.counts(db)
+    return render_template("browse_home.html", counts=found)
+
+
+@app.get("/browse/kana")
+def browse_kana() -> str:
+    with state.connect() as db:
+        scripts = catalog.kana(db)
+    return render_template("browse_kana.html", scripts=scripts)
+
+
+@app.get("/browse/kanji")
+@app.get("/browse/kanji/<level>")
+def browse_kanji(level: str = "N5") -> str:
+    if level not in catalog.JLPT:
+        abort(404)
+    with state.connect() as db:
+        groups = catalog.kanji_level(db, level)
+        levels = catalog.kanji_levels(db)
+    return render_template("browse_kanji.html", level=level, groups=groups, levels=levels)
+
+
+@app.get("/browse/vocabulary")
+@app.get("/browse/vocabulary/<int:level>")
+def browse_vocabulary(level: int = 1) -> str:
+    with state.connect() as db:
+        levels = catalog.vocabulary_levels(db)
+        if level not in levels:
+            abort(404)
+        groups = catalog.vocabulary_groups(db, level)
+    return render_template("browse_vocabulary.html", level=level, levels=levels, groups=groups)
+
+
+@app.get("/browse/vocabulary/<int:level>/<int:group>")
+def browse_vocabulary_group(level: int, group: int) -> str:
+    with state.connect() as db:
+        words = catalog.vocabulary_group(db, level, group)
+        groups = catalog.vocabulary_groups(db, level)
+    if not words:
+        abort(404)
+    info = next((g for g in groups if g["index"] == group), None)
+    return render_template("browse_group.html", level=level, group=group, words=words, info=info,
+                           last=groups[-1]["index"] if groups else group)
+
+
+@app.get("/browse/grammar")
+@app.get("/browse/grammar/<level>")
+def browse_grammar(level: str = "basics") -> str:
+    with state.connect() as db:
+        levels = catalog.grammar_level_counts(db)
+        if level not in levels:
+            abort(404)
+        themes = catalog.grammar_level(db, level)
+    return render_template("browse_grammar.html", level=level, levels=levels, themes=themes,
+                           names=dict(catalog.GRAMMAR_LEVELS))
+
+
+@app.get("/browse/lesson/<path:path>")
+def browse_lesson(path: str) -> str:
+    locale = request.args.get("locale", "en")
+    with state.connect() as db:
+        found = catalog.lesson(db, path, locale)
+    if found is None:
+        abort(404)
+    return render_template("browse_lesson.html", locale=locale, names=dict(catalog.GRAMMAR_LEVELS), **found)
+
+
+@app.get("/browse/tables")
 def browse_tables() -> str:
     with state.connect() as db:
         listed = state.tables(db)
     return render_template("browse.html", tables=listed, docs=table_docs())
 
 
-@app.get("/browse/<name>")
+@app.get("/browse/tables/<name>")
 def table(name: str) -> str:
     with state.connect() as db:
         if name not in browse.table_names(db):

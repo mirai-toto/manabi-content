@@ -13,7 +13,7 @@
     <nav>
       <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Overview</a>
       <a href="{{ url_for('tables') }}" {% if request.endpoint == 'tables' %}aria-current="page"{% endif %}>Tables</a>
-      <a href="{{ url_for('browse_tables') }}" {% if request.endpoint in ('browse_tables', 'table') %}aria-current="page"{% endif %}>Browse</a>
+      <a href="{{ url_for('browse_home') }}" {% if in_browse %}aria-current="page"{% endif %}>Browse</a>
       <a href="{{ url_for('curriculum') }}" {% if request.endpoint in ('curriculum', 'levels', 'group') %}aria-current="page"{% endif %}>Curriculum</a>
       <a href="{{ url_for('corrections') }}" {% if request.endpoint in ('corrections', 'correction') %}aria-current="page"{% endif %}>Corrections</a>
       <a href="{{ url_for('sources') }}" {% if request.endpoint == 'sources' %}aria-current="page"{% endif %}>Sources</a>

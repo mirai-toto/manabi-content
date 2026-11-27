@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ entry.word }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{{ url_for('table', name='vocabulary_entries') }}">Words</a> /</p>
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_vocabulary', level=entry.vocabulary_level) }}">Level {{ entry.vocabulary_level }}</a> / <a href="{{ url_for('browse_vocabulary_group', level=entry.vocabulary_level, group=entry.group_index) }}">Group {{ entry.group_index }}</a> /</p>
 <div class="hero">
   <div class="big jp">{{ entry.word }}</div>
   <div>
@@ -31,7 +32,7 @@
     <button type="submit" class="danger">Remove from the curriculum</button>
   </form>
   <a href="{{ url_for('correction', kind='vocabulary', key=entry.jmdict_id) }}">Correct a fact</a>
-  <a href="{{ url_for('group', level=entry.vocabulary_level, group=entry.group_index) }}">Group {{ entry.vocabulary_level }}·{{ entry.group_index }}</a>
+  <a href="{{ url_for('table', name='vocabulary_entries', col='jmdict_id', val=entry.jmdict_id) }}">Raw row</a>
 </section>
 
 {% include "_overrides.html" %}

@@ -80,7 +80,7 @@ only through overrides.
 | --- | --- |
 | Overview | Row counts, schema version, pinned sources, every check, uncommitted files |
 | Tables | The schema as a map: tables grouped by domain, their columns, and the links between them |
-| Browse | Every table's rows: search, filter, sort; a page per word, kanji and sentence |
+| Browse | The content as the app shows it: kana, kanji by JLPT level, words by level and group, grammar lessons rendered; a page per word, kanji and sentence; and the raw tables, with search, filter and sort |
 | Curriculum | The sync's proposals: accept (runs `tools/curriculum.py`) or reject with a reason; add, move or remove a word; the groups of each level |
 | Corrections | Every override; "Correct" on a word, kanji or sentence page writes one and applies it in seconds |
 | Sources | Check each source for a newer version; upgrade and sync, or sync only, as a background job with a live log |

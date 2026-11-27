@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ row.character }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{{ url_for('table', name='kanjis') }}">Kanji</a> /</p>
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_kanji', level=row.jlpt_level) if row.jlpt_level else url_for('browse_kanji') }}">{{ row.jlpt_level or 'Kanji' }}</a> /</p>
 <div class="hero">
   <div class="big jp">{{ row.character }}</div>
   <div>
@@ -19,7 +20,7 @@
   <div class="card"><div class="label">Code point</div><div class="value small mono">U+{{ '%04X' | format(row.id) }}</div></div>
 </section>
 
-<p><a href="{{ url_for('correction', kind='kanji', key=row.character) }}">Correct a fact</a></p>
+<p><a href="{{ url_for('correction', kind='kanji', key=row.character) }}">Correct a fact</a> · <a href="{{ url_for('table', name='kanjis', col='character', val=row.character) }}">Raw row</a></p>
 
 {% include "_overrides.html" %}
 

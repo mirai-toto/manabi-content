@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Grammar {{ names[level] }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<div class="page-head">
+  <h1>Grammar</h1>
+  <nav class="seg" aria-label="Level">
+    {% for l, n in levels.items() %}<a href="{{ url_for('browse_grammar', level=l) }}" {% if l == level %}aria-current="page"{% endif %} {% if not n %}class="empty"{% endif %}>{{ names[l] }} <span>{{ n }}</span></a>{% endfor %}
+  </nav>
+</div>
+{% if not themes %}<p class="muted">No lessons at this level yet.</p>{% endif %}
+{% set ns = namespace(chapter=0) %}
+{% for theme in themes %}
+<h2 class="lane-name">{{ theme.name }}</h2>
+<div class="chapters">
+  {% for chapter in theme.chapters %}
+  {% set ns.chapter = ns.chapter + 1 %}
+  <section class="chapter">
+    <h3><span class="chapter-no">{{ ns.chapter }}</span> {{ chapter.name }} <span class="muted">· {{ chapter.lessons | length }} lesson{{ 's' if chapter.lessons | length != 1 }}</span></h3>
+    <ol class="lessons">
+      {% for l in chapter.lessons %}
+      <li><a href="{{ url_for('browse_lesson', path=l.path) }}">{{ l.title }}</a>
+        <span class="lesson-meta">{% if l.exercises %}<span class="tag">{{ l.exercises }} exercise{{ 's' if l.exercises != 1 }}</span>{% endif %}<span class="muted">{{ l.locales }}</span></span></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}
