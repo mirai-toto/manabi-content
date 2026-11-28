@@ -25,8 +25,11 @@ proposals as these very commands, so accepting one is running its line.
   takes it out of every sentence's word list. A word added here appears in
   other sentences' word lists on the next pipeline/sync_sentences.py.
 - **move** changes its level.
-- **move-kanji** changes a kanji's JLPT level. pipeline/sync_kanji.py never
-  changes it; it only reports where kanji-data disagrees.
+- **move-kanji** changes a kanji's JLPT level and study group (`--group`,
+  default the level's last; the same level with another group moves it
+  between groups). Kanji groups have any size, and a group left empty closes
+  up so they stay numbered 1 to n. pipeline/sync_kanji.py never changes
+  either; it only reports where kanji-data disagrees on the level.
 - **add-kanji** teaches a kanji: its facts and drawing the way the kanji sync
   writes them, and links to every taught word written with it. Those words'
   difficulty, which counts taught kanji, is rescored on the next
@@ -177,21 +180,48 @@ def move(db: sqlite3.Connection, jmdict_ids: list[str], level: int, group: int |
 JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
 
 
-def move_kanji(db: sqlite3.Connection, characters: list[str], level: str) -> list[str]:
+def kanji_group(db: sqlite3.Connection, level: str, group: int | None) -> int:
+    """The group a kanji joining `level` goes into: `group` when it exists or
+    is the one after the last, else the last group. Kanji groups have any size."""
+    last: int = db.execute("SELECT coalesce(max(group_index), 0) FROM kanjis WHERE jlpt_level = ?",
+                           (level,)).fetchone()[0]
+    if group is not None and 1 <= group <= last + 1:
+        return group
+    return max(last, 1)
+
+
+def close_kanji_gaps(db: sqlite3.Connection, level: str) -> None:
+    """Renumber a level's kanji groups 1 to n, after a move or a removal left
+    one empty."""
+    numbers = [n for (n,) in db.execute(
+        "SELECT DISTINCT group_index FROM kanjis WHERE jlpt_level = ? ORDER BY 1", (level,))]
+    for new, old in enumerate(numbers, 1):
+        if new != old:
+            db.execute("UPDATE kanjis SET group_index = ? WHERE jlpt_level = ? AND group_index = ?", (new, level, old))
+
+
+def move_kanji(db: sqlite3.Connection, characters: list[str], level: str, group: int | None = None) -> list[str]:
+    """Move kanji to `level`, into `group` (default its last group). The same
+    level with another group moves a kanji between groups."""
     done: list[str] = []
     for character in characters:
-        row = db.execute("SELECT jlpt_level FROM kanjis WHERE character = ?", (character,)).fetchone()
+        row = db.execute("SELECT jlpt_level, group_index FROM kanjis WHERE character = ?", (character,)).fetchone()
         if row is None:
             sys.exit(f"curriculum: {character} is not taught")
-        if row[0] == level:
-            sys.exit(f"curriculum: {character} is already {level}")
-        db.execute("UPDATE kanjis SET jlpt_level = ? WHERE character = ?", (level, character))
-        done.append(f"moved {character}: {row[0]} → {level}")
-        CHANGES.append({"action": "move-kanji", "target": character, "label": character, "from": row[0], "to": level})
+        current, current_group = row
+        target = kanji_group(db, level, group)
+        if (current, current_group) == (level, target):
+            sys.exit(f"curriculum: {character} is already {level} group {target}")
+        db.execute("UPDATE kanjis SET jlpt_level = ?, group_index = ? WHERE character = ?", (level, target, character))
+        close_kanji_gaps(db, current)
+        final: int = db.execute("SELECT group_index FROM kanjis WHERE character = ?", (character,)).fetchone()[0]
+        done.append(f"moved {character}: {current} group {current_group} → {level} group {final}")
+        CHANGES.append({"action": "move-kanji", "target": character, "label": character, "from": current,
+                        "to": level, "group_from": current_group, "group_to": final})
     return done
 
 
-def add_kanji(db: sqlite3.Connection, characters: list[str], level: str) -> list[str]:
+def add_kanji(db: sqlite3.Connection, characters: list[str], level: str, group: int | None = None) -> list[str]:
     sources = sync_kanji.read_sources()
     taught: set[int] = set(vocabulary_rules.kanji_grades(db))
     done: list[str] = []
@@ -200,16 +230,18 @@ def add_kanji(db: sqlite3.Connection, characters: list[str], level: str) -> list
             sys.exit(f"curriculum: {character} is already taught")
         if "en" not in getattr(sources.kanjidic2.get(character), "meanings", {}):
             sys.exit(f"curriculum: {character} is not in KANJIDIC2 with an English meaning")
-        db.execute("INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level) "
-                   "VALUES (?, ?, '', '', '', ?)", (ord(character), character, level))
+        target = kanji_group(db, level, group)
+        db.execute("INSERT INTO kanjis (id, character, meaning, on_reading, kun_reading, jlpt_level, group_index) "
+                   "VALUES (?, ?, '', '', '', ?, ?)", (ord(character), character, level, target))
         warnings = sync_kanji.write_facts(db, ord(character), character, sources)
         taught.add(ord(character))
         words = db.execute("SELECT id, word FROM vocabulary_entries WHERE instr(word, ?) > 0", (character,)).fetchall()
         for word_id, word in words:
             sync_vocabulary.link_kanji(db, word_id, word, taught)
-        done.append(f"added {character} at {level}, written in {len(words)} taught words"
+        done.append(f"added {character} at {level} group {target}, written in {len(words)} taught words"
                     + "".join(f"; {w}" for w in warnings))
-        CHANGES.append({"action": "add-kanji", "target": character, "label": character, "from": None, "to": level})
+        CHANGES.append({"action": "add-kanji", "target": character, "label": character, "from": None, "to": level,
+                        "group_to": target})
     return done
 
 
@@ -219,17 +251,19 @@ def remove_kanji(db: sqlite3.Connection, characters: list[str]) -> list[str]:
     pipeline/sync_vocabulary.py."""
     done: list[str] = []
     for character in characters:
-        row = db.execute("SELECT id, jlpt_level FROM kanjis WHERE character = ?", (character,)).fetchone()
+        row = db.execute("SELECT id, jlpt_level, group_index FROM kanjis WHERE character = ?", (character,)).fetchone()
         if row is None:
             sys.exit(f"curriculum: {character} is not taught")
         if any(e["character"] == character for e in overrides.load("kanji")):
             sys.exit(f"curriculum: {character} has an override; delete it from content/overrides/kanji.json first")
-        kanji_id, current = row
+        kanji_id, current, current_group = row
         links: int = db.execute("SELECT count(*) FROM vocabulary_kanji WHERE kanji_id = ?", (kanji_id,)).fetchone()[0]
         for table, column in (("kanji_translations", "kanji_id"), ("vocabulary_kanji", "kanji_id"), ("kanjis", "id")):
             db.execute(f"DELETE FROM {table} WHERE {column} = ?", (kanji_id,))
-        done.append(f"removed {character} ({current}), unlinked from {links} words")
-        CHANGES.append({"action": "remove-kanji", "target": character, "label": character, "from": current, "to": None})
+        close_kanji_gaps(db, current)
+        done.append(f"removed {character} ({current} group {current_group}), unlinked from {links} words")
+        CHANGES.append({"action": "remove-kanji", "target": character, "label": character, "from": current,
+                        "to": None, "group_from": current_group})
     return done
 
 
@@ -240,9 +274,9 @@ def opposite(entry: dict) -> list[str]:
         "move": ["move", target, "--level", str(before), "--group", str(entry.get("group_from"))],
         "add": ["remove", target],
         "remove": ["add", target, "--level", str(before)],
-        "move-kanji": ["move-kanji", target, "--level", str(before)],
+        "move-kanji": ["move-kanji", target, "--level", str(before), "--group", str(entry.get("group_from"))],
         "add-kanji": ["remove-kanji", target],
-        "remove-kanji": ["add-kanji", target, "--level", str(before)],
+        "remove-kanji": ["add-kanji", target, "--level", str(before), "--group", str(entry.get("group_from"))],
     }[entry["action"]]
 
 
@@ -342,9 +376,11 @@ def main() -> None:
     kanji_parser = commands.add_parser("move-kanji", help="change kanji's JLPT level")
     kanji_parser.add_argument("characters", nargs="+")
     kanji_parser.add_argument("--level", choices=JLPT, required=True)
+    kanji_parser.add_argument("--group", type=int, help="the group within the level; default its last")
     add_kanji_parser = commands.add_parser("add-kanji", help="teach new kanji")
     add_kanji_parser.add_argument("characters", nargs="+")
     add_kanji_parser.add_argument("--level", choices=JLPT, required=True)
+    add_kanji_parser.add_argument("--group", type=int, help="the group within the level; default its last")
     remove_kanji_parser = commands.add_parser("remove-kanji", help="stop teaching kanji")
     remove_kanji_parser.add_argument("characters", nargs="+")
     for changing in (add_parser, remove_parser, move_parser, kanji_parser, add_kanji_parser, remove_kanji_parser):
@@ -393,7 +429,7 @@ def main() -> None:
             return Report("Curriculum:\n" + "\n".join(f"  {line}" for line in done))
         if args.command in ("move-kanji", "add-kanji"):
             change_kanji = move_kanji if args.command == "move-kanji" else add_kanji
-            done = change_kanji(db, args.characters, args.level)
+            done = change_kanji(db, args.characters, args.level, args.group)
             return Report("Curriculum:\n" + "\n".join(f"  {line}" for line in done))
         candidates: list[dict] = vocabulary_rules.read_candidates(
             vocabulary_rules.kanji_grades(db), dict(db.execute("SELECT jmdict_id, word FROM vocabulary_entries"))
