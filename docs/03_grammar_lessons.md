@@ -185,5 +185,5 @@ every language in the same file. `basics/` has none.
 ## A new block or exercise type
 
 Write it here first, then add it to the app (manabi-do's
-`docs/02_architecture.md`, Grammar lessons) before a lesson uses it: an app
+`docs/architecture.md`, Grammar Lessons) before a lesson uses it: an app
 without it shows nothing in its place, or fails on an unknown exercise.
