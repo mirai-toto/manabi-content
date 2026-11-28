@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# The commit message rules CI's commitlint enforces (@commitlint/config-conventional),
+# checked at commit time instead of after a push. Enable once per clone:
+#   git config core.hooksPath .githooks
+header=$(head -n 1 "$1")
+case "$header" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+types="build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test"
+if ! printf '%s\n' "$header" | grep -Eq "^($types)(\([a-z0-9_-]+\))?!?: [^ ].*"; then
+  echo "commit-msg: \"$header\"" >&2
+  echo "commit-msg: needs a Conventional Commit header, <type>(scope): description, type one of: $types" >&2
+  exit 1
+fi
+length=$(printf '%s' "$header" | wc -m)
+if [ "$length" -gt 100 ]; then
+  echo "commit-msg: the header is $length characters; commitlint allows 100 at most" >&2
+  exit 1
+fi

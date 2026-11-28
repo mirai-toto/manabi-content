@@ -50,9 +50,17 @@ with its abbreviation and name in en, fr and de, before using it.
 
 ## Git and releases
 
-- Commit messages are one line, a Conventional Commit header of at most 100
-  characters (`feat(pipeline): …`, `fix(content): …`); commitlint rejects
-  anything else.
+- Commit messages are one line, a Conventional Commit header of **at most 100
+  characters**, counted on the whole header including `type(scope): ` (for
+  example `feat(pipeline): …`, `fix(content): …`). Types: build, chore, ci, docs,
+  feat, fix, perf, refactor, revert, style, test. CI's commitlint rejects
+  anything else, and a rejected commit already pushed can only be fixed by
+  rewording it and force-pushing.
+- Enable the local check once per clone (`tools/setup.sh` does it):
+  `git config core.hooksPath .githooks`. `.githooks/commit-msg` then refuses a
+  bad header at commit time. Before pushing, check the branch:
+  `git log --format=%s origin/main..HEAD | awk 'length > 100'` prints nothing
+  when every header fits.
 - `db/` is committed: a content change is a commit of `db/` with the files
   that caused it (`content/`, `sources.lock`).
 - The schema belongs to manabi-do (`schema/content.drift` is a copy, taken with
