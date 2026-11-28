@@ -1,6 +1,6 @@
 <nav class="subnav" aria-label="Browse">
   {% set here = request.endpoint %}
-  <a href="{{ url_for('browse_kana') }}" {% if here == 'browse_kana' %}aria-current="page"{% endif %}><span class="jp">あ</span> Kana</a>
+  <a href="{{ url_for('browse_kana') }}" {% if here in ('browse_kana', 'kana') %}aria-current="page"{% endif %}><span class="jp">あ</span> Kana</a>
   <a href="{{ url_for('browse_kanji') }}" {% if here in ('browse_kanji', 'kanji') %}aria-current="page"{% endif %}><span class="jp">字</span> Kanji</a>
   <a href="{{ url_for('browse_vocabulary') }}" {% if here in ('browse_vocabulary', 'browse_vocabulary_group', 'word') %}aria-current="page"{% endif %}><span class="jp">語</span> Vocabulary</a>
   <a href="{{ url_for('browse_sentences') }}" {% if here in ('browse_sentences', 'browse_sentence_group', 'browse_sentence_review', 'sentence') %}aria-current="page"{% endif %}><span class="jp">例</span> Sentences</a>

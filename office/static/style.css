@@ -460,13 +460,6 @@ tr.undone td:nth-child(4), tr.undone td:nth-child(5), tr.undone td:nth-child(6) 
 @media (max-width: 640px) { .sentence-groups { grid-template-columns: 1fr; } }
 .list-meaning { margin: 0; font-size: 13px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .theme-description { margin: -4px 0 10px; max-width: 80ch; }
-.kana-columns { align-items: start; }
-.kana-chart { width: auto; border-collapse: separate; border-spacing: 4px; background: transparent; border: 0; }
-.kana-chart th { background: transparent; border: 0; text-align: center; color: var(--muted); font-size: 12px; font-weight: 600; padding: 2px 4px; }
-.kana-chart tbody th { text-align: right; vertical-align: middle; padding-right: 8px; min-width: 44px; }
-.kana-chart td { padding: 0; border: 0; width: 64px; height: 62px; }
-.kana-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 100%; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
-.kana-char { font-size: 26px; line-height: 1.1; }
-.kana-romaji { font-size: 11px; color: var(--muted); }
-.kana-cell input { width: 44px; padding: 1px 4px; font-size: 12px; text-align: center; }
-.kana-cell input.changed { border: 2px solid var(--warn); }
+a.glyph.twin { color: var(--muted); text-decoration: none; font-size: 80px; }
+a.glyph.twin:hover { color: var(--accent); border-color: var(--accent); }
+.kana-form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }

@@ -240,7 +240,7 @@ def schema_diagram():
 BROWSE_ENDPOINTS: frozenset[str] = frozenset({
     "browse_home", "browse_kana", "browse_kanji", "browse_vocabulary", "browse_vocabulary_group",
     "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence", "correction",
-    "sense_labels", "browse_sentences", "browse_sentence_group", "browse_sentence_review",
+    "sense_labels", "kana", "browse_sentences", "browse_sentence_group", "browse_sentence_review",
 })
 
 
@@ -256,24 +256,34 @@ def browse_home() -> str:
     return render_template("browse_home.html", counts=found)
 
 
-@app.route("/browse/kana", methods=["GET", "POST"])
-def browse_kana():
+@app.get("/browse/kana")
+def browse_kana() -> str:
+    with state.connect() as db:
+        scripts = catalog.kana(db)
+    return render_template("browse_kana.html", scripts=scripts)
+
+
+@app.route("/kana/<character>", methods=["GET", "POST"])
+def kana(character: str):
+    """One kana: its romaji, place in the chart and twin in the other script.
+    Kana are ours (content/characters/kana.json), so Edit changes that file."""
     error = ""
     if request.method == "POST":
-        romaji = {key[len("romaji_"):]: value for key, value in request.form.items() if key.startswith("romaji_")}
         try:
-            changed = state.save_kana_romaji(romaji)
+            changed = state.save_kana_romaji({character: request.form.get("romaji", "")})
         except ValueError as problem:
             error = str(problem).capitalize() + "."
         else:
             if not changed:
-                return redirect(url_for("browse_kana"))
-            return _start(f"Load {changed} kana romaji", [jobs.python("pipeline/load_authored.py"),
-                                                          jobs.python("tools/diff.py")])
+                return redirect(url_for("kana", character=character))
+            return _start(f"Load the romaji of {character}", [jobs.python("pipeline/load_authored.py"),
+                                                              jobs.python("tools/diff.py")])
     with state.connect() as db:
-        scripts = catalog.kana(db)
-    return render_template("browse_kana.html", scripts=scripts, error=error,
-                           editing="edit" in request.args or bool(error))
+        found = catalog.kana_one(db, character)
+    if found is None:
+        abort(404)
+    return render_template("kana.html", error=error, editing="edit" in request.args or bool(error),
+                           form=request.form, **found)
 
 
 @app.get("/browse/kanji")

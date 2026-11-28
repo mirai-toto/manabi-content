@@ -38,6 +38,19 @@ def kana(db: sqlite3.Connection) -> dict[str, dict[str, list[tuple[str, list[sql
             for script, groups in found.items()}
 
 
+def kana_one(db: sqlite3.Connection, character: str) -> dict | None:
+    """A kana, and its twin: the other script's kana in the same place."""
+    row = db.execute("SELECT * FROM kanas WHERE character = ?", (character,)).fetchone()
+    if row is None:
+        return None
+    twin = db.execute(
+        "SELECT * FROM kanas WHERE type <> ? AND kana_group = ? AND row = ? AND slot = ?",
+        (row["type"], row["kana_group"], row["row"], row["slot"])).fetchone()
+    neighbours = db.execute("SELECT * FROM kanas WHERE type = ? AND kana_group = ? AND row = ? ORDER BY slot",
+                            (row["type"], row["kana_group"], row["row"])).fetchall()
+    return {"row": row, "twin": twin, "neighbours": neighbours}
+
+
 def kanji_level(db: sqlite3.Connection, level: str) -> list[list[sqlite3.Row]]:
     """The level's kanji in the app's order, by stored group, then code point."""
     groups: dict[int, list[sqlite3.Row]] = {}

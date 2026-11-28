@@ -2,56 +2,21 @@
 {% block title %}Kana{% endblock %}
 {% block content %}
 {% include "_browse_nav.html" %}
-<div class="page-head">
-  <h1>Kana</h1>
-  {% if not editing %}<a class="button" href="{{ url_for('browse_kana') }}?edit=1">Edit romaji</a>{% endif %}
-</div>
-<p class="muted">From <code>content/characters/kana.json</code>, ours rather than a source's, so an edit changes that file and needs no correction.</p>
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-{% macro chart(groups) %}
-  {% for group, rows in groups.items() %}
-  <h3 class="minor">{{ 'Basic' if group == 'gojuuon' else 'Voiced (dakuten, handakuten)' if group == 'dakuten' else group }}</h3>
-  <table class="kana-chart">
-    <thead><tr><th></th>{% for v in ('a', 'i', 'u', 'e', 'o') %}<th>{{ v }}</th>{% endfor %}</tr></thead>
-    <tbody>
-      {% for label, slots in rows %}
-      <tr>
-        <th scope="row">{{ label }}</th>
-        {% for k in slots %}
-        <td>{% if k %}
-          <div class="kana-cell">
-            <span class="kana-char jp">{{ k.character }}</span>
-            {% if editing %}<input type="text" name="romaji_{{ k.character }}" value="{{ k.romaji }}" aria-label="Romaji for {{ k.character }}" data-was="{{ k.romaji }}" size="4">
-            {% else %}<span class="kana-romaji">{{ k.romaji }}</span>{% endif %}
-          </div>
-        {% endif %}</td>
-        {% endfor %}
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endfor %}
-{% endmacro %}
-{% if editing %}<form method="post" class="kana-edit">{% endif %}
-<div class="columns kana-columns">
+<h1>Kana</h1>
+<div class="columns">
 {% for script, groups in scripts.items() %}
   <section>
     <h2>{{ script | capitalize }}</h2>
-    {{ chart(groups) }}
+    {% for group, rows in groups.items() %}
+    <h3 class="minor">{{ 'Basic' if group == 'gojuuon' else 'Voiced (dakuten, handakuten)' if group == 'dakuten' else group }}</h3>
+    <div class="kana-grid">
+      {% for label, row in rows %}{% for k in row %}
+        {% if k %}<a class="tile kana-tile" href="{{ url_for('kana', character=k.character) }}" title="{{ k.row }} row"><span class="tile-char jp">{{ k.character }}</span><span class="tile-sub">{{ k.romaji }}</span></a>
+        {% else %}<span class="tile empty"></span>{% endif %}
+      {% endfor %}{% endfor %}
+    </div>
+    {% endfor %}
   </section>
 {% endfor %}
 </div>
-{% if editing %}
-  <div class="actions">
-    <button type="submit">Save and load</button>
-    <a href="{{ url_for('browse_kana') }}">Cancel</a>
-    <span class="muted">Changed romaji are written to the file, then <code>pipeline/load_authored.py</code> loads them.</span>
-  </div>
-</form>
-<script>
-for (const input of document.querySelectorAll(".kana-edit input[data-was]")) {
-  input.addEventListener("input", () => input.classList.toggle("changed", input.value !== input.dataset.was));
-}
-</script>
-{% endif %}
 {% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ row.character }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_kana') }}">Kana</a> / {{ row.type | capitalize }} / {{ row.character }}{% if editing %} / <strong>Editing</strong>{% endif %}</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<section class="detail-head">
+  <div class="glyphs">
+    <div class="glyph jp">{{ row.character }}</div>
+    {% if twin %}<a class="glyph twin jp" href="{{ url_for('kana', character=twin.character) }}" title="{{ twin.type | capitalize }}">{{ twin.character }}</a>{% endif %}
+  </div>
+  <div class="detail-main">
+    {% if editing %}
+    <form method="post" class="kana-form">
+      <div class="field">
+        <label class="field-label" for="romaji">Romaji</label>
+        <input type="text" id="romaji" name="romaji" value="{{ form.get('romaji', row.romaji) }}" class="big-input" autofocus>
+      </div>
+      <div class="actions">
+        <button type="submit">Save and load</button>
+        <a href="{{ url_for('kana', character=row.character) }}">Cancel</a>
+        <span class="muted">Written to <code>content/characters/kana.json</code>, then loaded.</span>
+      </div>
+    </form>
+    {% else %}
+    <div class="title-row">
+      <h1 class="detail-title">{{ row.romaji }}</h1>
+      <div class="detail-actions"><a class="button" href="{{ url_for('kana', character=row.character) }}?edit=1">Edit</a></div>
+    </div>
+    {% endif %}
+    <dl class="facts">
+      <div><dt>Script</dt><dd>{{ row.type | capitalize }}</dd></div>
+      <div><dt>Row</dt><dd>{{ row.row }}</dd></div>
+      <div><dt>Set</dt><dd>{{ 'Basic' if row.kana_group == 'gojuuon' else 'Voiced' }}</dd></div>
+      {% if twin %}<div><dt>{{ twin.type | capitalize }}</dt><dd><a class="plain jp" href="{{ url_for('kana', character=twin.character) }}">{{ twin.character }}</a></dd></div>{% endif %}
+    </dl>
+    <p class="muted">Ours, from <code>content/characters/kana.json</code>, not a source: an edit changes that file and needs no correction.</p>
+  </div>
+</section>
+<section>
+  <h2>The {{ row.row }} row</h2>
+  <ul class="chips jp">
+    {% for k in neighbours %}<li><a href="{{ url_for('kana', character=k.character) }}" {% if k.character == row.character %}aria-current="page"{% endif %}>{{ k.character }} <span class="muted">{{ k.romaji }}</span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}
