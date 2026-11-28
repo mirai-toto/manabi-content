@@ -444,3 +444,15 @@ a.plain { color: inherit; text-decoration: none; }
 .menu-form input[type=text] { width: 100%; box-sizing: border-box; }
 tr.undone td { color: var(--muted); }
 tr.undone td:nth-child(4), tr.undone td:nth-child(5), tr.undone td:nth-child(6) { text-decoration: line-through; }
+.rule-line { font-size: 15px; max-width: 80ch; padding: 10px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.role { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.role-name { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.role-how { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: 4px; }
+.role-facts .role-name { color: var(--good); }
+.role-curriculum .role-name { color: var(--warn); }
+.role-facts { border-left: 0; background: color-mix(in srgb, var(--good-bg) 55%, var(--bg)); }
+.role-curriculum { background: color-mix(in srgb, var(--warn-bg) 55%, var(--bg)); }
+.role.none { background: transparent; border-style: dashed; }
+.role.none .role-name, .role.none .role-what { color: var(--muted); }
+.role-what { font-size: 14px; }

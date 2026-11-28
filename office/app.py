@@ -38,6 +38,21 @@ FAMILIES: dict[str, tuple[str, list[str]]] = {
     "tatoeba": ("Tatoeba", ["sync_sentences"]),
 }
 
+# What each source gives, split the way a sync treats it: facts are applied on
+# sync (a correction still wins), the curriculum is only suggested and waits
+# for a decision. "kind" is which pending suggestions it feeds.
+ROLES: dict[str, dict[str, str]] = {
+    "jmdict": {"facts": "Meanings, senses and their labels, readings, part of speech",
+               "curriculum": "Which words are common enough to teach", "kind": "words"},
+    "kanjidic2": {"facts": "Kanji meanings, readings, school grade, newspaper rank", "curriculum": ""},
+    "kanji_data": {"facts": "", "curriculum": "Kanji JLPT levels", "kind": "kanji"},
+    "kanjivg": {"facts": "Stroke order drawings", "curriculum": ""},
+    "bccwj": {"facts": "Each word's difficulty, each group's share of written Japanese",
+              "curriculum": "The frequency order word levels are cut on", "kind": "words"},
+    "tatoeba": {"facts": "Example sentences, their translations, the words in each; empty example slots are "
+                         "filled on their own", "curriculum": ""},
+}
+
 
 @app.before_request
 def same_origin_only():
@@ -385,12 +400,16 @@ def search() -> str:
 def sources() -> str:
     check = upstream.last()
     paused = source_registry.paused()
+    with state.connect() as db:
+        found = proposals.status(db)
+    waiting = {"words": len(found.pending), "kanji": len(found.kanji)}
     families: list[dict] = []
     for family, (name, syncs) in FAMILIES.items():
         pinned = [src for src in state.sources() if src.key.split("/")[0] == family]
         families.append({
             "id": family, "name": name, "syncs": syncs, "pinned": pinned,
             "paused": paused.get(family), "pausable": source_registry.PAUSABLE.get(family),
+            "roles": ROLES[family], "waiting": waiting.get(ROLES[family].get("kind", ""), 0),
             "upstream": [check.results.get(src.key) for src in pinned] if check else [],
             "newer": bool(check) and any(check.results.get(src.key) and check.results[src.key].newer for src in pinned),
         })

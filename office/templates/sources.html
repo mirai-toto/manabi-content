@@ -2,6 +2,7 @@
 {% block title %}Sources{% endblock %}
 {% block content %}
 <h1>Sources</h1>
+<p class="rule-line"><strong>Facts are accepted by default; the curriculum is not.</strong> A sync applies what a source says about a word or kanji (a correction still wins), but only suggests changes to what is taught and where, for you to accept or reject on the <a href="{{ url_for('curriculum') }}">Curriculum</a> page.</p>
 <p class="lead">Every source is pinned in <code>sources.lock</code>. An upgrade takes the newest version, runs the syncs that read it, and ends with the diff report. A sync that breaks a rule leaves the database unchanged; the new pin stays in <code>sources.lock</code> until you commit or revert it.</p>
 
 <div class="actions">
@@ -38,6 +39,16 @@
     </form>
   </details>
   {% endif %}
+  <div class="roles">
+    <div class="role role-facts {{ 'none' if not f.roles.facts }}">
+      <span class="role-name">Facts <span class="role-how">applied on sync</span></span>
+      <span class="role-what">{{ f.roles.facts or 'None' }}</span>
+    </div>
+    <div class="role role-curriculum {{ 'none' if not f.roles.curriculum }}">
+      <span class="role-name">Curriculum <span class="role-how">waits for you</span></span>
+      <span class="role-what">{{ f.roles.curriculum or 'None' }}{% if f.roles.curriculum and f.waiting %} · <a href="{{ url_for('curriculum') }}">{{ f.waiting }} {{ f.roles.kind }} suggestion{{ 's' if f.waiting != 1 }} waiting</a>{% endif %}</span>
+    </div>
+  </div>
   <p class="muted">Runs {% for s in f.syncs %}<code>{{ s }}.py</code>{{ ', ' if not loop.last }}{% endfor %}, then <code>tools/diff.py</code>.</p>
   <table>
     <thead><tr><th>File</th><th>Retrieved from</th><th>Pinned</th><th>Fetched</th><th>Upstream</th></tr></thead>
