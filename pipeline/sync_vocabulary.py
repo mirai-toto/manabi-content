@@ -5,7 +5,7 @@ Run from the repo root, after pipeline/sync_kanji.py (the difficulty reads the
 kanji grades):
     python3 pipeline/sync_vocabulary.py
 
-Follows the ownership rules in docs/01_philosophy.md:
+Follows the ownership rules in docs/philosophy.md:
 
 - **Facts are updated**, per word found by its `jmdict_id`: spelling, meaning,
   part of speech, frequency band and senses from JMdict; difficulty from the

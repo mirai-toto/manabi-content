@@ -1,7 +1,7 @@
 # Grammar lesson style
 
 How a lesson should read: the voice, the order of its blocks and the quality
-bar. The blocks themselves are in `03_grammar_lessons.md`.
+bar. The blocks themselves are in `grammar_lessons.md`.
 
 ## Who the lessons are for
 

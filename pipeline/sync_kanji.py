@@ -4,7 +4,7 @@
 Run from the repo root:
     python3 pipeline/sync_kanji.py
 
-Follows the ownership rules in docs/01_philosophy.md:
+Follows the ownership rules in docs/philosophy.md:
 
 - **Facts are updated**: meanings in every language, on and kun readings,
   school grade and newspaper frequency from KANJIDIC2, stroke drawings from

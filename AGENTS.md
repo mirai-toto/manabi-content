@@ -3,7 +3,7 @@
 Builds and ships the content database of the Manabi Do app
 (`db/manabi_do_content.db`): kana, kanji, vocabulary, example sentences and
 grammar. The app pins a release of it. Read `README.md` first, then
-`docs/01_philosophy.md` (facts versus curriculum) and `docs/02_data_model.md`.
+`docs/philosophy.md` (facts versus curriculum) and `docs/data_model.md`.
 
 ## Changing content
 
@@ -19,12 +19,12 @@ copy of `db/` and swaps it in only when `tools/check.py` passes.
 | Take a curriculum change back | `tools/curriculum.py log`, then `undo ID` | logged as a change of its own |
 | What the syncs propose | `tools/curriculum.py proposals`, then `accept KEY…` or `reject KEY… --reason` | |
 | Sense label texts (en, fr, de) | `content/sense_labels.json` | `pipeline/load_authored.py` |
-| Kana and grammar (lesson format: `docs/03_grammar_lessons.md`, style: `docs/04_grammar_style.md`) | `content/` | `pipeline/load_authored.py` |
+| Kana and grammar (lesson format: `docs/grammar_lessons.md`, style: `docs/grammar_style.md`) | `content/` | `pipeline/load_authored.py` |
 | A source version | `pipeline/fetch.py --check`, then `--upgrade NAME` | the syncs that read it (README, Run it) |
 | Stop using a source, keeping its data | `tools/pause_source.py pause NAME --reason "…"` | the syncs that read it, then commit `content/sources.json` |
 
 A fact wrong across many rows is a rule to fix in the pipeline, not hundreds
-of corrections (`docs/01_philosophy.md`).
+of corrections (`docs/philosophy.md`).
 
 ### Batch corrections
 

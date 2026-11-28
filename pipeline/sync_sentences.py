@@ -5,7 +5,7 @@ committed database.
 Run from the repo root, after pipeline/sync_vocabulary.py:
     python3 pipeline/sync_sentences.py
 
-Follows the ownership rules in docs/01_philosophy.md:
+Follows the ownership rules in docs/philosophy.md:
 
 - **Facts are updated**, per sentence found by its `tatoeba_id`: the Japanese
   text, one translation per language and the furigana.

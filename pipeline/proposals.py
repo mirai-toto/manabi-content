@@ -1,7 +1,7 @@
 """Curriculum proposals: what the sources would change, and what we decided
 about it.
 
-The syncs never change the curriculum (docs/01_philosophy.md). They propose:
+The syncs never change the curriculum (docs/philosophy.md). They propose:
 words the vocabulary rules would add or leave out, or put in another level;
 kanji whose JLPT level kanji-data gives differently, or that kanji-data adds or
 drops. Each proposal is accepted with tools/curriculum.py, or rejected.

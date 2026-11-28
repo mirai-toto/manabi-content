@@ -2,7 +2,7 @@
 
 Pages read the committed database, the sources lock and git; anything that
 changes the content runs a pipeline script, so the command line and this page
-follow the same rules (docs/01_philosophy.md).
+follow the same rules (docs/philosophy.md).
 """
 
 import re

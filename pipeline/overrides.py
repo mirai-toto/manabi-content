@@ -10,7 +10,7 @@ Each entry names one row by its stable key, gives only the fields to replace,
 and a "reason". A word's "senses" maps a language to its list of senses, each
 either the glosses alone ("to stop; to halt") or an object with the glosses and
 optional "labels" (codes from content/sense_labels.json: ["vt", "col"]) and
-"note". See docs/01_philosophy.md: an override fixes one value; a
+"note". See docs/philosophy.md: an override fixes one value; a
 source wrong for a class of values needs a rule fix instead.
 
 A sync applies its file right after writing the facts, in the same

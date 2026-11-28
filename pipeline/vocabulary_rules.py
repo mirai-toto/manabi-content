@@ -6,7 +6,7 @@ Used by pipeline/sync_vocabulary.py for two different jobs:
   difficulty, recomputed from the pinned sources on every sync.
 - **Proposals**: which words the rules would teach, and at which level. The
   rules chose the current curriculum once; now they only suggest changes to
-  it, and docs/01_philosophy.md says why.
+  it, and docs/philosophy.md says why.
 
 BCCWJ counts are NINJAL's (see pipeline/frequency.py): a per-word count or rank
 never leaves this module's callers. Only the difficulty and the share of a

@@ -1,6 +1,6 @@
 """What each table and column means, read from the two places that say it:
 the comments in schema/content.drift (the app's view) and the tables in
-docs/02_data_model.md (where each value comes from and the rule behind it)."""
+docs/data_model.md (where each value comes from and the rule behind it)."""
 
 import re
 from dataclasses import dataclass, field
@@ -14,7 +14,7 @@ class TableDoc:
     schema: str = ""
     """The comment above `CREATE TABLE` in schema/content.drift."""
     model: str = ""
-    """The paragraph under the table's heading in docs/02_data_model.md."""
+    """The paragraph under the table's heading in docs/data_model.md."""
     columns: dict[str, "ColumnDoc"] = field(default_factory=dict)
 
 
@@ -54,7 +54,7 @@ def _from_model(docs: dict[str, TableDoc]) -> None:
     table: str | None = None
     paragraph: list[str] = []
     header: list[str] = []
-    for line in (ROOT / "docs" / "02_data_model.md").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "docs" / "data_model.md").read_text(encoding="utf-8").splitlines():
         heading = re.match(r"^### `(\w+)`", line)
         if heading:
             table = heading.group(1)

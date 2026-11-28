@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 # Publishes the committed database as is. Nothing is rebuilt here: the
-# database in db/ is the source of truth (docs/01_philosophy.md), so what was
+# database in db/ is the source of truth (docs/philosophy.md), so what was
 # reviewed and committed is exactly what ships.
 env:
   DB: db/manabi_do_content.db

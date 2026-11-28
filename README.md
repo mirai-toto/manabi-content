@@ -15,7 +15,7 @@ Dart and no UI.
 | `content/` | Authored content: grammar lessons and kana; overrides; curriculum decisions |
 | `schema/` | A copy of the app's database schema, and the version it matches |
 | `data/` | Raw downloads. Git ignores this. The pipeline re-fetches on demand |
-| `db/` | The versioned database, the source of truth (see `docs/01_philosophy.md`) |
+| `db/` | The versioned database, the source of truth (see `docs/philosophy.md`) |
 | `dist/` | Where the release workflow stages the published file. Git ignores this |
 | `office/` | The content back office, a local web page over the pipeline |
 | `tools/` | Setup, browsing, diffing, curriculum edits and corrections |
