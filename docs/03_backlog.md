@@ -56,14 +56,6 @@ blocks both sides render, or compare the office preview with app screenshots.
 
 Ideas worth keeping, not planned yet.
 
-### List what the vocabulary rules drop, not only how many
-
-`vocabulary_rules.read_candidates` counts the JMdict entries it skips for want
-of a meaning or a usable form, but never says which, so a systematic loss looks
-like a number that happens to be large.
-
-Idea: print a few of each, the way `tools/check.py` samples offending rows.
-
 ### Store the database as text
 
 Today's choice (see `01_philosophy.md`) is to commit the `.db` itself. The

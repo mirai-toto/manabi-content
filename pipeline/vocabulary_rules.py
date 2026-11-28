@@ -232,6 +232,20 @@ def _separate_homographs(
 
 
 
+def _entry_label(word: dict) -> str:
+    """A JMdict entry as a reader finds it: its first written form, its id."""
+    forms: list[dict] = word.get("kanji", []) + word.get("kana", [])
+    return f"{forms[0]['text'] if forms else '?'} ({word['id']})"
+
+
+def _sample(labels: list[str], size: int = 5) -> str:
+    """A few of the entries a rule skipped, so a large count can be judged."""
+    if not labels:
+        return ""
+    more = f", … {len(labels) - size} more" if len(labels) > size else ""
+    return ": " + ", ".join(labels[:size]) + more
+
+
 def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | None = None) -> list[dict]:
     """Every common JMdict entry, with its facts and its scores.
 
@@ -256,8 +270,8 @@ def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | No
     # BCCWJ row to a single word — so it cannot happen inside this loop.
     print("  Reading JMdict entries…", end="", flush=True)
     candidates: list[dict] = []
-    skipped_no_meaning: int = 0
-    skipped_no_form: int = 0
+    skipped_no_meaning: list[str] = []
+    skipped_no_form: list[str] = []
 
     for word in jmdict.get("words", []):
         if not jmdict_roster.is_common(word):
@@ -306,12 +320,12 @@ def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | No
             lang: "; ".join(texts) for lang, texts in meanings.items()
         }
         if not merged:
-            skipped_no_meaning += 1
+            skipped_no_meaning.append(_entry_label(word))
             continue
 
         forms = jmdict_roster.choose_forms(word)
         if forms is None:
-            skipped_no_form += 1
+            skipped_no_form.append(_entry_label(word))
             continue
         surface, reading = forms
 
@@ -328,10 +342,8 @@ def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | No
 
     print(f" {len(candidates):,} candidates")
     if skipped_no_meaning or skipped_no_form:
-        print(
-            f"    skipped {skipped_no_meaning} with no usable meaning, "
-            f"{skipped_no_form} with no usable written form"
-        )
+        print(f"    skipped {len(skipped_no_meaning)} with no usable meaning{_sample(skipped_no_meaning)}")
+        print(f"    skipped {len(skipped_no_form)} with no usable written form{_sample(skipped_no_form)}")
 
     separated, collided = _separate_homographs(candidates, corpus, spellings or {})
     if separated or collided:
