@@ -263,8 +263,8 @@ every sentence ships with furigana over each kanji and a translation a tap away.
 
 ## Known limits
 
-Accepted, measured, and not planned to change. Faults to fix live in
-`docs/03_backlog.md`.
+Accepted, measured, and not planned to change. Faults to fix are
+[GitHub issues](https://github.com/mirai-toto/manabi-content/issues).
 
 - **Only English is guaranteed.** A sentence is imported if it has an English
   translation, and the others come along when Tatoeba has them: French reaches
