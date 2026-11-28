@@ -5,19 +5,6 @@
 Measured faults in the current data, moved from the README. Accepted limits
 stay there.
 
-### 何 is read by position, not by grammar
-
-The analyser (Janome, IPADIC) gives 何 one reading, なに. The build corrects it
-to なん before a counter and before だ, です, でしょ, の (何人, 何時, 何ですか).
-何で is なんで or なにで depending on meaning and is left alone.
-
-Idea: an analyser that reads by grammar (SudachiPy or UniDic-based) instead of
-a character list.
-
-Still wrong today, across many sentences: 何て and 何と read なに instead of
-なん (何て言うの, 何と言いますか), and 何 before a counter missing from the list
-(何文字). A class of errors, so a rule fix, not overrides.
-
 ### A split compound falls back to a substring
 
 Sentences are matched by tokenising them, but the tokeniser splits numbers and
