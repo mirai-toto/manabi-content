@@ -193,6 +193,18 @@ def helpers() -> dict:
     return {"link_for": browse.link_for, "running_job": jobs.running()}
 
 
+# The Browse page each table is best read on. A table not here has none yet,
+# and opens raw.
+BROWSE_FOR: dict[str, tuple[str, str]] = {
+    "kanas": ("browse_kana", "Kana"),
+    "kanjis": ("browse_kanji", "Kanji"), "kanji_translations": ("browse_kanji", "Kanji"),
+    "vocabulary_entries": ("browse_vocabulary", "Vocabulary"), "vocabulary_senses": ("browse_vocabulary", "Vocabulary"),
+    "vocabulary_kanji": ("browse_vocabulary", "Vocabulary"), "coverage_groups": ("browse_vocabulary", "Vocabulary"),
+    "grammar_lessons": ("browse_grammar", "Grammar"), "grammar_exercises": ("browse_grammar", "Grammar"),
+    "sense_labels": ("sense_labels", "Labels"),
+}
+
+
 @app.get("/")
 def overview() -> str:
     with state.connect() as db:
@@ -200,6 +212,7 @@ def overview() -> str:
         versions = state.versions(db)
     return render_template(
         "overview.html",
+        browse_for=BROWSE_FOR,
         tables=[t for t in tables if not t.user],
         user_tables=[t for t in tables if t.user],
         versions=versions,

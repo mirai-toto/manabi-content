@@ -36,10 +36,15 @@
   <section>
     <h2>Tables <a class="h-link" href="{{ url_for('tables') }}">Schema →</a></h2>
     <table>
-      <thead><tr><th>Table</th><th class="num">Rows</th></tr></thead>
+      <thead><tr><th>Table</th><th>Read it in</th><th class="num">Rows</th></tr></thead>
       <tbody>
         {% for t in tables %}
-        <tr><td><a href="{{ url_for('table', name=t.name) }}"><code>{{ t.name }}</code></a></td><td class="num">{{ '{:,}'.format(t.rows) }}</td></tr>
+        {% set page = browse_for.get(t.name) %}
+        <tr>
+          <td><code>{{ t.name }}</code></td>
+          <td>{% if page %}<a href="{{ url_for(page[0]) }}">{{ page[1] }}</a> · {% endif %}<a class="{{ 'muted' if page }}" href="{{ url_for('table', name=t.name) }}">raw</a></td>
+          <td class="num">{{ '{:,}'.format(t.rows) }}</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
