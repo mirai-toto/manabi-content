@@ -530,33 +530,15 @@ def curriculum_unreject():
     return redirect(url_for("curriculum"))
 
 
+# Old addresses of the levels overview, now Browse → Vocabulary.
 @app.get("/curriculum/levels")
-def levels() -> str:
-    with state.connect() as db:
-        groups = db.execute(
-            "SELECT vocabulary_level AS level, group_index AS grp, word_count, corpus_share "
-            "FROM coverage_groups ORDER BY 1, 2"
-        ).fetchall()
-    by_level: dict[int, list] = {}
-    for g in groups:
-        by_level.setdefault(g["level"], []).append(g)
-    return render_template("levels.html", by_level=by_level)
+def levels():
+    return redirect(url_for("browse_vocabulary"))
 
 
 @app.get("/curriculum/levels/<int:level>/<int:group>")
-def group(level: int, group: int) -> str:
-    with state.connect() as db:
-        words = db.execute(
-            "SELECT jmdict_id, word, reading, meaning, difficulty FROM vocabulary_entries "
-            "WHERE vocabulary_level = ? AND group_index = ? ORDER BY difficulty, word", (level, group)
-        ).fetchall()
-        share = db.execute(
-            "SELECT corpus_share FROM coverage_groups WHERE vocabulary_level = ? AND group_index = ?",
-            (level, group),
-        ).fetchone()
-    if not words:
-        abort(404)
-    return render_template("group.html", level=level, group=group, words=words, share=share)
+def group(level: int, group: int):
+    return redirect(url_for("browse_vocabulary_group", level=level, group=group))
 
 
 @app.post("/curriculum/add")

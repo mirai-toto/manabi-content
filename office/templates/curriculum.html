@@ -16,7 +16,7 @@
   {% if p.at %}Word suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No word suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
   {% if p.kanji_at %}Kanji suggestions from the kanji sync {{ p.kanji_at | ago }}.{% else %}No kanji suggestions yet: run a kanji sync.{% endif %}
   {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
-  <a href="{{ url_for('levels') }}">Levels and groups →</a>
+  <a href="{{ url_for('browse_vocabulary') }}">Levels and groups →</a>
 </p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 

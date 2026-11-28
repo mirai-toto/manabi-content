@@ -13,7 +13,7 @@
 <div class="gcards">
   {% for g in groups %}
   <a class="gcard" href="{{ url_for('browse_vocabulary_group', level=level, group=g.index) }}">
-    <span class="gcard-head"><strong>Group {{ g.index }}</strong><span class="muted">{{ g.count }} words · {{ "%.1f" | format(g.share * 100) }}%</span></span>
+    <span class="gcard-head"><strong>Group {{ g.index }}{% if g.count < 30 %} <span class="tag warn" title="Fewer than 30 words: a word was moved or removed, and groups are not reshuffled">short</span>{% endif %}</strong><span class="muted">{{ g.count }} words · {{ "%.1f" | format(g.share * 100) }}%</span></span>
     <span class="gcard-peek jp">{{ g.peek | join('・') }}</span>
     <span class="share" title="{{ '%.2f' | format(g.share * 100) }}% of written Japanese"><span style="width: {{ '%.1f' | format(g.share / max_share * 100) }}%"></span></span>
   </a>
