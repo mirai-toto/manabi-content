@@ -10,8 +10,8 @@
     {% for group, rows in groups.items() %}
     <h3 class="minor">{{ 'Basic' if group == 'gojuuon' else 'Voiced (dakuten, handakuten)' if group == 'dakuten' else group }}</h3>
     <div class="kana-grid">
-      {% for row in rows %}{% for k in row %}
-        {% if k %}<a class="tile kana-tile" href="{{ url_for('table', name='kanas', col='character', val=k.character) }}" title="{{ k.row }} row"><span class="tile-char jp">{{ k.character }}</span><span class="tile-sub">{{ k.romaji }}</span></a>
+      {% for label, row in rows %}{% for k in row %}
+        {% if k %}<a class="tile kana-tile" href="{{ url_for('kana', character=k.character) }}" title="{{ k.row }} row"><span class="tile-char jp">{{ k.character }}</span><span class="tile-sub">{{ k.romaji }}</span></a>
         {% else %}<span class="tile empty"></span>{% endif %}
       {% endfor %}{% endfor %}
     </div>

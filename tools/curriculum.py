@@ -9,7 +9,8 @@ Run from the repo root:
     python3 tools/curriculum.py add-kanji 分 --level N5 --reason "…"
     python3 tools/curriculum.py remove-kanji 璽 --reason "…"
     python3 tools/curriculum.py log                 # what changed, newest first
-    python3 tools/curriculum.py undo 12             # take change #12 back
+    python3 tools/curriculum.py undo 12             # take change #12 back, marked undone
+    python3 tools/curriculum.py forget-undone       # delete the undone lines
     python3 tools/curriculum.py proposals [--json]
     python3 tools/curriculum.py accept add:2183440 kanji-move:日:N4
     python3 tools/curriculum.py reject remove:1291910 --reason "still taught in N5 courses"
@@ -37,7 +38,7 @@ proposals as these very commands, so accepting one is running its line.
 - Every change needs a `--reason` and is recorded in
   content/curriculum_log.jsonl (pipeline/curriculum_log.py) once it passes
   tools/check.py. **log** lists them; **undo** runs the opposite change and
-  records it too. Undoing a word's move puts it back in the group it left
+  marks the line undone; **forget-undone** deletes undone lines. Undoing a word's move puts it back in the group it left
   when that group has room; undoing a removal re-adds the word at the end of
   its level, with fresh example sentences on the next sentence sync.
 - **proposals** lists what the latest syncs propose and nobody has decided
@@ -62,6 +63,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import curriculum_log  # noqa: E402
+from levels import JLPT  # noqa: E402
 import overrides  # noqa: E402
 import proposals  # noqa: E402
 import schema  # noqa: E402
@@ -177,7 +179,6 @@ def move(db: sqlite3.Connection, jmdict_ids: list[str], level: int, group: int |
     return done
 
 
-JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
 
 
 def kanji_group(db: sqlite3.Connection, level: str, group: int | None) -> int:
@@ -280,18 +281,21 @@ def opposite(entry: dict) -> list[str]:
     }[entry["action"]]
 
 
-def undo(entry_id: int) -> None:
+def undo(entry_id: int, reason: str) -> None:
+    """Run the opposite of change #entry_id; the change is then marked undone
+    rather than a line added."""
     entries = {e["id"]: e for e in curriculum_log.entries()}
     entry = entries.get(entry_id)
     if entry is None:
         sys.exit(f"curriculum: no change #{entry_id} in {curriculum_log.LOG_PATH}")
-    last = curriculum_log.latest()[(curriculum_log.kind(entry), entry["target"])]
+    if entry.get("undone"):
+        sys.exit(f"curriculum: #{entry_id} is already undone")
+    last = curriculum_log.undoable()[(curriculum_log.kind(entry), entry["target"])]
     if last["id"] != entry_id:
-        sys.exit(f"curriculum: {entry['label']} changed again since (#{last['id']}); undo that one first")
+        sys.exit(f"curriculum: {entry['label']} changed since (#{last['id']}); undo that one first")
     args = opposite(entry)
     print(f"$ tools/curriculum.py {' '.join(args)}", flush=True)
-    code = subprocess.run([sys.executable, __file__, *args, "--reason", f"undo #{entry_id}: {entry['reason']}",
-                           "--undoes", str(entry_id)]).returncode
+    code = subprocess.run([sys.executable, __file__, *args, "--reason", reason, "--undoes", str(entry_id)]).returncode
     sys.exit(code)
 
 
@@ -300,8 +304,11 @@ def show_log(count: int) -> None:
     if not found:
         print(f"Nothing logged yet in {curriculum_log.LOG_PATH}.")
     for e in reversed(found[-count:]):
-        moved = f"{e['from'] or '–'} → {e['to'] or '–'}"
-        print(f"  #{e['id']:<4} {e['at']}  {e['action']:<12} {e['label']}  {moved}  # {e['reason']}")
+        before = f"{e['from'] or '–'}" + (f" g{e['group_from']}" if e.get("group_from") else "")
+        after = f"{e['to'] or '–'}" + (f" g{e['group_to']}" if e.get("group_to") else "")
+        moved = f"{before} → {after}"
+        undone = f"  [undone {e['undone']['at']}: {e['undone']['reason']}]" if e.get("undone") else ""
+        print(f"  #{e['id']:<4} {e['at']}  {e['action']:<12} {e['label']}  {moved}  # {e['reason']}{undone}")
 
 
 def pending() -> proposals.Status:
@@ -389,8 +396,11 @@ def main() -> None:
         changing.add_argument("--undoes", type=int, help=argparse.SUPPRESS)
     log_parser = commands.add_parser("log", help="the curriculum changes, newest first")
     log_parser.add_argument("--last", type=int, default=30)
-    undo_parser = commands.add_parser("undo", help="take a logged change back")
+    undo_parser = commands.add_parser("undo", help="take a logged change back; it is marked undone")
     undo_parser.add_argument("id", type=int)
+    undo_parser.add_argument("--reason", default="undone", help="why, kept on the undone line")
+    forget_parser = commands.add_parser("forget-undone", help="delete undone lines from the log (git keeps them)")
+    forget_parser.add_argument("id", type=int, nargs="?", help="one line; default all undone ones")
     list_parser = commands.add_parser("proposals", help="list the syncs' pending proposals")
     list_parser.add_argument("--json", action="store_true", help="every field, for a script or an agent")
     accept_parser = commands.add_parser("accept", help="accept proposals by key")
@@ -418,7 +428,10 @@ def main() -> None:
         show_log(args.last)
         return
     if args.command == "undo":
-        undo(args.id)
+        undo(args.id, args.reason.strip() or "undone")
+        return
+    if args.command == "forget-undone":
+        print(f"Deleted {curriculum_log.forget_undone(args.id)} undone line(s) from {curriculum_log.LOG_PATH}.")
         return
     if not args.reason.strip():
         sys.exit("curriculum: a change needs a reason")
@@ -448,7 +461,10 @@ def main() -> None:
         # Logged before the check runs, since the check holds db/ to the log;
         # taken back below if the change is refused.
         report = change(db)
-        curriculum_log.append(CHANGES, args.reason.strip(), args.proposal, args.undoes)
+        if args.undoes is not None:
+            curriculum_log.mark_undone(args.undoes, args.reason.strip())
+        else:
+            curriculum_log.append(CHANGES, args.reason.strip(), args.proposal)
         return report
 
     log = curriculum_log.LOG_PATH

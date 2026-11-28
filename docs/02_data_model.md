@@ -137,7 +137,7 @@ with the best matches, and removes a sentence Tatoeba no longer offers.
 | `tatoeba_id` | Tatoeba's sentence id. Stable; the key the sync refreshes by. |
 | `japanese` | Tatoeba text, at most 40 characters, with an English translation. |
 | `vocabulary_id`, `target_word` | The word it illustrates. A sentence matched by two words is stored twice. |
-| `furigana` | `{kanji\|reading}` markup from Janome over the whole sentence. 何 is corrected to なん before counters and だ/です/の. |
+| `furigana` | `{kanji\|reading}` markup from Janome over the whole sentence. 何 is corrected to なん before counters and だ/です/な/の/て/と. |
 | `furigana_before`, `furigana_after` | Never filled (always null). |
 
 **Matching:** every usable sentence is tokenised once with Janome and indexed

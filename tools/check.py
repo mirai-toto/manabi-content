@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import curriculum_log  # noqa: E402
+from levels import JLPT  # noqa: E402
 import overrides  # noqa: E402
 import schema  # noqa: E402
 
@@ -83,7 +84,8 @@ RULES: list[tuple[str, str]] = [
      "SELECT jlpt_level, count(DISTINCT group_index), max(group_index) FROM kanjis GROUP BY 1 "
      "HAVING count(DISTINCT group_index) <> max(group_index) OR min(group_index) <> 1"),
     ("every kanji has a JLPT level",
-     "SELECT id, character, jlpt_level FROM kanjis WHERE jlpt_level NOT IN ('N5', 'N4', 'N3', 'N2', 'N1')"),
+     "SELECT id, character, jlpt_level FROM kanjis WHERE jlpt_level NOT IN ("
+     + ", ".join(f"'{level}'" for level in JLPT) + ")"),
     ("every word-kanji link points at a word and a kanji",
      "SELECT vk.vocabulary_id, vk.kanji_id FROM vocabulary_kanji vk "
      "LEFT JOIN vocabulary_entries v ON v.id = vk.vocabulary_id "

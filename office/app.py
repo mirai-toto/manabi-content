@@ -38,6 +38,21 @@ FAMILIES: dict[str, tuple[str, list[str]]] = {
     "tatoeba": ("Tatoeba", ["sync_sentences"]),
 }
 
+# What each source gives, split the way a sync treats it: facts are applied on
+# sync (a correction still wins), the curriculum is only suggested and waits
+# for a decision. "kind" is which pending suggestions it feeds.
+ROLES: dict[str, dict[str, str]] = {
+    "jmdict": {"facts": "Meanings, senses and their labels, readings, part of speech",
+               "curriculum": "Which words are common enough to teach", "kind": "words"},
+    "kanjidic2": {"facts": "Kanji meanings, readings, school grade, newspaper rank", "curriculum": ""},
+    "kanji_data": {"facts": "", "curriculum": "Kanji JLPT levels", "kind": "kanji"},
+    "kanjivg": {"facts": "Stroke order drawings", "curriculum": ""},
+    "bccwj": {"facts": "Each word's difficulty, each group's share of written Japanese",
+              "curriculum": "The frequency order word levels are cut on", "kind": "words"},
+    "tatoeba": {"facts": "Example sentences, their translations, the words in each; empty example slots are "
+                         "filled on their own", "curriculum": ""},
+}
+
 
 @app.before_request
 def same_origin_only():
@@ -178,6 +193,20 @@ def helpers() -> dict:
     return {"link_for": browse.link_for, "running_job": jobs.running()}
 
 
+# The Browse page each table is best read on. A table not here has none yet,
+# and opens raw.
+BROWSE_FOR: dict[str, tuple[str, str]] = {
+    "kanas": ("browse_kana", "Kana"),
+    "kanjis": ("browse_kanji", "Kanji"), "kanji_translations": ("browse_kanji", "Kanji"),
+    "vocabulary_entries": ("browse_vocabulary", "Vocabulary"), "vocabulary_senses": ("browse_vocabulary", "Vocabulary"),
+    "vocabulary_kanji": ("browse_vocabulary", "Vocabulary"), "coverage_groups": ("browse_vocabulary", "Vocabulary"),
+    "grammar_lessons": ("browse_grammar", "Grammar"), "grammar_exercises": ("browse_grammar", "Grammar"),
+    "sense_labels": ("sense_labels", "Labels"),
+    "sentences": ("browse_sentences", "Sentences"), "sentence_translations": ("browse_sentences", "Sentences"),
+    "sentence_words": ("browse_sentences", "Sentences"),
+}
+
+
 @app.get("/")
 def overview() -> str:
     with state.connect() as db:
@@ -185,6 +214,7 @@ def overview() -> str:
         versions = state.versions(db)
     return render_template(
         "overview.html",
+        browse_for=BROWSE_FOR,
         tables=[t for t in tables if not t.user],
         user_tables=[t for t in tables if t.user],
         versions=versions,
@@ -210,6 +240,7 @@ def schema_diagram():
 BROWSE_ENDPOINTS: frozenset[str] = frozenset({
     "browse_home", "browse_kana", "browse_kanji", "browse_vocabulary", "browse_vocabulary_group",
     "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence", "correction",
+    "sense_labels", "kana", "browse_sentences", "browse_sentence_group", "browse_sentence_review",
 })
 
 
@@ -230,6 +261,29 @@ def browse_kana() -> str:
     with state.connect() as db:
         scripts = catalog.kana(db)
     return render_template("browse_kana.html", scripts=scripts)
+
+
+@app.route("/kana/<character>", methods=["GET", "POST"])
+def kana(character: str):
+    """One kana: its romaji, place in the chart and twin in the other script.
+    Kana are ours (content/characters/kana.json), so Edit changes that file."""
+    error = ""
+    if request.method == "POST":
+        try:
+            changed = state.save_kana_romaji({character: request.form.get("romaji", "")})
+        except ValueError as problem:
+            error = str(problem).capitalize() + "."
+        else:
+            if not changed:
+                return redirect(url_for("kana", character=character))
+            return _start(f"Load the romaji of {character}", [jobs.python("pipeline/load_authored.py"),
+                                                              jobs.python("tools/diff.py")])
+    with state.connect() as db:
+        found = catalog.kana_one(db, character)
+    if found is None:
+        abort(404)
+    return render_template("kana.html", error=error, editing="edit" in request.args or bool(error),
+                           form=request.form, **found)
 
 
 @app.get("/browse/kanji")
@@ -264,6 +318,51 @@ def browse_vocabulary_group(level: int, group: int) -> str:
     info = next((g for g in groups if g["index"] == group), None)
     return render_template("browse_group.html", level=level, group=group, words=words, info=info,
                            last=groups[-1]["index"] if groups else group)
+
+
+def corrected_sentences() -> set[int]:
+    return {int(e["tatoeba_id"]) for e in state.all_overrides()["sentences"]}
+
+
+@app.get("/browse/sentences")
+@app.get("/browse/sentences/<int:level>")
+def browse_sentences(level: int = 1) -> str:
+    corrected = corrected_sentences()
+    with state.connect() as db:
+        levels = catalog.sentence_levels(db)
+        if level not in levels:
+            abort(404)
+        groups = catalog.sentence_groups(db, level)
+        reviews = {name: (title, len(catalog.sentence_filter_ids(db, name, corrected)))
+                   for name, (title, _) in catalog.SENTENCE_FILTERS.items()}
+    return render_template("browse_sentences.html", level=level, levels=levels, groups=groups, reviews=reviews)
+
+
+@app.get("/browse/sentences/<int:level>/<int:group>")
+def browse_sentence_group(level: int, group: int) -> str:
+    with state.connect() as db:
+        words = catalog.sentence_group(db, level, group, corrected_sentences())
+        last = db.execute("SELECT max(group_index) FROM vocabulary_entries WHERE vocabulary_level = ?",
+                          (level,)).fetchone()[0]
+    if not words:
+        abort(404)
+    return render_template("browse_sentence_group.html", level=level, group=group, words=words, last=last)
+
+
+# A review list shows this many sentences at most; the count says how many match.
+REVIEW_LIMIT = 300
+
+
+@app.get("/browse/sentences/review/<name>")
+def browse_sentence_review(name: str) -> str:
+    if name not in catalog.SENTENCE_FILTERS:
+        abort(404)
+    corrected = corrected_sentences()
+    with state.connect() as db:
+        ids = catalog.sentence_filter_ids(db, name, corrected)
+        rows = catalog.sentence_rows(db, ids[:REVIEW_LIMIT], corrected)
+    return render_template("browse_sentence_review.html", name=name, title=catalog.SENTENCE_FILTERS[name][0],
+                           total=len(ids), rows=rows, limit=REVIEW_LIMIT)
 
 
 @app.get("/browse/grammar")
@@ -385,12 +484,16 @@ def search() -> str:
 def sources() -> str:
     check = upstream.last()
     paused = source_registry.paused()
+    with state.connect() as db:
+        found = proposals.status(db)
+    waiting = {"words": len(found.pending), "kanji": len(found.kanji)}
     families: list[dict] = []
     for family, (name, syncs) in FAMILIES.items():
         pinned = [src for src in state.sources() if src.key.split("/")[0] == family]
         families.append({
             "id": family, "name": name, "syncs": syncs, "pinned": pinned,
             "paused": paused.get(family), "pausable": source_registry.PAUSABLE.get(family),
+            "roles": ROLES[family], "waiting": waiting.get(ROLES[family].get("kind", ""), 0),
             "upstream": [check.results.get(src.key) for src in pinned] if check else [],
             "newer": bool(check) and any(check.results.get(src.key) and check.results[src.key].newer for src in pinned),
         })
@@ -485,7 +588,7 @@ def curriculum() -> str:
         "curriculum.html", p=found, error=request.args.get("error", "") or search_error,
         find=find, results=results, taught=taught,
         history=curriculum_log.entries()[::-1],
-        undoable={e["id"] for e in curriculum_log.latest().values()},
+        undoable={e["id"] for e in curriculum_log.undoable().values()},
     )
 
 
@@ -511,33 +614,15 @@ def curriculum_unreject():
     return redirect(url_for("curriculum"))
 
 
+# Old addresses of the levels overview, now Browse → Vocabulary.
 @app.get("/curriculum/levels")
-def levels() -> str:
-    with state.connect() as db:
-        groups = db.execute(
-            "SELECT vocabulary_level AS level, group_index AS grp, word_count, corpus_share "
-            "FROM coverage_groups ORDER BY 1, 2"
-        ).fetchall()
-    by_level: dict[int, list] = {}
-    for g in groups:
-        by_level.setdefault(g["level"], []).append(g)
-    return render_template("levels.html", by_level=by_level)
+def levels():
+    return redirect(url_for("browse_vocabulary"))
 
 
 @app.get("/curriculum/levels/<int:level>/<int:group>")
-def group(level: int, group: int) -> str:
-    with state.connect() as db:
-        words = db.execute(
-            "SELECT jmdict_id, word, reading, meaning, difficulty FROM vocabulary_entries "
-            "WHERE vocabulary_level = ? AND group_index = ? ORDER BY difficulty, word", (level, group)
-        ).fetchall()
-        share = db.execute(
-            "SELECT corpus_share FROM coverage_groups WHERE vocabulary_level = ? AND group_index = ?",
-            (level, group),
-        ).fetchone()
-    if not words:
-        abort(404)
-    return render_template("group.html", level=level, group=group, words=words, share=share)
+def group(level: int, group: int):
+    return redirect(url_for("browse_vocabulary_group", level=level, group=group))
 
 
 @app.post("/curriculum/add")
@@ -586,9 +671,17 @@ def kanji_move(character: str):
 @app.post("/curriculum/undo/<int:entry_id>")
 def curriculum_undo(entry_id: int):
     return _start(f"Undo curriculum change #{entry_id}", [
-        jobs.python("tools/curriculum.py", "undo", str(entry_id)),
+        jobs.python("tools/curriculum.py", "undo", str(entry_id), "--reason", "undone from the office"),
         jobs.python("tools/diff.py"),
     ])
+
+
+@app.post("/curriculum/forget-undone")
+def curriculum_forget_undone():
+    """Delete one undone line from the log, or all of them; git keeps them."""
+    entry_id = request.form.get("id", "")
+    curriculum_log.forget_undone(int(entry_id) if entry_id.isdigit() else None)
+    return redirect(url_for("curriculum") + "#history")
 
 
 # The sync that writes a table's source facts back, when its override goes.
@@ -629,7 +722,12 @@ def correction(kind: str, key: str):
     return _detail(kind, key, editing=True, form=request.form, error=error)
 
 
-@app.route("/corrections/labels", methods=["GET", "POST"])
+@app.get("/corrections/labels")
+def sense_labels_moved():
+    return redirect(url_for("sense_labels"))
+
+
+@app.route("/browse/labels", methods=["GET", "POST"])
 def sense_labels():
     error = ""
     if request.method == "POST":

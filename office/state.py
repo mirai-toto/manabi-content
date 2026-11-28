@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
 import fetch  # noqa: E402
+from levels import LABEL_LOCALES  # noqa: E402
 import overrides  # noqa: E402
 import proposals  # noqa: E402
 import schema  # noqa: E402
@@ -206,10 +207,33 @@ def _form_senses(form, locale: str) -> list:
     return senses
 
 
+KANA_PATH = ROOT / "content/characters/kana.json"
+
+
+def save_kana_romaji(romaji: dict[str, str]) -> int:
+    """Write new romaji for kana into content/characters/kana.json, keeping the
+    file's layout: each kana appears once there, as `"kana": "か", "romaji": "ka"`.
+    Returns how many changed."""
+    text = KANA_PATH.read_text(encoding="utf-8")
+    changed = 0
+    for character, value in romaji.items():
+        value = value.strip().lower()
+        if not re.fullmatch(r"[a-z]+", value):
+            raise ValueError(f"the romaji for {character} must be latin letters, not {value!r}")
+        pattern = re.compile(r'("kana": "' + re.escape(character) + r'", "romaji": ")([^"]*)(")')
+        found = pattern.search(text)
+        if found is None:
+            raise ValueError(f"{character} is not in {KANA_PATH.name}")
+        if found.group(2) != value:
+            text = text[:found.start(2)] + value + text[found.end(2):]
+            changed += 1
+    KANA_PATH.write_text(text, encoding="utf-8")
+    return changed
+
+
 LABEL_GROUPS: list[tuple[str, str]] = [
     ("grammar", "Grammar"), ("usage", "Usage"), ("subject", "Subject"), ("dialect", "Dialect"),
 ]
-LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
 
 
 def sense_labels() -> dict[str, dict]:

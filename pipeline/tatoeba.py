@@ -99,14 +99,15 @@ def _annotate_mixed(orig: str, hira: str) -> str:
     return result
 
 
-# 何 is read なん before a counter and before だ / です / の, and なに on its
-# own. IPADIC carries one reading per entry and offers ナニ, so 何ですか came
-# out なにですか. Only the unambiguous positions are corrected: 何で is なんで
-# or なにで depending on what is meant, and 何か is なにか, so neither is listed.
+# 何 is read なん before a counter and before だ / です / な / の / て / と, and
+# なに on its own. IPADIC carries one reading per entry and offers ナニ, so
+# 何ですか came out なにですか. Only the unambiguous positions are corrected:
+# 何で is なんで or なにで depending on what is meant, and 何か is なにか, so
+# neither is listed. 曜 and 文 stand for 何曜日 and 何文字.
 _NAN_COUNTERS: Final[frozenset[str]] = frozenset(
-    "人時年月日回個番歳台冊枚度名秒分円階"
+    "人時年月日回個番歳台冊枚度名秒分円階曜文"
 )
-_NAN_FOLLOWERS: Final[tuple[str, ...]] = ("だ", "です", "でしょ", "の")
+_NAN_FOLLOWERS: Final[tuple[str, ...]] = ("だ", "です", "でしょ", "な", "の", "て", "と")
 
 
 def _nan_before(following: str) -> bool:

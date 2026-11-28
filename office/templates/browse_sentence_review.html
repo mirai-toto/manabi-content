@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_sentences') }}">Sentences</a> /</p>
+<h1>{{ title }} <span class="muted-count">{{ '{:,}'.format(total) }}</span></h1>
+{% if total > limit %}<p class="muted">The first {{ limit }} shown.</p>{% endif %}
+{% if rows %}
+<ul class="sentences review-list">
+  {% for s in rows %}
+  <li class="sentence">
+    <a class="jp" href="{{ url_for('sentence', tatoeba_id=s.tatoeba_id) }}">{{ s.furigana | ruby }}</a>{% if s.corrected %} <span class="tag warn">corrected</span>{% endif %}
+    <div class="muted">{{ s.english or '' }} · for <a href="{{ url_for('word', jmdict_id=s.jmdict_id) }}" class="jp">{{ s.word }}</a></div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">None.</p>{% endif %}
+{% endblock %}

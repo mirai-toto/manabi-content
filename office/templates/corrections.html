@@ -2,8 +2,15 @@
 {% block title %}Corrections{% endblock %}
 {% block content %}
 <h1>Corrections</h1>
-<p class="lead">Facts the sources get wrong, fixed one value at a time in <code>content/overrides/</code>. Every sync re-applies them, so a fix survives source upgrades. To add one, open the word, kanji or sentence and choose "Correct". When the same mistake shows up in many rows, fix the rule instead.</p>
-<p><a href="{{ url_for('sense_labels') }}">Sense labels →</a> <span class="muted">what each label on a word's senses reads as, in English, French and German</span></p>
+<div class="explain">
+  <p><strong>A correction fixes one fact a source gets wrong, and wins over the source on every sync.</strong> Facts are accepted by default; a correction is how you overrule one.</p>
+  <ul>
+    <li><span class="tag">add</span> open the word, kanji or sentence and press Edit</li>
+    <li><span class="tag">remove</span> Remove, on its page or below: the next sync brings back the source's value</li>
+  </ul>
+  <p class="muted">Kept in <code>content/overrides/</code>, one entry per item with its reason.</p>
+  <p class="muted">Seeing the same mistake in many words or sentences? It is usually one rule in the pipeline to fix, rather than many corrections.</p>
+</div>
 {% for kind, spec in kinds.items() %}
 <h2>{{ spec.label }}s ({{ overrides[kind] | length }})</h2>
 {% if overrides[kind] %}

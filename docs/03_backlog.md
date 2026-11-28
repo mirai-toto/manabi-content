@@ -5,19 +5,6 @@
 Measured faults in the current data, moved from the README. Accepted limits
 stay there.
 
-### 何 is read by position, not by grammar
-
-The analyser (Janome, IPADIC) gives 何 one reading, なに. The build corrects it
-to なん before a counter and before だ, です, でしょ, の (何人, 何時, 何ですか).
-何で is なんで or なにで depending on meaning and is left alone.
-
-Idea: an analyser that reads by grammar (SudachiPy or UniDic-based) instead of
-a character list.
-
-Still wrong today, across many sentences: 何て and 何と read なに instead of
-なん (何て言うの, 何と言いますか), and 何 before a counter missing from the list
-(何文字). A class of errors, so a rule fix, not overrides.
-
 ### A split compound falls back to a substring
 
 Sentences are matched by tokenising them, but the tokeniser splits numbers and
@@ -54,17 +41,7 @@ app stops falling back to the spelling.
 
 ## Back office
 
-Kanji and words can be reviewed and corrected in the office. Still missing:
-
-### Review sentences
-
-Each sentence page can already be corrected (furigana and translations), but
-Browse has no Sentences section: a sentence is reached only from a word page
-or the raw `sentences` table, so they cannot be reviewed one after another.
-
-Idea: a Sentences section in Browse, listed by vocabulary level and group like
-the words, with a filter for sentences whose furigana was corrected or looks
-suspect (for example 何 read なに before a counter).
+Kanji, words and sentences can be reviewed and corrected in the office. Still missing:
 
 ### Edit grammar lessons
 
@@ -78,23 +55,6 @@ blocks both sides render, or compare the office preview with app screenshots.
 ## Potential improvements
 
 Ideas worth keeping, not planned yet.
-
-### Declare the levels and languages once
-
-The JLPT levels are listed in `pipeline/proposals.py`, `tools/curriculum.py`
-and `office/catalog.py`; the sense label languages in
-`pipeline/load_authored.py` and `office/state.py`. A level or language added
-in one place and not the others fails somewhere far from the change.
-
-Idea: one module (`pipeline/levels.py`) that the others import.
-
-### List what the vocabulary rules drop, not only how many
-
-`vocabulary_rules.read_candidates` counts the JMdict entries it skips for want
-of a meaning or a usable form, but never says which, so a systematic loss looks
-like a number that happens to be large.
-
-Idea: print a few of each, the way `tools/check.py` samples offending rows.
 
 ### Store the database as text
 

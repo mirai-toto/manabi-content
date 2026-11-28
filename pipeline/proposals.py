@@ -19,6 +19,8 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from levels import JLPT
+
 PROPOSALS_PATH = Path("data/proposals.json")
 DECISIONS_PATH = Path("content/curriculum_decisions.json")
 
@@ -206,7 +208,6 @@ def by_key(key: str):
     return next((p for p in load(kind)[0] if p.key == key), None)
 
 
-JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
 
 
 def accept_commands(chosen: list) -> list[tuple[list[str], list]]:

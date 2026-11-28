@@ -16,11 +16,11 @@ import os
 import sqlite3
 
 from committed_db import Report, sync_on_copy
+from levels import LABEL_LOCALES
 
 GRAMMAR_ROOT = "content/grammar"
 TABLES: list[str] = ["kanas", "grammar_lessons", "grammar_exercises", "sense_labels"]
 SENSE_LABELS_PATH = "content/sense_labels.json"
-LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
 """The app's languages. Every label has a text in each."""
 
 

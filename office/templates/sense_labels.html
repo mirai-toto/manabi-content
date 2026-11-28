@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Sense labels{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{{ url_for('corrections') }}">Corrections</a> /</p>
+{% include "_browse_nav.html" %}
 <h1>Sense labels</h1>
 <p class="lead">What each JMdict tag on a sense reads as in the app, in its three languages: the abbreviation a pill shows, and the name a press on it spells out. Saved to <code>content/sense_labels.json</code> and loaded into <code>sense_labels</code>; the app shows these texts, so a new label needs no app release.</p>
 <p class="muted">A sync fails when a word brings a tag with no text here (<code>tools/check.py</code>). Senses in the other languages show the English text.</p>

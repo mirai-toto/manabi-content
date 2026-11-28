@@ -3,22 +3,15 @@
 {% block content %}
 <h1>Curriculum</h1>
 <div class="explain">
-  <p><strong>Suggestions</strong> come from the vocabulary sync (JMdict, KANJIDIC2 or BCCWJ on <a href="{{ url_for('sources') }}">Sources</a>). It compares the 12,000 words the rules would teach with the words the app teaches:</p>
+  <p><strong>A sync never changes the curriculum on its own.</strong> When the sources disagree with what the app teaches, it makes a suggestion here, and nothing changes until you accept it.</p>
   <ul>
-    <li><span class="tag action-add">add</span> the rules would teach it, the app does not</li>
-    <li><span class="tag action-remove">remove</span> the app teaches it, the rules would not</li>
-    <li><span class="tag action-move">move</span> the rules would put it in another level</li>
+    <li><span class="tag action-add">add</span> teach a word or kanji the app does not have</li>
+    <li><span class="tag action-remove">remove</span> stop teaching one</li>
+    <li><span class="tag action-move">move</span> put a word in another level, or a kanji in another JLPT level</li>
   </ul>
-  <p>The kanji sync does the same for JLPT levels: it compares ours with kanji-data's, and suggests <span class="tag action-move">move</span> when they differ (or add and remove when kanji-data gains or drops a kanji).</p>
-  <p>Nothing changes until you accept. A rejection is kept with its reason, so the next sync does not ask again.</p>
-  <p class="muted">Not suggestions: meanings, readings, translations and furigana are facts the sync updates on its own. Fix a wrong one in <a href="{{ url_for('corrections') }}">Corrections</a>.</p>
+  <p>Reject one with a reason and the sync stops suggesting it. Every change you make is listed under History.</p>
+  <p class="muted">Word suggestions come from JMdict and BCCWJ (the 12,000 words the rules would teach); kanji suggestions from kanji-data's JLPT levels. Meanings, readings and other facts are not suggested: the sync applies them, and <a href="{{ url_for('corrections') }}">Corrections</a> overrides a wrong one.</p>
 </div>
-<p class="muted">
-  {% if p.at %}Word suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No word suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
-  {% if p.kanji_at %}Kanji suggestions from the kanji sync {{ p.kanji_at | ago }}.{% else %}No kanji suggestions yet: run a kanji sync.{% endif %}
-  {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
-  <a href="{{ url_for('levels') }}">Levels and groups →</a>
-</p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
 <h2>Pending ({{ p.pending | length + p.kanji | length }})</h2>
@@ -102,21 +95,31 @@
 {% else %}<p class="muted">No JMdict entry matches “{{ find }}”.</p>{% endif %}
 {% endif %}
 
-<h2>History <span class="muted-count">{{ history | length }}</span></h2>
-<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>. Undo runs the opposite change, logged too; only an item's latest change can be undone.</p>
+<div class="section-head" id="history">
+  <h2>History <span class="muted-count">{{ history | length }}</span></h2>
+  {% if history | selectattr('undone') | list %}
+  <form method="post" action="{{ url_for('curriculum_forget_undone') }}" onsubmit="return confirm('Delete every undone line from the log? Git keeps them.')">
+    <button type="submit" class="secondary small">Delete all undone</button>
+  </form>
+  {% endif %}
+</div>
+<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>; g is the study group. Undo runs the opposite change and marks the line undone; only an item's latest change still in effect can be undone. Undone lines can be deleted.</p>
 {% if history %}
 <table>
   <thead><tr><th>#</th><th>Date</th><th>Change</th><th>Item</th><th>Level</th><th>Why</th><th></th></tr></thead>
   <tbody>
     {% for e in history %}
-    <tr>
+    <tr class="{{ 'undone' if e.undone }}">
       <td class="num">{{ e.id }}</td>
       <td>{{ e.at }}</td>
-      <td><span class="tag">{{ e.action }}</span>{% if e.undoes %} <span class="muted">undoes #{{ e.undoes }}</span>{% endif %}</td>
+      <td><span class="tag">{{ e.action }}</span>{% if e.undone %} <span class="tag warn" title="{{ e.undone.reason }}">undone {{ e.undone.at }}</span>{% endif %}</td>
       <td class="jp">{% if e.action in ('move-kanji', 'add-kanji') %}<a href="{{ url_for('kanji', character=e.target) }}">{{ e.label }}</a>{% elif e.action in ('add', 'move') %}<a href="{{ url_for('word', jmdict_id=e.target) }}">{{ e.label }}</a>{% else %}{{ e.label }}{% endif %}</td>
-      <td>{{ e['from'] or '–' }} → {{ e['to'] or '–' }}{% if e.group_to and e.action == 'move' %} <span class="muted">group {{ e.group_from }} → {{ e.group_to }}</span>{% endif %}</td>
+      <td>{{ e['from'] or '–' }}{% if e.group_from %} g{{ e.group_from }}{% endif %} → {{ e['to'] or '–' }}{% if e.group_to %} g{{ e.group_to }}{% endif %}</td>
       <td class="desc">{{ e.reason }}</td>
-      <td>{% if e.id in undoable %}<form method="post" action="{{ url_for('curriculum_undo', entry_id=e.id) }}" onsubmit="return confirm('Undo #{{ e.id }}?')"><button type="submit" class="secondary small">Undo</button></form>{% endif %}</td>
+      <td>
+        {% if e.id in undoable %}<form method="post" action="{{ url_for('curriculum_undo', entry_id=e.id) }}" onsubmit="return confirm('Undo #{{ e.id }}?')"><button type="submit" class="secondary small">Undo</button></form>
+        {% elif e.undone %}<form method="post" action="{{ url_for('curriculum_forget_undone') }}"><input type="hidden" name="id" value="{{ e.id }}"><button type="submit" class="link" aria-label="Delete line {{ e.id }}">Delete</button></form>{% endif %}
+      </td>
     </tr>
     {% endfor %}
   </tbody>
