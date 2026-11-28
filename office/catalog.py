@@ -24,8 +24,8 @@ def counts(db: sqlite3.Connection) -> dict[str, int]:
     }
 
 
-def kana(db: sqlite3.Connection) -> dict[str, dict[str, list[list[sqlite3.Row | None]]]]:
-    """Script → gojuuon or dakuten → rows of five slots, a gap as None."""
+def kana(db: sqlite3.Connection) -> dict[str, dict[str, list[tuple[str, list[sqlite3.Row | None]]]]]:
+    """Script → gojuuon or dakuten → (row label, its five slots), a gap as None."""
     found: dict[str, dict[str, dict[str, list[sqlite3.Row | None]]]] = {}
     for row in db.execute("SELECT * FROM kanas ORDER BY id"):
         rows = found.setdefault(row["type"], {}).setdefault(row["kana_group"], {})
@@ -34,7 +34,7 @@ def kana(db: sqlite3.Connection) -> dict[str, dict[str, list[list[sqlite3.Row | 
             slots[row["slot"]] = row
         else:
             slots.append(row)
-    return {script: {group: list(rows.values()) for group, rows in groups.items()}
+    return {script: {group: list(rows.items()) for group, rows in groups.items()}
             for script, groups in found.items()}
 
 

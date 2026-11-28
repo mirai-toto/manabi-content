@@ -256,11 +256,24 @@ def browse_home() -> str:
     return render_template("browse_home.html", counts=found)
 
 
-@app.get("/browse/kana")
-def browse_kana() -> str:
+@app.route("/browse/kana", methods=["GET", "POST"])
+def browse_kana():
+    error = ""
+    if request.method == "POST":
+        romaji = {key[len("romaji_"):]: value for key, value in request.form.items() if key.startswith("romaji_")}
+        try:
+            changed = state.save_kana_romaji(romaji)
+        except ValueError as problem:
+            error = str(problem).capitalize() + "."
+        else:
+            if not changed:
+                return redirect(url_for("browse_kana"))
+            return _start(f"Load {changed} kana romaji", [jobs.python("pipeline/load_authored.py"),
+                                                          jobs.python("tools/diff.py")])
     with state.connect() as db:
         scripts = catalog.kana(db)
-    return render_template("browse_kana.html", scripts=scripts)
+    return render_template("browse_kana.html", scripts=scripts, error=error,
+                           editing="edit" in request.args or bool(error))
 
 
 @app.get("/browse/kanji")
