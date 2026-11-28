@@ -586,9 +586,17 @@ def kanji_move(character: str):
 @app.post("/curriculum/undo/<int:entry_id>")
 def curriculum_undo(entry_id: int):
     return _start(f"Undo curriculum change #{entry_id}", [
-        jobs.python("tools/curriculum.py", "undo", str(entry_id)),
+        jobs.python("tools/curriculum.py", "undo", str(entry_id), "--reason", "undone from the office"),
         jobs.python("tools/diff.py"),
     ])
+
+
+@app.post("/curriculum/forget-undone")
+def curriculum_forget_undone():
+    """Delete one undone line from the log, or all of them; git keeps them."""
+    entry_id = request.form.get("id", "")
+    curriculum_log.forget_undone(int(entry_id) if entry_id.isdigit() else None)
+    return redirect(url_for("curriculum") + "#history")
 
 
 # The sync that writes a table's source facts back, when its override goes.

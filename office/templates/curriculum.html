@@ -102,21 +102,31 @@
 {% else %}<p class="muted">No JMdict entry matches “{{ find }}”.</p>{% endif %}
 {% endif %}
 
-<h2>History <span class="muted-count">{{ history | length }}</span></h2>
-<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>; g is the study group. Undo runs the opposite change, logged too. Only an item's latest change can be undone, and a change cancelled by an undo no longer counts, so the one before it becomes undoable.</p>
+<div class="section-head" id="history">
+  <h2>History <span class="muted-count">{{ history | length }}</span></h2>
+  {% if history | selectattr('undone') | list %}
+  <form method="post" action="{{ url_for('curriculum_forget_undone') }}" onsubmit="return confirm('Delete every undone line from the log? Git keeps them.')">
+    <button type="submit" class="secondary small">Delete all undone</button>
+  </form>
+  {% endif %}
+</div>
+<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>; g is the study group. Undo runs the opposite change and marks the line undone; only an item's latest change still in effect can be undone. Undone lines can be deleted.</p>
 {% if history %}
 <table>
   <thead><tr><th>#</th><th>Date</th><th>Change</th><th>Item</th><th>Level</th><th>Why</th><th></th></tr></thead>
   <tbody>
     {% for e in history %}
-    <tr>
+    <tr class="{{ 'undone' if e.undone }}">
       <td class="num">{{ e.id }}</td>
       <td>{{ e.at }}</td>
-      <td><span class="tag">{{ e.action }}</span>{% if e.undoes %} <span class="muted">undoes #{{ e.undoes }}</span>{% endif %}</td>
+      <td><span class="tag">{{ e.action }}</span>{% if e.undone %} <span class="tag warn" title="{{ e.undone.reason }}">undone {{ e.undone.at }}</span>{% endif %}</td>
       <td class="jp">{% if e.action in ('move-kanji', 'add-kanji') %}<a href="{{ url_for('kanji', character=e.target) }}">{{ e.label }}</a>{% elif e.action in ('add', 'move') %}<a href="{{ url_for('word', jmdict_id=e.target) }}">{{ e.label }}</a>{% else %}{{ e.label }}{% endif %}</td>
       <td>{{ e['from'] or '–' }}{% if e.group_from %} g{{ e.group_from }}{% endif %} → {{ e['to'] or '–' }}{% if e.group_to %} g{{ e.group_to }}{% endif %}</td>
       <td class="desc">{{ e.reason }}</td>
-      <td>{% if e.id in undoable %}<form method="post" action="{{ url_for('curriculum_undo', entry_id=e.id) }}" onsubmit="return confirm('Undo #{{ e.id }}?')"><button type="submit" class="secondary small">Undo</button></form>{% endif %}</td>
+      <td>
+        {% if e.id in undoable %}<form method="post" action="{{ url_for('curriculum_undo', entry_id=e.id) }}" onsubmit="return confirm('Undo #{{ e.id }}?')"><button type="submit" class="secondary small">Undo</button></form>
+        {% elif e.undone %}<form method="post" action="{{ url_for('curriculum_forget_undone') }}"><input type="hidden" name="id" value="{{ e.id }}"><button type="submit" class="link" aria-label="Delete line {{ e.id }}">Delete</button></form>{% endif %}
+      </td>
     </tr>
     {% endfor %}
   </tbody>
