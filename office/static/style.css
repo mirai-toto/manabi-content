@@ -458,3 +458,4 @@ tr.undone td:nth-child(4), tr.undone td:nth-child(5), tr.undone td:nth-child(6) 
 .sentence-word h2 a { text-decoration: none; }
 .sentence-word .sentences li:last-child { border-bottom: 0; }
 @media (max-width: 640px) { .sentence-groups { grid-template-columns: 1fr; } }
+.list-meaning { margin: 0; font-size: 13px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
