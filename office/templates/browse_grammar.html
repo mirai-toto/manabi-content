@@ -12,6 +12,7 @@
 {% set ns = namespace(chapter=0) %}
 {% for theme in themes %}
 <h2 class="lane-name">{{ theme.name }}</h2>
+{% if theme.description %}<p class="muted theme-description">{{ theme.description }}</p>{% endif %}
 <div class="chapters">
   {% for chapter in theme.chapters %}
   {% set ns.chapter = ns.chapter + 1 %}
@@ -20,7 +21,7 @@
     <ol class="lessons">
       {% for l in chapter.lessons %}
       <li><a href="{{ url_for('browse_lesson', path=l.path) }}">{{ l.title }}</a>
-        <span class="lesson-meta">{% if l.exercises %}<span class="tag">{{ l.exercises }} exercise{{ 's' if l.exercises != 1 }}</span>{% endif %}<span class="muted">{{ l.locales }}</span></span></li>
+        <span class="lesson-meta"><span class="tag" title="Lesson difficulty, 1 to 3">{{ '●' * l.difficulty }}{{ '○' * (3 - l.difficulty) }}</span>{% if l.exercises %}<span class="tag">{{ l.exercises }} exercise{{ 's' if l.exercises != 1 }}</span>{% endif %}<span class="muted">{{ l.locales }}</span></span></li>
       {% endfor %}
     </ol>
   </section>

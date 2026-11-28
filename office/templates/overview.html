@@ -42,7 +42,7 @@
         {% set page = browse_for.get(t.name) %}
         <tr>
           <td><code>{{ t.name }}</code></td>
-          <td>{% if page %}<a href="{{ url_for(page[0]) }}">{{ page[1] }}</a> · {% endif %}<a class="{{ 'muted' if page }}" href="{{ url_for('table', name=t.name) }}">raw</a></td>
+          <td>{% if page %}<a href="{{ url_for(page[0]) }}">{{ page[1] }}</a>{% else %}<a href="{{ url_for('table', name=t.name) }}">raw rows</a>{% endif %}</td>
           <td class="num">{{ '{:,}'.format(t.rows) }}</td>
         </tr>
         {% endfor %}

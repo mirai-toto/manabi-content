@@ -167,6 +167,7 @@ class Chapter:
 class Theme:
     name: str
     chapters: list[Chapter]
+    description: str = ""
 
 
 def grammar_level(db: sqlite3.Connection, level: str) -> list[Theme]:
@@ -174,12 +175,12 @@ def grammar_level(db: sqlite3.Connection, level: str) -> list[Theme]:
     themes: list[Theme] = []
     exercises = dict(db.execute("SELECT lesson_path, count(*) FROM grammar_exercises GROUP BY 1").fetchall())
     for row in db.execute(
-        "SELECT path, theme_name, chapter, title, "
+        "SELECT path, theme_name, theme_description, chapter, title, difficulty, "
         "(SELECT group_concat(locale, ' ') FROM grammar_lessons o WHERE o.path = g.path) AS locales "
         "FROM grammar_lessons g WHERE locale = 'en' AND level = ? ORDER BY id", (level,)
     ):
         if not themes or themes[-1].name != row["theme_name"]:
-            themes.append(Theme(row["theme_name"], []))
+            themes.append(Theme(row["theme_name"], [], row["theme_description"] or ""))
         chapters = themes[-1].chapters
         if not chapters or chapters[-1].name != row["chapter"]:
             chapters.append(Chapter(row["chapter"], []))

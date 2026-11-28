@@ -9,7 +9,8 @@
     {% for l in locales %}<a href="{{ url_for('browse_lesson', path=row.path, locale=l) }}" {% if l == locale %}aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}
   </nav>
 </div>
-<p class="muted"><code>{{ row.path }}</code> · from <code>content/grammar/{{ row.path }}.{{ locale }}.json</code></p>
+<p class="muted">Difficulty {{ row.difficulty }} of 3 · <code>{{ row.path }}</code> · from <code>content/grammar/{{ row.path }}.{{ locale }}.json</code></p>
+{% if row.theme_description %}<p class="muted">{{ row.theme_name }}: {{ row.theme_description }}</p>{% endif %}
 
 {% macro table_block(b) %}
 <table class="lesson-table">
