@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Sentences, level {{ level }} group {{ group }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('browse_sentences', level=level) }}">Sentences · level {{ level }}</a> /</p>
+<div class="page-head">
+  <h1>Group {{ group }}</h1>
+  <nav class="pager-inline">
+    {% if group > 1 %}<a href="{{ url_for('browse_sentence_group', level=level, group=group - 1) }}">← {{ group - 1 }}</a>{% endif %}
+    {% if group < last %}<a href="{{ url_for('browse_sentence_group', level=level, group=group + 1) }}">{{ group + 1 }} →</a>{% endif %}
+    <a href="{{ url_for('browse_vocabulary_group', level=level, group=group) }}">its words</a>
+  </nav>
+</div>
+<div class="sentence-groups">
+  {% for item in words %}
+  <section class="sentence-word">
+    <h2 class="jp word-ruby"><a href="{{ url_for('word', jmdict_id=item.word.jmdict_id) }}">{{ item.word.word | furigana(item.word.reading) }}</a></h2>
+    {% if item.sentences %}
+    <ul class="sentences">
+      {% for s in item.sentences %}
+      <li class="sentence">
+        <a class="jp" href="{{ url_for('sentence', tatoeba_id=s.tatoeba_id) }}">{{ s.furigana | ruby }}</a>{% if s.corrected %} <span class="tag warn">corrected</span>{% endif %}
+        <div class="muted">{{ s.english or '' }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">No sentence yet.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -82,6 +82,81 @@ def vocabulary_group(db: sqlite3.Connection, level: int, group: int) -> list[sql
     ).fetchall()
 
 
+def sentence_levels(db: sqlite3.Connection) -> dict[int, int]:
+    """Distinct sentences per vocabulary level, by the level of the word they
+    illustrate."""
+    return dict(db.execute(
+        "SELECT v.vocabulary_level, count(DISTINCT s.tatoeba_id) FROM sentences s "
+        "JOIN vocabulary_entries v ON v.id = s.vocabulary_id GROUP BY 1 ORDER BY 1"
+    ))
+
+
+def sentence_groups(db: sqlite3.Connection, level: int) -> list[dict]:
+    """The level's word groups, each with its sentence count and how many of its
+    words have none."""
+    return [
+        {"index": index, "sentences": sentences, "words": words, "without": without}
+        for index, sentences, words, without in db.execute(
+            "SELECT v.group_index, count(DISTINCT s.tatoeba_id), count(DISTINCT v.id), "
+            "count(DISTINCT v.id) - count(DISTINCT s.vocabulary_id) "
+            "FROM vocabulary_entries v LEFT JOIN sentences s ON s.vocabulary_id = v.id "
+            "WHERE v.vocabulary_level = ? GROUP BY 1 ORDER BY 1", (level,))
+    ]
+
+
+def sentence_group(db: sqlite3.Connection, level: int, group: int, corrected: set[int]) -> list[dict]:
+    """Each word of the group, in study order, with its sentences."""
+    words: list[dict] = []
+    for word in db.execute(
+        "SELECT id, jmdict_id, word, reading FROM vocabulary_entries WHERE vocabulary_level = ? AND group_index = ? "
+        "ORDER BY difficulty, word", (level, group)
+    ):
+        sentences = [
+            {"tatoeba_id": tatoeba_id, "furigana": furigana, "english": english, "corrected": tatoeba_id in corrected}
+            for tatoeba_id, furigana, english in db.execute(
+                "SELECT s.tatoeba_id, s.furigana, t.translation FROM sentences s "
+                "LEFT JOIN sentence_translations t ON t.sentence_id = s.id AND t.locale = 'eng' "
+                "WHERE s.vocabulary_id = ? ORDER BY s.id", (word["id"],))
+        ]
+        words.append({"word": word, "sentences": sentences})
+    return words
+
+
+# Ways to review sentences across levels: name, title, the query for their
+# Tatoeba ids (None: the corrected ones, which live in content/overrides/).
+SENTENCE_FILTERS: dict[str, tuple[str, str | None]] = {
+    "corrected": ("Corrected", None),
+    "no-french": ("No French translation", "SELECT DISTINCT tatoeba_id FROM sentences s WHERE NOT EXISTS "
+                  "(SELECT 1 FROM sentence_translations t WHERE t.sentence_id = s.id AND t.locale = 'fra')"),
+    "no-german": ("No German translation", "SELECT DISTINCT tatoeba_id FROM sentences s WHERE NOT EXISTS "
+                  "(SELECT 1 FROM sentence_translations t WHERE t.sentence_id = s.id AND t.locale = 'deu')"),
+    "no-words": ("No taught word found", "SELECT DISTINCT tatoeba_id FROM sentences WHERE tatoeba_id NOT IN "
+                 "(SELECT tatoeba_id FROM sentence_words)"),
+}
+
+
+def sentence_filter_ids(db: sqlite3.Connection, name: str, corrected: set[int]) -> list[int]:
+    query = SENTENCE_FILTERS[name][1]
+    if query is None:
+        return sorted(corrected)
+    return [tatoeba_id for (tatoeba_id,) in db.execute(query + " ORDER BY 1")]
+
+
+def sentence_rows(db: sqlite3.Connection, tatoeba_ids: list[int], corrected: set[int]) -> list[dict]:
+    """Sentences by Tatoeba id, with the word each illustrates and its English."""
+    found: list[dict] = []
+    for tatoeba_id in tatoeba_ids:
+        row = db.execute(
+            "SELECT s.furigana, t.translation, v.word, v.jmdict_id FROM sentences s "
+            "JOIN vocabulary_entries v ON v.id = s.vocabulary_id "
+            "LEFT JOIN sentence_translations t ON t.sentence_id = s.id AND t.locale = 'eng' "
+            "WHERE s.tatoeba_id = ? LIMIT 1", (tatoeba_id,)).fetchone()
+        if row:
+            found.append({"tatoeba_id": tatoeba_id, "furigana": row[0], "english": row[1], "word": row[2],
+                          "jmdict_id": row[3], "corrected": tatoeba_id in corrected})
+    return found
+
+
 @dataclass
 class Chapter:
     name: str

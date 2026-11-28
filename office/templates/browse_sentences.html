@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sentences, level {{ level }}{% endblock %}
+{% block content %}
+{% include "_browse_nav.html" %}
+<div class="page-head">
+  <h1>Sentences</h1>
+  <nav class="seg" aria-label="Level">
+    {% for l, n in levels.items() %}<a href="{{ url_for('browse_sentences', level=l) }}" {% if l == level %}aria-current="page"{% endif %}>Level {{ l }} <span>{{ '{:,}'.format(n) }}</span></a>{% endfor %}
+  </nav>
+</div>
+<p class="muted">Example sentences by the word they illustrate, in the word groups the app teaches. Each opens its page, where it can be corrected.</p>
+<div class="review-filters" aria-label="Review">
+  <span class="muted">Review:</span>
+  {% for name, (title, count) in reviews.items() %}<a class="tag {{ 'warn' if count and name != 'corrected' }}" href="{{ url_for('browse_sentence_review', name=name) }}">{{ title }} · {{ '{:,}'.format(count) }}</a>{% endfor %}
+</div>
+<div class="gcards">
+  {% for g in groups %}
+  <a class="gcard" href="{{ url_for('browse_sentence_group', level=level, group=g.index) }}">
+    <span class="gcard-head"><strong>Group {{ g.index }}</strong><span class="muted">{{ g.sentences }} sentences</span></span>
+    <span class="gcard-peek">{{ g.words }} words{% if g.without %} · <span class="warn-text">{{ g.without }} with none</span>{% endif %}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -450,3 +450,11 @@ tr.undone td:nth-child(4), tr.undone td:nth-child(5), tr.undone td:nth-child(6) 
 .role.none { background: transparent; border-style: dashed; }
 .role.none .role-name, .role.none .role-what { color: var(--muted); }
 .role-what { font-size: 14px; }
+.review-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 14px; }
+.review-filters .tag { font-size: 13px; padding: 3px 10px; text-decoration: none; }
+.sentence-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; }
+.sentence-word { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 10px; }
+.sentence-word h2 { margin: 10px 0 4px; font-size: 20px; }
+.sentence-word h2 a { text-decoration: none; }
+.sentence-word .sentences li:last-child { border-bottom: 0; }
+@media (max-width: 640px) { .sentence-groups { grid-template-columns: 1fr; } }

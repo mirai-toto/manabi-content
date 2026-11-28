@@ -202,6 +202,8 @@ BROWSE_FOR: dict[str, tuple[str, str]] = {
     "vocabulary_kanji": ("browse_vocabulary", "Vocabulary"), "coverage_groups": ("browse_vocabulary", "Vocabulary"),
     "grammar_lessons": ("browse_grammar", "Grammar"), "grammar_exercises": ("browse_grammar", "Grammar"),
     "sense_labels": ("sense_labels", "Labels"),
+    "sentences": ("browse_sentences", "Sentences"), "sentence_translations": ("browse_sentences", "Sentences"),
+    "sentence_words": ("browse_sentences", "Sentences"),
 }
 
 
@@ -238,7 +240,7 @@ def schema_diagram():
 BROWSE_ENDPOINTS: frozenset[str] = frozenset({
     "browse_home", "browse_kana", "browse_kanji", "browse_vocabulary", "browse_vocabulary_group",
     "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence", "correction",
-    "sense_labels",
+    "sense_labels", "browse_sentences", "browse_sentence_group", "browse_sentence_review",
 })
 
 
@@ -293,6 +295,51 @@ def browse_vocabulary_group(level: int, group: int) -> str:
     info = next((g for g in groups if g["index"] == group), None)
     return render_template("browse_group.html", level=level, group=group, words=words, info=info,
                            last=groups[-1]["index"] if groups else group)
+
+
+def corrected_sentences() -> set[int]:
+    return {int(e["tatoeba_id"]) for e in state.all_overrides()["sentences"]}
+
+
+@app.get("/browse/sentences")
+@app.get("/browse/sentences/<int:level>")
+def browse_sentences(level: int = 1) -> str:
+    corrected = corrected_sentences()
+    with state.connect() as db:
+        levels = catalog.sentence_levels(db)
+        if level not in levels:
+            abort(404)
+        groups = catalog.sentence_groups(db, level)
+        reviews = {name: (title, len(catalog.sentence_filter_ids(db, name, corrected)))
+                   for name, (title, _) in catalog.SENTENCE_FILTERS.items()}
+    return render_template("browse_sentences.html", level=level, levels=levels, groups=groups, reviews=reviews)
+
+
+@app.get("/browse/sentences/<int:level>/<int:group>")
+def browse_sentence_group(level: int, group: int) -> str:
+    with state.connect() as db:
+        words = catalog.sentence_group(db, level, group, corrected_sentences())
+        last = db.execute("SELECT max(group_index) FROM vocabulary_entries WHERE vocabulary_level = ?",
+                          (level,)).fetchone()[0]
+    if not words:
+        abort(404)
+    return render_template("browse_sentence_group.html", level=level, group=group, words=words, last=last)
+
+
+# A review list shows this many sentences at most; the count says how many match.
+REVIEW_LIMIT = 300
+
+
+@app.get("/browse/sentences/review/<name>")
+def browse_sentence_review(name: str) -> str:
+    if name not in catalog.SENTENCE_FILTERS:
+        abort(404)
+    corrected = corrected_sentences()
+    with state.connect() as db:
+        ids = catalog.sentence_filter_ids(db, name, corrected)
+        rows = catalog.sentence_rows(db, ids[:REVIEW_LIMIT], corrected)
+    return render_template("browse_sentence_review.html", name=name, title=catalog.SENTENCE_FILTERS[name][0],
+                           total=len(ids), rows=rows, limit=REVIEW_LIMIT)
 
 
 @app.get("/browse/grammar")

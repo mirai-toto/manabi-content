@@ -4,7 +4,7 @@
 {% block content %}
 {% include "_browse_nav.html" %}
 {% set page_url = url_for('sentence', tatoeba_id=key | int) %}
-<p class="crumbs"><a href="{{ url_for('table', name='sentences') }}">Sentences</a> / #{{ key }}{% if editing %} / <strong>Editing</strong>{% endif %}</p>
+<p class="crumbs"><a href="{{ url_for('browse_sentences') }}">Sentences</a> / #{{ key }}{% if editing %} / <strong>Editing</strong>{% endif %}</p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
 {% if editing %}

@@ -54,17 +54,7 @@ app stops falling back to the spelling.
 
 ## Back office
 
-Kanji and words can be reviewed and corrected in the office. Still missing:
-
-### Review sentences
-
-Each sentence page can already be corrected (furigana and translations), but
-Browse has no Sentences section: a sentence is reached only from a word page
-or the raw `sentences` table, so they cannot be reviewed one after another.
-
-Idea: a Sentences section in Browse, listed by vocabulary level and group like
-the words, with a filter for sentences whose furigana was corrected or looks
-suspect (for example 何 read なに before a counter).
+Kanji, words and sentences can be reviewed and corrected in the office. Still missing:
 
 ### Edit grammar lessons
 
