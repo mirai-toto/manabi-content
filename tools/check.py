@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+import curriculum_log  # noqa: E402
 import overrides  # noqa: E402
 import schema  # noqa: E402
 
@@ -78,6 +79,9 @@ RULES: list[tuple[str, str]] = [
      "SELECT id, character FROM kanjis WHERE on_reading = '' AND kun_reading = ''"),
     ("every kanji has a stroke drawing",
      "SELECT id, character FROM kanjis WHERE svg IS NULL OR svg = ''"),
+    ("kanji groups are numbered 1 to n in each level, with no gap",
+     "SELECT jlpt_level, count(DISTINCT group_index), max(group_index) FROM kanjis GROUP BY 1 "
+     "HAVING count(DISTINCT group_index) <> max(group_index) OR min(group_index) <> 1"),
     ("every kanji has a JLPT level",
      "SELECT id, character, jlpt_level FROM kanjis WHERE jlpt_level NOT IN ('N5', 'N4', 'N3', 'N2', 'N1')"),
     ("every word-kanji link points at a word and a kanji",
@@ -209,7 +213,13 @@ def main() -> None:
         print(f"        {fault}")
     failed += bool(faults)
 
-    total = len(RULES) + 2
+    faults = curriculum_log.faults(db)
+    print(f"{'FAIL' if faults else 'ok  '}  every change in content/curriculum_log.jsonl holds")
+    for fault in faults[:SAMPLE]:
+        print(f"        {fault}")
+    failed += bool(faults)
+
+    total = len(RULES) + 3
     print(f"\n{total - failed} of {total} rules hold in {path}")
     sys.exit(1 if failed else 0)
 

@@ -62,7 +62,7 @@ class Proposal:
 @dataclass(frozen=True)
 class KanjiProposal:
     action: str
-    """move, add or remove. A removal has no command yet."""
+    """move, add or remove."""
     character: str
     reason: str
     level: str | None = None
@@ -80,9 +80,9 @@ class KanjiProposal:
 
     @property
     def command(self) -> str:
-        if self.action in ("move", "add"):
-            return f"tools/curriculum.py {self.action}-kanji {self.character} --level {self.level}"
-        return f"(no command: {self.action} a kanji by hand)"
+        if self.action == "remove":
+            return f"tools/curriculum.py remove-kanji {self.character}"
+        return f"tools/curriculum.py {self.action}-kanji {self.character} --level {self.level}"
 
     def __str__(self) -> str:
         return f"{self.command}  # {self.character}: {self.reason}"
@@ -209,25 +209,29 @@ def by_key(key: str):
 JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
 
 
-def accept_commands(chosen: list) -> list[list[str]]:
-    """The tools/curriculum.py arguments that accept these proposals: one
-    command per action, and per target level for moves and kanji. Removing a
-    kanji has no command and is left out."""
+def accept_commands(chosen: list) -> list[tuple[list[str], list]]:
+    """The tools/curriculum.py arguments that accept these proposals, each
+    with the proposals it accepts: one command per action, and per target
+    level for moves and kanji."""
     words = [p for p in chosen if isinstance(p, Proposal)]
     kanji = [p for p in chosen if isinstance(p, KanjiProposal)]
-    commands: list[list[str]] = []
-    adds = [p.jmdict_id for p in words if p.action == "add"]
-    if adds:
-        commands.append(["add", *adds])
+    commands: list[tuple[list[str], list]] = []
+
+    def command(args: list[str], items: list) -> None:
+        if items:
+            commands.append((args, items))
+
+    adds = [p for p in words if p.action == "add"]
+    command(["add", *[p.jmdict_id for p in adds]], adds)
     for level in sorted({p.level for p in words if p.action == "move"}):
-        commands.append(["move", *[p.jmdict_id for p in words if p.action == "move" and p.level == level],
-                         "--level", str(level)])
-    removes = [p.jmdict_id for p in words if p.action == "remove"]
-    if removes:
-        commands.append(["remove", *removes])
+        moves = [p for p in words if p.action == "move" and p.level == level]
+        command(["move", *[p.jmdict_id for p in moves], "--level", str(level)], moves)
+    removes = [p for p in words if p.action == "remove"]
+    command(["remove", *[p.jmdict_id for p in removes]], removes)
     for action in ("add", "move"):
         for level in JLPT:
-            characters = [p.character for p in kanji if p.action == action and p.level == level]
-            if characters:
-                commands.append([f"{action}-kanji", *characters, "--level", level])
+            items = [p for p in kanji if p.action == action and p.level == level]
+            command([f"{action}-kanji", *[p.character for p in items], "--level", level], items)
+    gone = [p for p in kanji if p.action == "remove"]
+    command(["remove-kanji", *[p.character for p in gone]], gone)
     return commands

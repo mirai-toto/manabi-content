@@ -1,12 +1,11 @@
 """Browse by content, the way the app shows it: kana in their rows, kanji by
-JLPT level in groups of 20, words by level in groups of 30, grammar by level
-and chapter."""
+JLPT level in their stored groups (any size), words by level in groups of 30,
+grammar by level and chapter."""
 
 import json
 import sqlite3
 from dataclasses import dataclass
 
-KANJI_GROUP = 20  # kKanjiGroupSize in the app
 JLPT: list[str] = ["N5", "N4", "N3", "N2", "N1"]
 GRAMMAR_LEVELS: list[tuple[str, str]] = [
     ("basics", "Basics"), ("N5", "N5"), ("N4", "N4"), ("N3", "N3"), ("N2", "N2"), ("N1", "N1"),
@@ -40,11 +39,14 @@ def kana(db: sqlite3.Connection) -> dict[str, dict[str, list[list[sqlite3.Row | 
 
 
 def kanji_level(db: sqlite3.Connection, level: str) -> list[list[sqlite3.Row]]:
-    """The level's kanji in the app's order, in groups of 20."""
-    rows = db.execute(
-        "SELECT character, meaning, on_reading, kun_reading FROM kanjis WHERE jlpt_level = ? ORDER BY id", (level,)
-    ).fetchall()
-    return [rows[i:i + KANJI_GROUP] for i in range(0, len(rows), KANJI_GROUP)]
+    """The level's kanji in the app's order, by stored group, then code point."""
+    groups: dict[int, list[sqlite3.Row]] = {}
+    for row in db.execute(
+        "SELECT character, meaning, on_reading, kun_reading, group_index FROM kanjis WHERE jlpt_level = ? "
+        "ORDER BY group_index, id", (level,)
+    ):
+        groups.setdefault(row["group_index"], []).append(row)
+    return list(groups.values())
 
 
 def kanji_levels(db: sqlite3.Connection) -> dict[str, int]:

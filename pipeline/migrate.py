@@ -8,13 +8,25 @@ schema/content.drift and updating schema/version.txt:
 Builds a fresh database from the schema and copies every row across, column
 by column: a column both schemas share keeps its values, a new column starts
 at its default (null unless the schema says otherwise), and a dropped column
-is left behind. Filling a new column is the next sync's job.
+is left behind. Filling a new fact column is the next sync's job; a new
+curriculum column, which no sync writes, is filled here (FILL).
 """
 
 import sqlite3
 
 import schema
 from committed_db import WORK_PATH, Report, clean_up, install
+
+
+# How to fill a new column no sync writes, the first time a schema has it.
+FILL: dict[tuple[str, str], str] = {
+    # Kanji study groups (schema 34): the groups the app cut until then, 20
+    # per JLPT level in code point order, so no kanji changes group.
+    ("kanjis", "group_index"): (
+        "UPDATE kanjis SET group_index = (SELECT (count(*) - 1) / 20 + 1 FROM kanjis k "
+        "WHERE k.jlpt_level = kanjis.jlpt_level AND k.id <= kanjis.id)"
+    ),
+}
 
 
 def columns(db: sqlite3.Connection, table: str, database: str = "main") -> list[str]:
@@ -45,7 +57,12 @@ def main() -> None:
                 names = ", ".join(shared)
                 db.execute(f"INSERT INTO {table} ({names}) SELECT {names} FROM committed.{table}")
                 for column in new:
-                    if column not in old:
+                    if column in old:
+                        continue
+                    if (table, column) in FILL:
+                        db.execute(FILL[(table, column)])
+                        notes.append(f"{table}.{column}: new column, filled (migrate.FILL)")
+                    else:
                         notes.append(f"{table}.{column}: new column, starts at its default")
                 for column in old:
                     if column not in new:

@@ -33,6 +33,7 @@ The 2,226 kanji with a JLPT level: N5 80, N4 166, N3 371, N2 369, N1 1240.
 | `id` | — | The character's Unicode code point. Stable across builds. |
 | `character` | kanji-data | |
 | `jlpt_level` | kanji-data `jlpt_new`, else `jlpt_old` | `N5`–`N1`. kanji-data lost a few N levels (分); those take their old level (4 → N5, 3 → N4, 2 → N3 or N2, 1 → N1). A kanji with neither is not in the table. |
+| `group_index` | — (ours) | The study group within the level, numbered 1 to n, any size. Filled from the code point order, 20 per group, when schema 34 added it; changed only by `tools/curriculum.py move-kanji / add-kanji --group`. |
 | `meaning` | KANJIDIC2 | English meanings joined with `, `. |
 | `on_reading`, `kun_reading` | KANJIDIC2 | Joined with `、`. |
 | `grade` | KANJIDIC2 `misc/grade` | School year taught; null if not ranked. |
