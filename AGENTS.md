@@ -19,7 +19,7 @@ copy of `db/` and swaps it in only when `tools/check.py` passes.
 | Take a curriculum change back | `tools/curriculum.py log`, then `undo ID` | logged as a change of its own |
 | What the syncs propose | `tools/curriculum.py proposals`, then `accept KEY…` or `reject KEY… --reason` | |
 | Sense label texts (en, fr, de) | `content/sense_labels.json` | `pipeline/load_authored.py` |
-| Kana and grammar | `content/` | `pipeline/load_authored.py` |
+| Kana and grammar (lesson format: `docs/03_grammar_lessons.md`) | `content/` | `pipeline/load_authored.py` |
 | A source version | `pipeline/fetch.py --check`, then `--upgrade NAME` | the syncs that read it (README, Run it) |
 | Stop using a source, keeping its data | `tools/pause_source.py pause NAME --reason "…"` | the syncs that read it, then commit `content/sources.json` |
 
