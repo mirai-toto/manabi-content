@@ -332,3 +332,14 @@ a table emptied.
 
 The app pins one tag and one checksum in `manabi_do/content.lock` and fetches
 the asset with `scripts/content/fetch_content.sh`.
+
+### Secrets
+
+GitHub shows a secret's name only, so what each one is for is written here.
+
+| Secret | Where | For |
+| --- | --- | --- |
+| `RELEASE_PAT` | repository | Publishes the content database releases. Token `manabi-content-release-pat`. |
+
+The app reads these releases with its own token, `CONTENT_PAT` in manabi-do
+(its `.github/RELEASE_WORKFLOW.md`).
