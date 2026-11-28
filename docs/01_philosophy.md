@@ -132,7 +132,7 @@ The shipped database is 35 MB. GitHub warns at 50 MB per file and refuses at
 | Schema | The app owns `schema.drift` by design; `tools/take_schema.sh` takes a change, CI checks the copy |
 | Sources pinned | Yes: `sources.lock`, verified by `pipeline/fetch.py` |
 | Sync writes into the database | Yes: kanji, vocabulary and sentences sync in place; kana and grammar load in place (`pipeline/generate.py`) |
-| Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Words change through `tools/curriculum.py`; kanji by hand for now. |
+| Curriculum owned | Yes: kanji and words, their levels and groups; the syncs only propose. Both change through `tools/curriculum.py` (or the office), logged in `content/curriculum_log.jsonl`. |
 | Overrides | Yes: `content/overrides/`, applied by each sync, held by `tools/check.py` |
 | Checks | Yes: `tools/check.py`, run by the release |
 | Diff report | Yes: `tools/diff.py`, also in release notes |
