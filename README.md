@@ -66,6 +66,19 @@ so once they publish a new one, a fresh clone cannot download the locked file
 and has to upgrade. That is accepted: the committed database holds what they
 gave us.
 
+A source can also be paused, the kill switch for one we stop using:
+
+```bash
+python3 tools/pause_source.py pause bccwj --reason "…"   # stop reading it, keep what it gave
+python3 tools/pause_source.py resume bccwj
+```
+
+The switch is `content/sources.json`, committed with the data, and the office's
+Sources page flips it too. A paused source is never downloaded or read, and
+nothing it already gave the database is deleted. Only a source whose sync knows
+how to carry on without it can be paused: today BCCWJ, whose words then keep
+their difficulty and group shares (`PAUSABLE` in `pipeline/sources.py`).
+
 ## The back office
 
 ```bash

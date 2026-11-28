@@ -20,6 +20,7 @@ copy of `db/` and swaps it in only when `tools/check.py` passes.
 | Sense label texts (en, fr, de) | `content/sense_labels.json` | `pipeline/load_authored.py` |
 | Kana and grammar | `content/` | `pipeline/load_authored.py` |
 | A source version | `pipeline/fetch.py --check`, then `--upgrade NAME` | the syncs that read it (README, Run it) |
+| Stop using a source, keeping its data | `tools/pause_source.py pause NAME --reason "…"` | the syncs that read it, then commit `content/sources.json` |
 
 A fact wrong across many rows is a rule to fix in the pipeline, not hundreds
 of corrections (`docs/01_philosophy.md`).
