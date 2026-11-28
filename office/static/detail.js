@@ -38,12 +38,16 @@ function filterList(list) {
 }
 for (const list of document.querySelectorAll("[role=tablist][data-filter]")) filterList(list);
 
-// A select that acts at once, like the JLPT level: confirm, else put it back.
+// A select that acts at once, like the JLPT level: ask why (the change is
+// logged with it), else put it back.
 for (const select of document.querySelectorAll("select[data-autosubmit]")) {
   const initial = select.value;
   select.addEventListener("change", () => {
-    if (confirm(select.dataset.confirm.replace("{level}", select.value))) select.form.submit();
-    else select.value = initial;
+    const reason = prompt(select.dataset.confirm.replace("{level}", select.value));
+    if (reason && reason.trim()) {
+      select.form.querySelector("[name=reason]").value = reason.trim();
+      select.form.submit();
+    } else select.value = initial;
   });
 }
 

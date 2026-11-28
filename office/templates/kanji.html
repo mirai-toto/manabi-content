@@ -43,7 +43,8 @@
         <dd>
           {% if editing %}{{ row.jlpt_level or '—' }}{% else %}
           <form method="post" action="{{ url_for('kanji_move', character=row.character) }}">
-            <select name="level" class="fact-select" aria-label="JLPT level" data-autosubmit data-confirm="Move {{ row.character }} to {level}?">
+            <input type="hidden" name="reason">
+            <select name="level" class="fact-select" aria-label="JLPT level" data-autosubmit data-confirm="Why move {{ row.character }} to {level}?">
               {% for l in ('N5', 'N4', 'N3', 'N2', 'N1') %}<option {% if l == row.jlpt_level %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>
           </form>

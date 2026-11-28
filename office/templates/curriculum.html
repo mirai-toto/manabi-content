@@ -52,7 +52,7 @@
         <td><span class="tag action-{{ x.action }}">{{ x.action }}{% if x.level %} → {{ x.level }}{% endif %}</span></td>
         <td class="jp">{% if x.action == 'add' %}{{ x.character }}{% else %}<a href="{{ url_for('kanji', character=x.character) }}">{{ x.character }}</a>{% endif %}</td>
         <td class="desc">{{ x.meaning }}</td>
-        <td class="desc">{{ x.reason }}{% if x.action == 'remove' %} <span class="muted">(no command yet: reject or leave it)</span>{% endif %}</td>
+        <td class="desc">{{ x.reason }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -94,12 +94,34 @@
   </table>
   <div class="actions">
     <select name="level" aria-label="Level"><option value="">Rules' level</option>{% for l in range(1, 6) %}<option value="{{ l }}">Level {{ l }}</option>{% endfor %}</select>
+    <input type="text" name="reason" placeholder="Why it is added" size="36" required aria-label="Reason">
     <button type="submit">Add selected</button>
   </div>
   <p class="muted">A word joins its level's last group. It gets example sentences on the next Tatoeba sync.</p>
 </form>
 {% else %}<p class="muted">No JMdict entry matches “{{ find }}”.</p>{% endif %}
 {% endif %}
+
+<h2>History <span class="muted-count">{{ history | length }}</span></h2>
+<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>. Undo runs the opposite change, logged too; only an item's latest change can be undone.</p>
+{% if history %}
+<table>
+  <thead><tr><th>#</th><th>Date</th><th>Change</th><th>Item</th><th>Level</th><th>Why</th><th></th></tr></thead>
+  <tbody>
+    {% for e in history %}
+    <tr>
+      <td class="num">{{ e.id }}</td>
+      <td>{{ e.at }}</td>
+      <td><span class="tag">{{ e.action }}</span>{% if e.undoes %} <span class="muted">undoes #{{ e.undoes }}</span>{% endif %}</td>
+      <td class="jp">{% if e.action in ('move-kanji', 'add-kanji') %}<a href="{{ url_for('kanji', character=e.target) }}">{{ e.label }}</a>{% elif e.action in ('add', 'move') %}<a href="{{ url_for('word', jmdict_id=e.target) }}">{{ e.label }}</a>{% else %}{{ e.label }}{% endif %}</td>
+      <td>{{ e['from'] or '–' }} → {{ e['to'] or '–' }}{% if e.group_to and e.action == 'move' %} <span class="muted">group {{ e.group_from }} → {{ e.group_to }}</span>{% endif %}</td>
+      <td class="desc">{{ e.reason }}</td>
+      <td>{% if e.id in undoable %}<form method="post" action="{{ url_for('curriculum_undo', entry_id=e.id) }}" onsubmit="return confirm('Undo #{{ e.id }}?')"><button type="submit" class="secondary small">Undo</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No change logged yet.</p>{% endif %}
 
 <h2>Rejected ({{ p.rejected | length }})</h2>
 {% if p.rejected %}

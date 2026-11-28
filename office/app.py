@@ -16,6 +16,7 @@ from office.docs import table_docs
 
 # pipeline/ modules, on the path once office.state is imported.
 import overrides  # noqa: E402
+import curriculum_log  # noqa: E402
 import proposals  # noqa: E402
 import sources as source_registry  # noqa: E402
 import upstream  # noqa: E402
@@ -483,6 +484,8 @@ def curriculum() -> str:
     return render_template(
         "curriculum.html", p=found, error=request.args.get("error", "") or search_error,
         find=find, results=results, taught=taught,
+        history=curriculum_log.entries()[::-1],
+        undoable={e["id"] for e in curriculum_log.latest().values()},
     )
 
 
@@ -497,13 +500,9 @@ def curriculum_decide():
             return redirect(url_for("curriculum", error="A rejection needs a reason."))
         state.reject_proposals(keys, reason)
         return redirect(url_for("curriculum"))
-    if any(key.startswith("kanji-remove:") for key in keys):
-        return redirect(url_for("curriculum", error="Removing a kanji has no command yet: "
-                                                    "reject the suggestion, or leave it pending."))
-    chosen = [p for p in (proposals.by_key(key) for key in keys) if p]
-    commands = [jobs.python("tools/curriculum.py", *args) for args in proposals.accept_commands(chosen)]
+    # The tool groups them into commands, each logged with its proposals.
     return _start(f"Accept {len(keys)} curriculum proposal{'s' if len(keys) > 1 else ''}",
-                  commands + [jobs.python("tools/diff.py")])
+                  [jobs.python("tools/curriculum.py", "accept", *keys), jobs.python("tools/diff.py")])
 
 
 @app.post("/curriculum/unreject")
@@ -548,16 +547,23 @@ def curriculum_add():
         return redirect(url_for("curriculum", find=request.form.get("find", ""), error="Select at least one word."))
     level = request.form.get("level", "")
     extra = ["--level", level] if level in ("1", "2", "3", "4", "5") else []
-    return _start(f"Add {' '.join(ids)}", [jobs.python("tools/curriculum.py", "add", *ids, *extra),
+    reason = request.form.get("reason", "").strip()
+    if not reason:
+        return redirect(url_for("curriculum", find=request.form.get("find", ""), error="Adding a word needs a reason."))
+    return _start(f"Add {' '.join(ids)}", [jobs.python("tools/curriculum.py", "add", *ids, *extra, "--reason", reason),
                                           jobs.python("tools/diff.py")])
 
 
 @app.post("/words/<jmdict_id>/<action>")
 def word_action(jmdict_id: str, action: str):
+    reason = request.form.get("reason", "").strip()
+    if not reason:
+        abort(400, "A curriculum change needs a reason.")
     if action == "remove":
-        command = jobs.python("tools/curriculum.py", "remove", jmdict_id)
+        command = jobs.python("tools/curriculum.py", "remove", jmdict_id, "--reason", reason)
     elif action == "move" and request.form.get("level") in ("1", "2", "3", "4", "5"):
-        command = jobs.python("tools/curriculum.py", "move", jmdict_id, "--level", request.form["level"])
+        command = jobs.python("tools/curriculum.py", "move", jmdict_id, "--level", request.form["level"],
+                              "--reason", reason)
     else:
         abort(400)
     return _start(f"{action.capitalize()} {jmdict_id}", [command, jobs.python("tools/diff.py")])
@@ -566,10 +572,19 @@ def word_action(jmdict_id: str, action: str):
 @app.post("/kanji/<character>/move")
 def kanji_move(character: str):
     level = request.form.get("level", "")
-    if level not in catalog.JLPT:
-        abort(400)
+    reason = request.form.get("reason", "").strip()
+    if level not in catalog.JLPT or not reason:
+        abort(400, "A move needs a level and a reason.")
     return _start(f"Move {character} to {level}", [
-        jobs.python("tools/curriculum.py", "move-kanji", character, "--level", level),
+        jobs.python("tools/curriculum.py", "move-kanji", character, "--level", level, "--reason", reason),
+        jobs.python("tools/diff.py"),
+    ])
+
+
+@app.post("/curriculum/undo/<int:entry_id>")
+def curriculum_undo(entry_id: int):
+    return _start(f"Undo curriculum change #{entry_id}", [
+        jobs.python("tools/curriculum.py", "undo", str(entry_id)),
         jobs.python("tools/diff.py"),
     ])
 

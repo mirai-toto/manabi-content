@@ -76,13 +76,17 @@
         <details class="menu">
           <summary class="button secondary">Curriculum <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
           <div class="menu-panel">
-            <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='move') }}" class="menu-row">
-              <label for="move-level">Move to level</label>
-              <select id="move-level" name="level">{% for l in range(1, 6) if l != entry.vocabulary_level %}<option>{{ l }}</option>{% endfor %}</select>
+            <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='move') }}" class="menu-form">
+              <div class="menu-row">
+                <label for="move-level">Move to level</label>
+                <select id="move-level" name="level">{% for l in range(1, 6) if l != entry.vocabulary_level %}<option>{{ l }}</option>{% endfor %}</select>
+              </div>
+              <input type="text" name="reason" placeholder="Why" required aria-label="Reason for the move">
               <button type="submit" class="secondary">Move</button>
             </form>
-            <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='remove') }}"
+            <form method="post" action="{{ url_for('word_action', jmdict_id=entry.jmdict_id, action='remove') }}" class="menu-form"
                   onsubmit="return confirm('Stop teaching {{ entry.word }}? Learners lose their progress on it.')">
+              <input type="text" name="reason" placeholder="Why it goes" required aria-label="Reason for the removal">
               <button type="submit" class="menu-danger">Remove from the curriculum</button>
             </form>
           </div>

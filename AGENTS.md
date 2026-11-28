@@ -14,8 +14,9 @@ copy of `db/` and swaps it in only when `tools/check.py` passes.
 | To change | Edit or run | Then |
 | --- | --- | --- |
 | A wrong fact (meaning, reading, senses and their labels, furigana, a translation) | `tools/correct.py set FILE` | applied and checked by the same command |
-| Which words are taught, their level | `tools/curriculum.py add / remove / move` | checked by the same command |
-| A kanji's JLPT level | `tools/curriculum.py move-kanji` | checked by the same command |
+| Which words are taught, their level | `tools/curriculum.py add / remove / move --reason "…"` | checked and logged by the same command |
+| Which kanji are taught, their JLPT level | `tools/curriculum.py add-kanji / remove-kanji / move-kanji --reason "…"` | checked and logged by the same command |
+| Take a curriculum change back | `tools/curriculum.py log`, then `undo ID` | logged as a change of its own |
 | What the syncs propose | `tools/curriculum.py proposals`, then `accept KEY…` or `reject KEY… --reason` | |
 | Sense label texts (en, fr, de) | `content/sense_labels.json` | `pipeline/load_authored.py` |
 | Kana and grammar | `content/` | `pipeline/load_authored.py` |

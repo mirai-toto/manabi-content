@@ -111,7 +111,8 @@ tools/setup.sh     # once per clone: Python env, readable database diffs
 tools/browse.sh    # db/manabi_do_content.db in the browser, http://127.0.0.1:8001
 tools/check.py     # the rules the database must hold; fails when one breaks
 tools/diff.py      # what changed since the last commit, in words: words moved, meanings, sentences…
-tools/curriculum.py add|remove|move <jmdict_id>…   # change which words are taught, and where
+tools/curriculum.py add|remove|move <jmdict_id>… --reason "…"   # change which words are taught, and where
+tools/curriculum.py log | undo <id>                 # the curriculum changes, and taking one back
 tools/curriculum.py proposals [--json]              # what the syncs propose, each with its key
 tools/correct.py show|list|set|delete               # correct facts, one or a batch (below)
 ```
@@ -119,7 +120,10 @@ tools/correct.py show|list|set|delete               # correct facts, one or a ba
 The syncs print their curriculum proposals as `tools/curriculum.py` commands;
 run a line to accept it, or `tools/curriculum.py accept KEY…` and
 `reject KEY… --reason "…"`. A rejected proposal is recorded with its reason in
-`content/curriculum_decisions.json`, and the sync stops proposing it. A
+`content/curriculum_decisions.json`, and the sync stops proposing it. Every
+change itself, with its reason, is a line in `content/curriculum_log.jsonl`
+(the office's Curriculum → History), which `tools/check.py` holds `db/` to and
+`undo` reverses. A
 removal leaves its group short rather than reshuffling the groups after it.
 
 `tools/diff.py other.db` compares a file with `db/`;
