@@ -12,12 +12,6 @@
   <p>Reject one with a reason and the sync stops suggesting it. Every change you make is listed under History.</p>
   <p class="muted">Word suggestions come from JMdict and BCCWJ (the 12,000 words the rules would teach); kanji suggestions from kanji-data's JLPT levels. Meanings, readings and other facts are not suggested: the sync applies them, and <a href="{{ url_for('corrections') }}">Corrections</a> overrides a wrong one.</p>
 </div>
-<p class="muted">
-  {% if p.at %}Word suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No word suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
-  {% if p.kanji_at %}Kanji suggestions from the kanji sync {{ p.kanji_at | ago }}.{% else %}No kanji suggestions yet: run a kanji sync.{% endif %}
-  {% if p.applied %}{{ p.applied }} already applied since.{% endif %}
-  <a href="{{ url_for('browse_vocabulary') }}">Levels and groups →</a>
-</p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
 <h2>Pending ({{ p.pending | length + p.kanji | length }})</h2>
