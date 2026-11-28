@@ -225,6 +225,7 @@ def schema_diagram():
 BROWSE_ENDPOINTS: frozenset[str] = frozenset({
     "browse_home", "browse_kana", "browse_kanji", "browse_vocabulary", "browse_vocabulary_group",
     "browse_grammar", "browse_lesson", "browse_tables", "table", "word", "kanji", "sentence", "correction",
+    "sense_labels",
 })
 
 
@@ -638,7 +639,12 @@ def correction(kind: str, key: str):
     return _detail(kind, key, editing=True, form=request.form, error=error)
 
 
-@app.route("/corrections/labels", methods=["GET", "POST"])
+@app.get("/corrections/labels")
+def sense_labels_moved():
+    return redirect(url_for("sense_labels"))
+
+
+@app.route("/browse/labels", methods=["GET", "POST"])
 def sense_labels():
     error = ""
     if request.method == "POST":

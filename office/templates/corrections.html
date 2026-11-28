@@ -8,7 +8,8 @@
     <li><span class="tag">add</span> open the word, kanji or sentence and press Edit</li>
     <li><span class="tag">remove</span> Remove, on its page or below: the next sync brings back the source's value</li>
   </ul>
-  <p class="muted">Kept in <code>content/overrides/</code>, one entry per item with its reason. A mistake repeated across many words is a rule to fix in the pipeline, not many corrections. <a href="{{ url_for('sense_labels') }}">Sense labels</a>: what each label on a sense reads as, in English, French and German.</p>
+  <p class="muted">Kept in <code>content/overrides/</code>, one entry per item with its reason.</p>
+  <p class="muted">Seeing the same mistake in many words or sentences? It is usually one rule in the pipeline to fix, rather than many corrections.</p>
 </div>
 {% for kind, spec in kinds.items() %}
 <h2>{{ spec.label }}s ({{ overrides[kind] | length }})</h2>

@@ -148,7 +148,7 @@ if (form) {
   const picker = el("div", { class: "label-popover", role: "dialog", "aria-label": "Add a label" },
     el("input", { type: "search", placeholder: "Search labels", "aria-label": "Search labels" }),
     el("ul", { role: "listbox" }),
-    el("p", { class: "muted" }, "Enter adds the first match · ", el("a", { href: "/corrections/labels", text: "Manage labels" })));
+    el("p", { class: "muted" }, "Enter adds the first match · ", el("a", { href: "/browse/labels", text: "Manage labels" })));
   picker.hidden = true;
   const search = picker.querySelector("input");
   let pickingFor = null;
