@@ -4,11 +4,15 @@ grammar by level and chapter."""
 
 import json
 import sqlite3
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
-JLPT: list[str] = ["N5", "N4", "N3", "N2", "N1"]
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+from levels import JLPT  # noqa: E402
+
 GRAMMAR_LEVELS: list[tuple[str, str]] = [
-    ("basics", "Basics"), ("N5", "N5"), ("N4", "N4"), ("N3", "N3"), ("N2", "N2"), ("N1", "N1"),
+    ("basics", "Basics"), *((level, level) for level in JLPT),
 ]
 
 

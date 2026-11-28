@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
 import fetch  # noqa: E402
+from levels import LABEL_LOCALES  # noqa: E402
 import overrides  # noqa: E402
 import proposals  # noqa: E402
 import schema  # noqa: E402
@@ -233,7 +234,6 @@ def save_kana_romaji(romaji: dict[str, str]) -> int:
 LABEL_GROUPS: list[tuple[str, str]] = [
     ("grammar", "Grammar"), ("usage", "Usage"), ("subject", "Subject"), ("dialect", "Dialect"),
 ]
-LABEL_LOCALES: tuple[str, ...] = ("en", "fr", "de")
 
 
 def sense_labels() -> dict[str, dict]:

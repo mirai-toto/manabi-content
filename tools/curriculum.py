@@ -63,6 +63,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import curriculum_log  # noqa: E402
+from levels import JLPT  # noqa: E402
 import overrides  # noqa: E402
 import proposals  # noqa: E402
 import schema  # noqa: E402
@@ -178,7 +179,6 @@ def move(db: sqlite3.Connection, jmdict_ids: list[str], level: int, group: int |
     return done
 
 
-JLPT: tuple[str, ...] = ("N5", "N4", "N3", "N2", "N1")
 
 
 def kanji_group(db: sqlite3.Connection, level: str, group: int | None) -> int:
