@@ -3,15 +3,14 @@
 {% block content %}
 <h1>Curriculum</h1>
 <div class="explain">
-  <p><strong>Suggestions</strong> come from the vocabulary sync (JMdict, KANJIDIC2 or BCCWJ on <a href="{{ url_for('sources') }}">Sources</a>). It compares the 12,000 words the rules would teach with the words the app teaches:</p>
+  <p><strong>A sync never changes the curriculum on its own.</strong> When the sources disagree with what the app teaches, it makes a suggestion here, and nothing changes until you accept it.</p>
   <ul>
-    <li><span class="tag action-add">add</span> the rules would teach it, the app does not</li>
-    <li><span class="tag action-remove">remove</span> the app teaches it, the rules would not</li>
-    <li><span class="tag action-move">move</span> the rules would put it in another level</li>
+    <li><span class="tag action-add">add</span> teach a word or kanji the app does not have</li>
+    <li><span class="tag action-remove">remove</span> stop teaching one</li>
+    <li><span class="tag action-move">move</span> put a word in another level, or a kanji in another JLPT level</li>
   </ul>
-  <p>The kanji sync does the same for JLPT levels: it compares ours with kanji-data's, and suggests <span class="tag action-move">move</span> when they differ (or add and remove when kanji-data gains or drops a kanji).</p>
-  <p>Nothing changes until you accept. A rejection is kept with its reason, so the next sync does not ask again.</p>
-  <p class="muted">Not suggestions: meanings, readings, translations and furigana are facts the sync updates on its own. Fix a wrong one in <a href="{{ url_for('corrections') }}">Corrections</a>.</p>
+  <p>Reject one with a reason and the sync stops suggesting it. Every change you make is listed under History.</p>
+  <p class="muted">Word suggestions come from JMdict and BCCWJ (the 12,000 words the rules would teach); kanji suggestions from kanji-data's JLPT levels. Meanings, readings and other facts are not suggested: the sync applies them, and <a href="{{ url_for('corrections') }}">Corrections</a> overrides a wrong one.</p>
 </div>
 <p class="muted">
   {% if p.at %}Word suggestions from the vocabulary sync {{ p.at | ago }}.{% else %}No word suggestions yet: run a vocabulary sync from <a href="{{ url_for('sources') }}">Sources</a>.{% endif %}
