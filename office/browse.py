@@ -126,6 +126,8 @@ def kanji(db: sqlite3.Connection, character: str) -> dict | None:
             "ORDER BY v.vocabulary_level, v.group_index, v.difficulty", (row["id"],)
         ).fetchall(),
         "overrides": overrides_for("kanji", character),
+        "level_groups": db.execute("SELECT max(group_index) FROM kanjis WHERE jlpt_level = ?",
+                                   (row["jlpt_level"],)).fetchone()[0] or 1,
     }
 
 

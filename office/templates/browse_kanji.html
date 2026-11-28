@@ -8,10 +8,10 @@
     {% for l, n in levels.items() %}<a href="{{ url_for('browse_kanji', level=l) }}" {% if l == level %}aria-current="page"{% endif %}>{{ l }} <span>{{ n }}</span></a>{% endfor %}
   </nav>
 </div>
-<p class="muted">{{ levels[level] }} kanji in {{ groups | length }} groups of 20, in the app's order. Hover for the readings.</p>
+<p class="muted">{{ levels[level] }} kanji in {{ groups | length }} groups, in the app's order. Hover for the readings.</p>
 {% for g in groups %}
 <section class="kgroup">
-  <h2 class="minor">Group {{ loop.index }} <span class="muted">· {{ g | length }}</span></h2>
+  <h2 class="minor">Group {{ g[0].group_index }} <span class="muted">· {{ g | length }}</span></h2>
   <div class="tiles">
     {% for k in g %}
     <a class="tile" href="{{ url_for('kanji', character=k.character) }}" title="音 {{ k.on_reading or '—' }} · 訓 {{ k.kun_reading or '—' }}">

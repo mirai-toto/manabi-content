@@ -572,11 +572,13 @@ def word_action(jmdict_id: str, action: str):
 @app.post("/kanji/<character>/move")
 def kanji_move(character: str):
     level = request.form.get("level", "")
+    group = request.form.get("group", "")
     reason = request.form.get("reason", "").strip()
-    if level not in catalog.JLPT or not reason:
+    if level not in catalog.JLPT or not reason or (group and not group.isdigit()):
         abort(400, "A move needs a level and a reason.")
-    return _start(f"Move {character} to {level}", [
-        jobs.python("tools/curriculum.py", "move-kanji", character, "--level", level, "--reason", reason),
+    where = ["--group", group] if group else []
+    return _start(f"Move {character} to {level}" + (f" group {group}" if group else ""), [
+        jobs.python("tools/curriculum.py", "move-kanji", character, "--level", level, *where, "--reason", reason),
         jobs.python("tools/diff.py"),
     ])
 
