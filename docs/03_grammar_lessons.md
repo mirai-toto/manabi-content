@@ -4,7 +4,8 @@ How a grammar lesson is written: the files under `content/grammar/`, the
 blocks a lesson is made of, and the exercises attached to it.
 `pipeline/load_authored.py` loads them into `grammar_lessons` and
 `grammar_exercises`; the app (manabi-do, `lib/data/grammar/grammar_models.dart`)
-reads them from there. A field the app does not know is ignored, a block type
+reads them from there. How a lesson should read (voice, block order, examples)
+is `04_grammar_style.md`. A field the app does not know is ignored, a block type
 it does not know renders nothing, and an exercise type it does not know is an
 error.
 
