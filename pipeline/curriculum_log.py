@@ -63,6 +63,20 @@ def latest() -> dict[tuple[str, str], dict]:
     return found
 
 
+def undoable() -> dict[tuple[str, str], dict]:
+    """The change each item's next undo takes back: its latest change, not
+    counting a change and the undo that cancelled it. Moving 丁 to group 1
+    then undoing that leaves the move before it undoable, not the undo."""
+    stacks: dict[tuple[str, str], list[dict]] = {}
+    for entry in entries():
+        stack = stacks.setdefault((kind(entry), entry["target"]), [])
+        if entry.get("undoes") is not None and stack and stack[-1]["id"] == entry["undoes"]:
+            stack.pop()
+        else:
+            stack.append(entry)
+    return {key: stack[-1] for key, stack in stacks.items() if stack}
+
+
 def faults(db: sqlite3.Connection) -> list[str]:
     """Logged changes the database does not hold: an item moved, added or
     removed since without the tool. For tools/check.py."""

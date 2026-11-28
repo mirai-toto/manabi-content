@@ -103,7 +103,7 @@
 {% endif %}
 
 <h2>History <span class="muted-count">{{ history | length }}</span></h2>
-<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>. Undo runs the opposite change, logged too; only an item's latest change can be undone.</p>
+<p class="muted">Every change to the curriculum, newest first, from <code>content/curriculum_log.jsonl</code>; g is the study group. Undo runs the opposite change, logged too. Only an item's latest change can be undone, and a change cancelled by an undo no longer counts, so the one before it becomes undoable.</p>
 {% if history %}
 <table>
   <thead><tr><th>#</th><th>Date</th><th>Change</th><th>Item</th><th>Level</th><th>Why</th><th></th></tr></thead>
@@ -114,7 +114,7 @@
       <td>{{ e.at }}</td>
       <td><span class="tag">{{ e.action }}</span>{% if e.undoes %} <span class="muted">undoes #{{ e.undoes }}</span>{% endif %}</td>
       <td class="jp">{% if e.action in ('move-kanji', 'add-kanji') %}<a href="{{ url_for('kanji', character=e.target) }}">{{ e.label }}</a>{% elif e.action in ('add', 'move') %}<a href="{{ url_for('word', jmdict_id=e.target) }}">{{ e.label }}</a>{% else %}{{ e.label }}{% endif %}</td>
-      <td>{{ e['from'] or '–' }} → {{ e['to'] or '–' }}{% if e.group_to and e.action == 'move' %} <span class="muted">group {{ e.group_from }} → {{ e.group_to }}</span>{% endif %}</td>
+      <td>{{ e['from'] or '–' }}{% if e.group_from %} g{{ e.group_from }}{% endif %} → {{ e['to'] or '–' }}{% if e.group_to %} g{{ e.group_to }}{% endif %}</td>
       <td class="desc">{{ e.reason }}</td>
       <td>{% if e.id in undoable %}<form method="post" action="{{ url_for('curriculum_undo', entry_id=e.id) }}" onsubmit="return confirm('Undo #{{ e.id }}?')"><button type="submit" class="secondary small">Undo</button></form>{% endif %}</td>
     </tr>

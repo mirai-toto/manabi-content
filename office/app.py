@@ -485,7 +485,7 @@ def curriculum() -> str:
         "curriculum.html", p=found, error=request.args.get("error", "") or search_error,
         find=find, results=results, taught=taught,
         history=curriculum_log.entries()[::-1],
-        undoable={e["id"] for e in curriculum_log.latest().values()},
+        undoable={e["id"] for e in curriculum_log.undoable().values()},
     )
 
 

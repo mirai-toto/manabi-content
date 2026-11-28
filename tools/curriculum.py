@@ -285,9 +285,10 @@ def undo(entry_id: int) -> None:
     entry = entries.get(entry_id)
     if entry is None:
         sys.exit(f"curriculum: no change #{entry_id} in {curriculum_log.LOG_PATH}")
-    last = curriculum_log.latest()[(curriculum_log.kind(entry), entry["target"])]
-    if last["id"] != entry_id:
-        sys.exit(f"curriculum: {entry['label']} changed again since (#{last['id']}); undo that one first")
+    last = curriculum_log.undoable().get((curriculum_log.kind(entry), entry["target"]))
+    if last is None or last["id"] != entry_id:
+        later = f"#{last['id']}" if last else "an undo"
+        sys.exit(f"curriculum: {entry['label']} changed since ({later}); undo that one first")
     args = opposite(entry)
     print(f"$ tools/curriculum.py {' '.join(args)}", flush=True)
     code = subprocess.run([sys.executable, __file__, *args, "--reason", f"undo #{entry_id}: {entry['reason']}",
@@ -300,7 +301,9 @@ def show_log(count: int) -> None:
     if not found:
         print(f"Nothing logged yet in {curriculum_log.LOG_PATH}.")
     for e in reversed(found[-count:]):
-        moved = f"{e['from'] or '–'} → {e['to'] or '–'}"
+        before = f"{e['from'] or '–'}" + (f" g{e['group_from']}" if e.get("group_from") else "")
+        after = f"{e['to'] or '–'}" + (f" g{e['group_to']}" if e.get("group_to") else "")
+        moved = f"{before} → {after}"
         print(f"  #{e['id']:<4} {e['at']}  {e['action']:<12} {e['label']}  {moved}  # {e['reason']}")
 
 
