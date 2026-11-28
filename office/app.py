@@ -17,6 +17,7 @@ from office.docs import table_docs
 # pipeline/ modules, on the path once office.state is imported.
 import overrides  # noqa: E402
 import proposals  # noqa: E402
+import sources as source_registry  # noqa: E402
 import upstream  # noqa: E402
 
 app = Flask(__name__)
@@ -382,15 +383,33 @@ def search() -> str:
 @app.get("/sources")
 def sources() -> str:
     check = upstream.last()
+    paused = source_registry.paused()
     families: list[dict] = []
     for family, (name, syncs) in FAMILIES.items():
         pinned = [src for src in state.sources() if src.key.split("/")[0] == family]
         families.append({
             "id": family, "name": name, "syncs": syncs, "pinned": pinned,
+            "paused": paused.get(family), "pausable": source_registry.PAUSABLE.get(family),
             "upstream": [check.results.get(src.key) for src in pinned] if check else [],
             "newer": bool(check) and any(check.results.get(src.key) and check.results[src.key].newer for src in pinned),
         })
-    return render_template("sources.html", families=families, check=check, retrieval=upstream.RETRIEVAL)
+    return render_template("sources.html", families=families, check=check, retrieval=upstream.RETRIEVAL,
+                           error=request.args.get("error", ""))
+
+
+@app.post("/sources/<family>/pause")
+def source_pause(family: str):
+    try:
+        source_registry.pause(family, request.form.get("reason", ""))
+    except ValueError as problem:
+        return redirect(url_for("sources", error=str(problem).capitalize() + "."))
+    return redirect(url_for("sources"))
+
+
+@app.post("/sources/<family>/resume")
+def source_resume(family: str):
+    source_registry.resume(family)
+    return redirect(url_for("sources"))
 
 
 @app.post("/sources/check")

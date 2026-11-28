@@ -10,15 +10,34 @@
   {% if check %}<span class="muted">Last checked {{ check.at | ago }}.</span>{% else %}<span class="muted">Not checked since the office started.</span>{% endif %}
 </div>
 
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
 {% for f in families %}
-<section class="source {{ 'has-newer' if f.newer else '' }}">
+<section class="source {{ 'has-newer' if f.newer and not f.paused else '' }} {{ 'is-paused' if f.paused }}">
   <div class="source-head">
-    <h2>{{ f.name }}{% if f.newer %} <span class="tag newer">newer available</span>{% endif %}</h2>
+    <h2>{{ f.name }}{% if f.paused %} <span class="tag warn">paused</span>{% elif f.newer %} <span class="tag newer">newer available</span>{% endif %}</h2>
     <div class="buttons">
+      {% if not f.paused %}
       <form method="post" action="{{ url_for('source_action', family=f.id, action='upgrade') }}"><button type="submit">Upgrade and sync</button></form>
+      {% endif %}
       <form method="post" action="{{ url_for('source_action', family=f.id, action='sync') }}"><button type="submit" class="secondary">Sync only</button></form>
     </div>
   </div>
+  {% if f.paused %}
+  <div class="paused-note">
+    <span><strong>Paused since {{ f.paused.since }}:</strong> {{ f.paused.reason }}. Not read or downloaded; what it gave the database is kept. {{ f.pausable }}</span>
+    <form method="post" action="{{ url_for('source_resume', family=f.id) }}"><button type="submit" class="secondary">Resume</button></form>
+  </div>
+  {% elif f.pausable %}
+  <details class="pause-switch">
+    <summary>Pause this source</summary>
+    <p class="muted">Stop reading it and keep what it gave: {{ f.pausable }} Written to <code>content/sources.json</code>; commit it with the next sync.</p>
+    <form method="post" action="{{ url_for('source_pause', family=f.id) }}" class="commit">
+      <input type="text" name="reason" placeholder="Why it is paused" required aria-label="Reason">
+      <button type="submit" class="danger">Pause</button>
+    </form>
+  </details>
+  {% endif %}
   <p class="muted">Runs {% for s in f.syncs %}<code>{{ s }}.py</code>{{ ', ' if not loop.last }}{% endfor %}, then <code>tools/diff.py</code>.</p>
   <table>
     <thead><tr><th>File</th><th>Retrieved from</th><th>Pinned</th><th>Fetched</th><th>Upstream</th></tr></thead>

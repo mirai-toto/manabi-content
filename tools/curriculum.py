@@ -287,7 +287,9 @@ def main() -> None:
             change_kanji = move_kanji if args.command == "move-kanji" else add_kanji
             done = change_kanji(db, args.characters, args.level)
             return Report("Curriculum:\n" + "\n".join(f"  {line}" for line in done))
-        candidates: list[dict] = vocabulary_rules.read_candidates(vocabulary_rules.kanji_grades(db))
+        candidates: list[dict] = vocabulary_rules.read_candidates(
+            vocabulary_rules.kanji_grades(db), dict(db.execute("SELECT jmdict_id, word FROM vocabulary_entries"))
+        )
         by_id: dict[str, dict] = {c["jmdictId"]: c for c in candidates}
         if args.command == "add":
             done = add(db, by_id, args.jmdict_ids, args.level)
