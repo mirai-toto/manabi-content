@@ -61,6 +61,12 @@ with its abbreviation and name in en, fr and de, before using it.
   bad header at commit time. Before pushing, check the branch:
   `git log --format=%s origin/main..HEAD | awk 'length > 100'` prints nothing
   when every header fits.
+- Workflows pin every action to a full commit SHA, with its version as a comment
+  (`uses: actions/checkout@<sha> # v4.4.0`), for security: a tag like `@v4` can
+  be moved by whoever controls the action's repo, so a hijacked action would run
+  in our jobs, secrets included (as with `tj-actions/changed-files` in 2025). A
+  SHA cannot be moved. To update, resolve the new tag to its commit and replace
+  both the SHA and the comment.
 - `db/` is committed: a content change is a commit of `db/` with the files
   that caused it (`content/`, `sources.lock`).
 - The schema belongs to manabi-do (`schema/content.drift` is a copy, taken with
