@@ -5,6 +5,12 @@ Builds and ships the content database of the Manabi Do app
 grammar. The app pins a release of it. Read `README.md` first, then
 `docs/philosophy.md` (facts versus curriculum) and `docs/data_model.md`.
 
+The backlog is GitHub issues (`gh issue list`), labelled `data-fault`, `office`
+and `idea`. Every issue goes on the
+[Manabi board](https://github.com/users/mirai-toto/projects/2): after creating
+one, run `gh project item-add 2 --owner mirai-toto --url <issue url>` and set
+its Status (Backlog unless it is up next).
+
 ## Changing content
 
 Never edit `db/` directly, by SQL or otherwise: the next sync would undo it,
