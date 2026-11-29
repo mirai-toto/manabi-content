@@ -287,8 +287,8 @@ force push, changes through pull requests only, the CI jobs below must pass,
 and no one can bypass it.
 Release tags are not branches, so the release workflow is unaffected.
 
-GitHub only enforces rulesets on a private repository with a paid plan, so it
-is not applied yet. Apply it once the repository is public:
+It is applied on GitHub. To apply it again, for example after editing the
+file, delete the old one in the repository settings, then:
 
 ```bash
 gh api -X POST repos/mirai-toto/manabi-content/rulesets \
@@ -341,5 +341,4 @@ GitHub shows a secret's name only, so what each one is for is written here.
 | --- | --- | --- |
 | `RELEASE_PAT` | repository | Publishes the content database releases. Token `manabi-content-release-pat`. |
 
-The app reads these releases with its own token, `CONTENT_PAT` in manabi-do
-(its `.github/RELEASE_WORKFLOW.md`).
+The repository is public, so the app downloads these releases without a token.
