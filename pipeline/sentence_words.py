@@ -80,6 +80,16 @@ class Lexicon:
         exact = [f.word for f in found if f.word.word == form]
         return (exact or [f.word for f in found] or [None])[0]
 
+    def match_index(self, form: str, reading: str | None = None) -> Taught | None:
+        """Resolve an index token only when its spelling and reading identify one taught word."""
+        found: list[Form] = self.by_form.get(form, [])
+        if KANA.fullmatch(form):
+            found = [f for f in found if f.kana_ok or f.word.word == form]
+        if reading is not None:
+            found = [f for f in found if reading in f.kana]
+        matches: dict[int, Taught] = {f.word.vocabulary_id: f.word for f in found}
+        return next(iter(matches.values())) if len(matches) == 1 else None
+
 
 def read_lexicon(db: sqlite3.Connection, hidden: frozenset[str] = HIDDEN_POS) -> Lexicon:
     """The taught words, leaving out those whose part of speech is in `hidden`."""
@@ -148,10 +158,31 @@ def from_index(tokens: list[Token], lexicon: Lexicon) -> list[tuple[Taught, str]
     found: list[tuple[Taught, str]] = []
     for head, reading, hint, form in tokens:
         # A JMdict id names the entry; one we do not teach, or a particle, is skipped.
-        word = lexicon.by_jmdict.get(hint) if hint else lexicon.match(head, reading)
+        word: Taught | None
+        if hint:
+            word = lexicon.by_jmdict.get(hint)
+        else:
+            word = lexicon.match_index(head, reading)
+            if word is None and form != head:
+                word = lexicon.match_index(form, reading)
         if word:
             found.append((word, form))
     return found
+
+
+def index_mismatches(tokens: list[Token], lexicon: Lexicon) -> set[int]:
+    """Words the permissive lookup assigns when the written form resolves elsewhere."""
+    mismatches: set[int] = set()
+    for head, reading, hint, form in tokens:
+        if hint:
+            continue
+        permissive: Taught | None = lexicon.match(head, reading)
+        strict: Taught | None = lexicon.match_index(head, reading)
+        if strict is None and form != head:
+            strict = lexicon.match_index(form, reading)
+        if permissive and strict and permissive != strict:
+            mismatches.add(permissive.vocabulary_id)
+    return mismatches
 
 
 def index_lines(texts: dict[int, str]) -> dict[int, list[Token]]:

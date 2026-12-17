@@ -13,13 +13,14 @@ Follows the ownership rules in docs/philosophy.md:
   never swapped for a better one, so a learner keeps seeing the same examples.
   The one exception is a pick that is not about the word at all (`wrong_word`):
   引き picked for 風邪を引きやすい, where 引き is the verb 引く, or 二十 for
-  a sentence about 二十五. It is dropped and the slot refilled.
+  a sentence about 二十五, or an ambiguous index form such as 段々 assigned to
+  ギザギザ. It is dropped and the slot refilled.
 - **The index first, then the spelling**: sentences where jpn_indices tags
   the word are tried first, then the spelling match (`tatoeba.Corpus.matches`).
   The index cuts words differently from us (自分自身 is one word there,
-  満員電車 two), so not being tagged is no reason to refuse a sentence. Being
-  tagged as another word is: the spelling match refuses a sentence where the
-  index writes a noun as a verb's stem (`wrong_word`).
+  満員電車 two), so not being tagged is no reason to refuse a sentence. But an
+  indexed form that resolves to a different word makes a spelling match unsafe
+  (`wrong_word`).
 - **Empty slots are filled**: a word with fewer than three sentences gets the
   best new matches, which is how a word added with tools/curriculum.py gets
   its examples. Filling a slot changes nothing a learner has already seen.
@@ -95,6 +96,9 @@ def sync(db: sqlite3.Connection) -> Report:
         tatoeba_id: {word.vocabulary_id for word, _ in sentence_words.from_index(line, lexicon)}
         for tatoeba_id, line in lines.items()
     }
+    index_mismatches: dict[int, set[int]] = {
+        tatoeba_id: sentence_words.index_mismatches(line, lexicon) for tatoeba_id, line in lines.items()
+    }
     from_index: dict[int, list[int]] = defaultdict(list)
     for tatoeba_id in sorted(found_in, key=corpus.position.__getitem__):
         for vocabulary_id in found_in[tatoeba_id]:
@@ -104,6 +108,8 @@ def sync(db: sqlite3.Connection) -> Report:
         """Why a sentence is not about a word, or None if it may be."""
         if tatoeba.only_inside_numbers(word, corpus.texts[tatoeba_id]):
             return "only inside a longer number"
+        if vocabulary_id in index_mismatches.get(tatoeba_id, set()):
+            return "ambiguous index match"
         line = lines.get(tatoeba_id)
         if (
             line
