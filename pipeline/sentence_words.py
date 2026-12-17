@@ -81,13 +81,14 @@ class Lexicon:
         return (exact or [f.word for f in found] or [None])[0]
 
 
-def read_lexicon(db: sqlite3.Connection) -> Lexicon:
+def read_lexicon(db: sqlite3.Connection, hidden: frozenset[str] = HIDDEN_POS) -> Lexicon:
+    """The taught words, leaving out those whose part of speech is in `hidden`."""
     taught: dict[str, Taught] = {
         jmdict_id: Taught(vocabulary_id, word)
         for vocabulary_id, jmdict_id, word, pos in db.execute(
             "SELECT id, jmdict_id, word, part_of_speech FROM vocabulary_entries ORDER BY difficulty"
         )
-        if pos not in HIDDEN_POS
+        if pos not in hidden
     }
     with open(fetch.ensure("jmdict/json"), encoding="utf-8") as f:
         jmdict: dict = json.load(f)
@@ -151,6 +152,45 @@ def from_index(tokens: list[Token], lexicon: Lexicon) -> list[tuple[Taught, str]
         if word:
             found.append((word, form))
     return found
+
+
+def index_lines(texts: dict[int, str]) -> dict[int, list[Token]]:
+    """The jpn_indices line of every sentence it covers, by Tatoeba id: the
+    line that fits the sentence's text."""
+    indices: dict[int, list[list[Token]]] = read_indices()
+    lines: dict[int, list[Token]] = {}
+    for tatoeba_id, text in texts.items():
+        line = fitting(text, indices.get(tatoeba_id, []))
+        if line is not None:
+            lines[tatoeba_id] = line
+    return lines
+
+
+VERB_ENDINGS: frozenset[str] = frozenset("うくぐすつぬぶむる")
+
+
+def verb_stem(word: str, tokens: list[Token]) -> bool:
+    """Whether the index writes `word` as part of a verb's inflection: 引き in
+    引きやすい is the verb 引く, 思い in 思います is 思う. For a noun spelled like
+    a verb's stem, such a sentence holds the verb, not the noun.
+
+    The headword must be a verb (it ends in an u-row kana) whose stem (引, 思)
+    `word` extends and the written form starts with. A compound holding the
+    word (気を失う), a headword spelled in other characters (お負けに written
+    おまけに) and a noun made from an adjective (強さ, tagged 強い) are no
+    conflict. The caller asks only when the index did not find the word itself.
+    """
+    for head, _, _, form in tokens:
+        stem: str = head[:-1]
+        if (
+            head[-1] in VERB_ENDINGS
+            and stem
+            and len(word) > len(stem)
+            and word.startswith(stem)
+            and form.startswith(word)
+        ):
+            return True
+    return False
 
 
 def from_tokeniser(text: str, lexicon: Lexicon) -> list[tuple[Taught, str]]:

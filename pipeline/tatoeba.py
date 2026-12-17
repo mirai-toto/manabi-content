@@ -16,6 +16,7 @@ import fetch
 MAX_SENTENCES_PER_WORD = 3
 MAX_SENTENCE_LEN = 40
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
+NUMERALS: Final[frozenset[str]] = frozenset("〇一二三四五六七八九十百千万億０１２３４５６７８９0123456789")
 
 _tokenizer = Tokenizer()
 
@@ -162,6 +163,28 @@ def _token_reading(token) -> str:
     return "".join(_katakana_to_hiragana(c) for c in reading)
 
 
+def _inside_number(word: str, text: str, at: int) -> bool:
+    """Whether `word`, found at `at`, is part of a longer number: 二十 in
+    二十五, 十 in 二十."""
+    before: str = text[at - 1] if at > 0 else ""
+    after: str = text[at + len(word)] if at + len(word) < len(text) else ""
+    return (word[0] in NUMERALS and before in NUMERALS) or (word[-1] in NUMERALS and after in NUMERALS)
+
+
+def only_inside_numbers(word: str, text: str) -> bool:
+    """Whether every `word` in `text` is part of a longer number, so the
+    sentence is not about it: 二十 in 二十五歳. Words of two characters or more
+    only: 万 in 一万円 is still about 万."""
+    at: int = text.find(word)
+    if at < 0 or len(word) < 2:
+        return False
+    while at >= 0:
+        if not _inside_number(word, text, at):
+            return False
+        at = text.find(word, at + 1)
+    return True
+
+
 def _substring_matches(
     word: str, ranked: list[tuple[int, str]]
 ) -> list[tuple[int, str]]:
@@ -171,11 +194,12 @@ def _substring_matches(
     counters — 二十 is 二 plus 十, 一人 is 一 plus 人 — so without this they
     would have no example at all. A substring is sound from two characters up;
     it is the single character that matches a fragment of a larger word, which
-    is why the caller does not come here for one.
+    is why the caller does not come here for one. A number word found inside a
+    longer number does not count: 二十五 is not about 二十.
     """
     found: list[tuple[int, str]] = []
     for sid, text in ranked:
-        if word in text:
+        if word in text and not only_inside_numbers(word, text):
             found.append((sid, text))
             if len(found) >= MAX_SENTENCES_PER_WORD:
                 break
