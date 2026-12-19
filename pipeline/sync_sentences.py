@@ -11,6 +11,16 @@ Follows the ownership rules in docs/philosophy.md:
   text, one translation per language and the furigana.
 - **The picks are ours**: a sentence chosen for a word stays chosen, and is
   never swapped for a better one, so a learner keeps seeing the same examples.
+  The one exception is a pick that is not about the word at all (`wrong_word`):
+  引き picked for 風邪を引きやすい, where 引き is the verb 引く, or 二十 for
+  a sentence about 二十五, or an ambiguous index form such as 段々 assigned to
+  ギザギザ. It is dropped and the slot refilled.
+- **The index first, then the spelling**: sentences where jpn_indices tags
+  the word are tried first, then the spelling match (`tatoeba.Corpus.matches`).
+  The index cuts words differently from us (自分自身 is one word there,
+  満員電車 two), so not being tagged is no reason to refuse a sentence. But an
+  indexed form that resolves to a different word makes a spelling match unsafe
+  (`wrong_word`).
 - **Empty slots are filled**: a word with fewer than three sentences gets the
   best new matches, which is how a word added with tools/curriculum.py gets
   its examples. Filling a slot changes nothing a learner has already seen.
@@ -26,6 +36,7 @@ translations are the ones stored.
 """
 
 import sqlite3
+from collections import defaultdict
 
 import overrides
 import sentence_words
@@ -64,17 +75,50 @@ def delete(db: sqlite3.Connection, sentence_id: int) -> None:
 
 def sync(db: sqlite3.Connection) -> Report:
     corpus: tatoeba.Corpus = tatoeba.load()
-    words: dict[int, tuple[str, str]] = {
-        vocabulary_id: (word, reading)
-        for vocabulary_id, word, reading in db.execute(
-            "SELECT id, word, reading FROM vocabulary_entries ORDER BY difficulty"
-        )
-    }
+    words: dict[int, tuple[str, str]] = {}
+    nouns: set[int] = set()
+    for vocabulary_id, word, reading, pos in db.execute(
+        "SELECT id, word, reading, part_of_speech FROM vocabulary_entries ORDER BY difficulty"
+    ):
+        words[vocabulary_id] = (word, reading)
+        if pos == "noun":
+            nouns.add(vocabulary_id)
     stored: dict[int, dict[str, str]] = {}
     for sentence_id, locale, translation in db.execute(
         "SELECT sentence_id, locale, translation FROM sentence_translations"
     ):
         stored.setdefault(sentence_id, {})[locale] = translation
+
+    # Every word, grammar words included: they get example sentences too.
+    lexicon: sentence_words.Lexicon = sentence_words.read_lexicon(db, hidden=frozenset())
+    lines: dict[int, list[sentence_words.Token]] = sentence_words.index_lines(corpus.texts)
+    found_in: dict[int, set[int]] = {
+        tatoeba_id: {word.vocabulary_id for word, _ in sentence_words.from_index(line, lexicon)}
+        for tatoeba_id, line in lines.items()
+    }
+    index_mismatches: dict[int, set[int]] = {
+        tatoeba_id: sentence_words.index_mismatches(line, lexicon) for tatoeba_id, line in lines.items()
+    }
+    from_index: dict[int, list[int]] = defaultdict(list)
+    for tatoeba_id in sorted(found_in, key=corpus.position.__getitem__):
+        for vocabulary_id in found_in[tatoeba_id]:
+            from_index[vocabulary_id].append(tatoeba_id)
+
+    def wrong_word(vocabulary_id: int, word: str, tatoeba_id: int) -> str | None:
+        """Why a sentence is not about a word, or None if it may be."""
+        if tatoeba.only_inside_numbers(word, corpus.texts[tatoeba_id]):
+            return "only inside a longer number"
+        if vocabulary_id in index_mismatches.get(tatoeba_id, set()):
+            return "ambiguous index match"
+        line = lines.get(tatoeba_id)
+        if (
+            line
+            and vocabulary_id in nouns
+            and vocabulary_id not in found_in[tatoeba_id]
+            and sentence_words.verb_stem(word, line)
+        ):
+            return "a verb's stem, per jpn_indices"
+        return None
 
     picked: dict[int, set[int]] = {vocabulary_id: set() for vocabulary_id in words}
     warnings: list[str] = []
@@ -83,9 +127,16 @@ def sync(db: sqlite3.Connection) -> Report:
     for sentence_id, vocabulary_id, japanese, tatoeba_id in rows:
         word = words[vocabulary_id][0]
         found = resolve(corpus, tatoeba_id, japanese, stored.get(sentence_id, {}))
-        if found is None or found in picked[vocabulary_id]:
+        reason: str | None
+        if found is None:
+            reason = "gone from Tatoeba"
+        elif found in picked[vocabulary_id]:
+            reason = "duplicate"
+        else:
+            reason = wrong_word(vocabulary_id, word, found)
+        if reason:
             delete(db, sentence_id)
-            warnings.append(f"{word}: {japanese} dropped ({'gone from Tatoeba' if found is None else 'duplicate'})")
+            warnings.append(f"{word}: {japanese} dropped ({reason})")
             continue
         write(db, corpus, sentence_id, found, word)
         picked[vocabulary_id].add(found)
@@ -94,10 +145,10 @@ def sync(db: sqlite3.Connection) -> Report:
     added = 0
     for vocabulary_id, (word, reading) in words.items():
         have: set[int] = picked[vocabulary_id]
-        for tatoeba_id in corpus.matches(word, reading):
+        for tatoeba_id in from_index[vocabulary_id] + corpus.matches(word, reading):
             if len(have) >= tatoeba.MAX_SENTENCES_PER_WORD:
                 break
-            if tatoeba_id in have:
+            if tatoeba_id in have or wrong_word(vocabulary_id, word, tatoeba_id):
                 continue
             new_id = db.execute(
                 "INSERT INTO sentences (japanese, target_word, vocabulary_id) VALUES ('', '', ?)",

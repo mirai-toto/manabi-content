@@ -1,13 +1,6 @@
 {
   "rejected": [
     {
-      "key": "add:2026830",
-      "action": "add",
-      "jmdict_id": "2026830",
-      "word": "引き",
-      "reason": "Its sentences match the verb 引く, not the noun; see the backlog"
-    },
-    {
       "key": "add:2130460",
       "action": "add",
       "jmdict_id": "2130460",
