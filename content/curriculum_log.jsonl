@@ -1,1 +1,2 @@
 {"id": 1, "at": "2026-12-17", "action": "add", "target": "2026830", "label": "引き", "from": null, "to": 4, "group_to": 117, "reason": "accepted proposal: level 4", "proposal": "add:2026830"}
+{"id": 2, "at": "2026-12-19", "action": "add", "target": "2842174", "label": "コート", "from": null, "to": 5, "group_to": 151, "reason": "Teach the sports-court meaning alongside the clothing entry; the two have separate JMdict IDs (issue #17)."}

@@ -69,6 +69,7 @@ class Lexicon:
     by_form: dict[str, list[Form]]
     by_jmdict: dict[str, Taught]
     index_forms: dict[str, list[tuple[str, frozenset[str]]]]
+    shared_homographs: set[int]
 
     def match(self, form: str, reading: str | None = None) -> Taught | None:
         """The taught word written `form`. A kana form reaches only words
@@ -79,7 +80,12 @@ class Lexicon:
         if reading:
             found = [f for f in found if reading in f.kana] or found
         exact = [f.word for f in found if f.word.word == form]
-        return (exact or [f.word for f in found] or [None])[0]
+        if not found:
+            return None
+        word: Taught = exact[0] if exact else found[0].word
+        if word.vocabulary_id in self.shared_homographs:
+            return None
+        return word
 
     def match_index(self, head: str, reading: str | None, hint: str | None) -> Taught | None:
         """Resolve the dictionary entry before asking whether we teach it."""
@@ -101,13 +107,16 @@ class Lexicon:
 
 def read_lexicon(db: sqlite3.Connection, hidden: frozenset[str] = HIDDEN_POS) -> Lexicon:
     """The taught words, leaving out those whose part of speech is in `hidden`."""
-    taught: dict[str, Taught] = {
-        jmdict_id: Taught(vocabulary_id, word)
-        for vocabulary_id, jmdict_id, word, pos in db.execute(
-            "SELECT id, jmdict_id, word, part_of_speech FROM vocabulary_entries ORDER BY difficulty"
-        )
-        if pos not in hidden
-    }
+    taught: dict[str, Taught] = {}
+    shared_homographs: set[int] = set()
+    for vocabulary_id, jmdict_id, word, pos, form_count in db.execute(
+        "SELECT id, jmdict_id, word, part_of_speech, COUNT(*) OVER (PARTITION BY word, reading) "
+        "FROM vocabulary_entries ORDER BY difficulty, id"
+    ):
+        if pos not in hidden:
+            taught[jmdict_id] = Taught(vocabulary_id, word)
+        if form_count > 1:
+            shared_homographs.add(vocabulary_id)
     with open(fetch.ensure("jmdict/json"), encoding="utf-8") as f:
         jmdict: dict = json.load(f)
     by_form: dict[str, list[Form]] = defaultdict(list)
@@ -136,7 +145,7 @@ def read_lexicon(db: sqlite3.Connection, hidden: frozenset[str] = HIDDEN_POS) ->
                     if "*" in kana["appliesToKanji"] or spelling in kana["appliesToKanji"]
                 )
                 index_forms[spelling].append((entry["id"], readings))
-    return Lexicon(dict(by_form), taught, dict(index_forms))
+    return Lexicon(dict(by_form), taught, dict(index_forms), shared_homographs)
 
 
 Token = tuple[str, str | None, str | None, str]

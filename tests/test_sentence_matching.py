@@ -28,8 +28,8 @@ class SentenceMatchingTest(unittest.TestCase):
         ]})
         db: sqlite3.Connection = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
-        db.execute("CREATE TABLE vocabulary_entries (id, jmdict_id, word, part_of_speech, difficulty)")
-        db.execute("INSERT INTO vocabulary_entries VALUES (1, '1003560', 'ギザギザ', 'noun', 0)")
+        db.execute("CREATE TABLE vocabulary_entries (id, jmdict_id, word, reading, part_of_speech, difficulty)")
+        db.execute("INSERT INTO vocabulary_entries VALUES (1, '1003560', 'ギザギザ', 'ギザギザ', 'noun', 0)")
         with patch.object(sentence_words.fetch, "ensure", return_value="jmdict.json"):
             with patch.object(sentence_words, "open", mock_open(read_data=jmdict), create=True):
                 lexicon: sentence_words.Lexicon = sentence_words.read_lexicon(db)

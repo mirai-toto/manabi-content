@@ -111,6 +111,8 @@ def sync(db: sqlite3.Connection) -> Report:
             return "only inside a longer number"
         if vocabulary_id in found_in.get(tatoeba_id, set()):
             return None
+        if vocabulary_id in lexicon.shared_homographs:
+            return "shared spelling without a matching index entry"
         if vocabulary_id in index_mismatches.get(tatoeba_id, set()):
             return "index reading or entry does not match"
         line = lines.get(tatoeba_id)
