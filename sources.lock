@@ -12,10 +12,10 @@
     "fetched": "2026-11-27"
   },
   "jmdict/raw_xml": {
-    "version": "2026-11-27",
+    "version": "2026-12-19",
     "url": "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz",
-    "sha256": "3e798b3387e5667f240732dda5b6f0541b77fa700da90f235d680ffbd709de43",
-    "fetched": "2026-11-27"
+    "sha256": "a8cd5742f373d89a55b81a8e2bc521efce79f8f7ba1f1e409adb68e7d7f066c9",
+    "fetched": "2026-12-19"
   },
   "kanji_data/json": {
     "version": "00fd7079c3890f430759536f91aa5e854ec0ca4f",

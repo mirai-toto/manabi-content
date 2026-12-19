@@ -83,9 +83,10 @@ set.
 | `vocabulary_level` | computed | 1–5 by position in frequency order: first 750, then to 2,000, 4,000, 7,500, rest. Words with no measured rank all go to 5. |
 | `group_index` | computed | Group of at most 30 inside the level, 1-based. Study order. A removed word leaves its group short; nothing reshuffles. |
 
-Words with digits (`３０`, `１月`) are excluded. Of two kana homographs
-(コート "coat"/"court"), the lowest JMdict id keeps the form and the other is
-dropped (37 words).
+Words with digits (`３０`, `１月`) are excluded. Kana homographs such as
+コート ("coat" and "court") can both be taught under separate JMdict IDs.
+Only one entry per spelling and reading gets the corpus count, so coverage
+does not double-count the shared form.
 
 ### `vocabulary_senses`
 
@@ -146,6 +147,9 @@ its `(word, reading)`, else its spelling (which catches inflections). Words of
 2+ characters the tokeniser never emits whole (二十) fall back to a substring
 search. Used only to fill empty slots. Candidates are ranked by number of translated languages, then by
 length.
+
+When taught words share a spelling and reading, an example must have an
+index annotation that identifies the intended entry.
 
 Only the target word is linked here; every taught word a sentence contains is
 in `sentence_words`.

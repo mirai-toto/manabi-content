@@ -33,8 +33,6 @@ RULES: list[tuple[str, str]] = [
     ("every word has an English sense",
      "SELECT id, word FROM vocabulary_entries v WHERE NOT EXISTS "
      "(SELECT 1 FROM vocabulary_senses s WHERE s.vocabulary_id = v.id AND s.locale = 'en')"),
-    ("no two words share a (word, reading)",
-     "SELECT word, reading, count(*) FROM vocabulary_entries GROUP BY 1, 2 HAVING count(*) > 1"),
     ("every word has a JMdict id",
      "SELECT id, word FROM vocabulary_entries WHERE jmdict_id IS NULL OR jmdict_id = ''"),
     ("no two words share a JMdict id",

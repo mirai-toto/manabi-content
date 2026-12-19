@@ -170,27 +170,21 @@ corpus share is published at, so no per-word count can be read back from it."""
 
 def _separate_homographs(
     candidates: list[dict], corpus: frequency.Corpus | None, spellings: dict[str, str]
-) -> tuple[int, int]:
-    """Write colliding entries in kanji, and drop the ones kanji cannot part.
+) -> int:
+    """Write colliding entries in kanji when they have a distinct spelling.
 
     Two different words can want the same written form. 居る "to be" and 要る
-    "to need" are both tagged `uk`, so both ask to be written いる. The roster
-    holds one row per written form, and the rule used to be that whichever
-    JMdict id came first kept it — which handed いる to 要る and left the app
-    with no word for "to be" at all.
+    "to need" are both tagged `uk`, so both ask to be written いる.
 
     A word that collides is written in its kanji instead, which is what a
-    dictionary does. Of 54 collisions, 24 separate this way. The rest are kana
-    on both sides — コート is both "coat" and "court" — and Japanese really
-    does write those the same, so one of each pair still has to go. The lowest
-    JMdict id keeps the form there, not because it deserves it but because a
-    rebuild has to land in the same place twice.
+    dictionary does. Entries with no distinct spelling, like both meanings
+    of コート, keep their original spelling and remain distinct by JMdict ID.
 
     Without BCCWJ (paused), the word that has the plain spelling in the
     database keeps it, so a pause changes no spelling: `spellings` is each
     taught word's spelling by JMdict id.
 
-    Returns (entries rewritten in kanji, entries dropped).
+    Returns the number of entries rewritten in kanji.
     """
     by_form: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for entry in candidates:
@@ -214,21 +208,7 @@ def _separate_homographs(
                 entry["word"] = kanji
                 separated += 1
 
-    taken: set[tuple[str, str]] = set()
-    doomed: set[int] = set()
-    for entry in sorted(candidates, key=lambda e: int(e["jmdictId"])):
-        key = (entry["word"], entry["reading"])
-        if key in taken:
-            doomed.add(id(entry))
-            continue
-        taken.add(key)
-
-    if doomed:
-        # Filtered in place, in the original order: the corpus join reads this
-        # list positionally and a reshuffle here would be invisible until the
-        # ranks came out wrong.
-        candidates[:] = [e for e in candidates if id(e) not in doomed]
-    return separated, len(doomed)
+    return separated
 
 
 
@@ -345,12 +325,9 @@ def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | No
         print(f"    skipped {len(skipped_no_meaning)} with no usable meaning{_sample(skipped_no_meaning)}")
         print(f"    skipped {len(skipped_no_form)} with no usable written form{_sample(skipped_no_form)}")
 
-    separated, collided = _separate_homographs(candidates, corpus, spellings or {})
-    if separated or collided:
-        print(
-            f"    {separated} written in kanji to tell them apart, "
-            f"{collided} dropped as indistinguishable"
-        )
+    separated: int = _separate_homographs(candidates, corpus, spellings or {})
+    if separated:
+        print(f"    {separated} written in kanji to tell them apart")
 
     for entry in candidates:
         surface, reading = entry["word"], entry["reading"]
@@ -372,9 +349,17 @@ def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | No
     # Pass two: the corpus join, then the score it feeds.
     counts: dict[tuple[str, str], int] = {}
     ranks: dict[tuple[str, str], int] = {}
+    corpus_entries: dict[tuple[str, str], dict] = {}
     if corpus is not None:
         print("  Matching against the corpus…", end="", flush=True)
-        counts = corpus.match([(c["word"], c["reading"], c["pos"]) for c in candidates])
+        # A form's count cannot be attributed to both homographs. Keep it on
+        # the same entry as before, when only the lowest JMdict ID survived.
+        for entry in candidates:
+            form: tuple[str, str] = (entry["word"], entry["reading"])
+            owner: dict = corpus_entries.setdefault(form, entry)
+            if int(entry["jmdictId"]) < int(owner["jmdictId"]):
+                corpus_entries[form] = entry
+        counts = corpus.match([(word, reading, c["pos"]) for (word, reading), c in corpus_entries.items()])
         ranks = frequency.ranks_from(counts)
         print(
             f" {len(counts):,} of {len(candidates):,} matched, "
@@ -382,9 +367,12 @@ def read_candidates(kanji: dict[int, int | None], spellings: dict[str, str] | No
         )
 
     for entry in candidates:
-        key = (entry["word"], entry["reading"])
-        entry["freqRank"] = ranks.get(key)
-        entry["corpusShare"] = counts.get(key, 0) / corpus.total if corpus is not None else None
+        key: tuple[str, str] = (entry["word"], entry["reading"])
+        owns_count: bool = corpus_entries.get(key) is entry
+        entry["freqRank"] = ranks.get(key) if owns_count else None
+        entry["corpusShare"] = None
+        if corpus is not None:
+            entry["corpusShare"] = counts.get(key, 0) / corpus.total if owns_count else 0.0
         entry["difficulty"] = difficulty.score(
             entry["freqBand"],
             entry["_grades"],
@@ -437,8 +425,7 @@ def rule_levels(candidates: list[dict]) -> dict[str, int]:
     roster: list[dict] = sorted(candidates, key=study_order)[:ROSTER_LIMIT]
     ranked: list[dict] = [c for c in roster if has_position(c)]
     unranked: list[dict] = [c for c in roster if not has_position(c)]
-    by_form: dict[tuple[str, str], int] = difficulty.assign_levels(
-        [(c["word"], c["reading"]) for c in ranked],
-        [(c["word"], c["reading"]) for c in unranked],
+    return difficulty.assign_levels(
+        [c["jmdictId"] for c in ranked],
+        [c["jmdictId"] for c in unranked],
     )
-    return {c["jmdictId"]: by_form[(c["word"], c["reading"])] for c in roster}
