@@ -68,6 +68,7 @@ class Lexicon:
     """The taught words reachable by any JMdict spelling or reading."""
     by_form: dict[str, list[Form]]
     by_jmdict: dict[str, Taught]
+    index_forms: dict[str, list[tuple[str, frozenset[str]]]]
 
     def match(self, form: str, reading: str | None = None) -> Taught | None:
         """The taught word written `form`. A kana form reaches only words
@@ -80,15 +81,22 @@ class Lexicon:
         exact = [f.word for f in found if f.word.word == form]
         return (exact or [f.word for f in found] or [None])[0]
 
-    def match_index(self, form: str, reading: str | None = None) -> Taught | None:
-        """Resolve an index token only when its spelling and reading identify one taught word."""
-        found: list[Form] = self.by_form.get(form, [])
-        if KANA.fullmatch(form):
-            found = [f for f in found if f.kana_ok or f.word.word == form]
-        if reading is not None:
-            found = [f for f in found if reading in f.kana]
-        matches: dict[int, Taught] = {f.word.vocabulary_id: f.word for f in found}
-        return next(iter(matches.values())) if len(matches) == 1 else None
+    def match_index(self, head: str, reading: str | None, hint: str | None) -> Taught | None:
+        """Resolve the dictionary entry before asking whether we teach it."""
+        if hint:
+            return self.by_jmdict.get(hint)
+        candidates: set[str] = {
+            entry_id for entry_id, readings in self.index_forms.get(head, [])
+            if reading is None or reading in readings
+        }
+        if len(candidates) != 1:
+            return None
+        word: Taught | None = self.by_jmdict.get(candidates.pop())
+        if word and KANA.fullmatch(head) and not any(
+            detail.word == word and detail.kana_ok for detail in self.by_form.get(head, [])
+        ):
+            return None
+        return word
 
 
 def read_lexicon(db: sqlite3.Connection, hidden: frozenset[str] = HIDDEN_POS) -> Lexicon:
@@ -112,7 +120,23 @@ def read_lexicon(db: sqlite3.Connection, hidden: frozenset[str] = HIDDEN_POS) ->
         details = Form(word, kana, usually_kana or bool(KANA.fullmatch(word.word)))
         for form in {k["text"] for k in entry.get("kanji", [])} | kana | {word.word}:
             by_form[form].append(details)
-    return Lexicon(dict(by_form), taught)
+    # Keep untaught entries that share a form with a taught entry: an omitted
+    # homograph must still count when deciding whether a form is ambiguous.
+    index_forms: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
+    for entry in jmdict.get("words", []):
+        for kana in entry.get("kana", []):
+            spelling: str = kana["text"]
+            if spelling in by_form:
+                index_forms[spelling].append((entry["id"], frozenset({spelling})))
+        for kanji in entry.get("kanji", []):
+            spelling = kanji["text"]
+            if spelling in by_form:
+                readings: frozenset[str] = frozenset(
+                    kana["text"] for kana in entry.get("kana", [])
+                    if "*" in kana["appliesToKanji"] or spelling in kana["appliesToKanji"]
+                )
+                index_forms[spelling].append((entry["id"], readings))
+    return Lexicon(dict(by_form), taught, dict(index_forms))
 
 
 Token = tuple[str, str | None, str | None, str]
@@ -157,31 +181,22 @@ def fitting(text: str, lines: list[list[Token]]) -> list[Token] | None:
 def from_index(tokens: list[Token], lexicon: Lexicon) -> list[tuple[Taught, str]]:
     found: list[tuple[Taught, str]] = []
     for head, reading, hint, form in tokens:
-        # A JMdict id names the entry; one we do not teach, or a particle, is skipped.
-        word: Taught | None
-        if hint:
-            word = lexicon.by_jmdict.get(hint)
-        else:
-            word = lexicon.match_index(head, reading)
-            if word is None and form != head:
-                word = lexicon.match_index(form, reading)
+        word: Taught | None = lexicon.match_index(head, reading, hint)
         if word:
             found.append((word, form))
     return found
 
 
 def index_mismatches(tokens: list[Token], lexicon: Lexicon) -> set[int]:
-    """Words the permissive lookup assigns when the written form resolves elsewhere."""
+    """Taught words contradicted by an index token's reading or entry ID."""
     mismatches: set[int] = set()
-    for head, reading, hint, form in tokens:
-        if hint:
+    for head, reading, hint, _ in tokens:
+        if not (reading or hint):
             continue
-        permissive: Taught | None = lexicon.match(head, reading)
-        strict: Taught | None = lexicon.match_index(head, reading)
-        if strict is None and form != head:
-            strict = lexicon.match_index(form, reading)
-        if permissive and strict and permissive != strict:
-            mismatches.add(permissive.vocabulary_id)
+        confirmed: Taught | None = lexicon.match_index(head, reading, hint)
+        for detail in lexicon.by_form.get(head, []):
+            if detail.word != confirmed:
+                mismatches.add(detail.word.vocabulary_id)
     return mismatches
 
 
@@ -222,6 +237,15 @@ def verb_stem(word: str, tokens: list[Token]) -> bool:
         ):
             return True
     return False
+
+
+def only_inside_index_tokens(word: str, text: str, tokens: list[Token]) -> bool:
+    """Whether every occurrence is inside a longer indexed word."""
+    occurrences: int = text.count(word)
+    if not occurrences:
+        return False
+    embedded: int = sum(form.count(word) for _, _, _, form in tokens if form != word)
+    return embedded == occurrences
 
 
 def from_tokeniser(text: str, lexicon: Lexicon) -> list[tuple[Taught, str]]:

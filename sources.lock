@@ -36,21 +36,21 @@
     "fetched": "2026-11-25"
   },
   "tatoeba/jpn_indices": {
-    "version": "2026-11-27",
+    "version": "2026-12-19",
     "url": "https://downloads.tatoeba.org/exports/jpn_indices.tar.bz2",
-    "sha256": "bbb7efdb574ef737b49d07cce699029596ba1c2f21fc27abb593da97010b8dd0",
-    "fetched": "2026-11-27"
+    "sha256": "9e1818adb04c3d59e828bedfb0d22b807119bf8fadd0f9f320e0f79c085763fd",
+    "fetched": "2026-12-19"
   },
   "tatoeba/links": {
-    "version": "2026-11-25",
+    "version": "2026-12-19",
     "url": "https://downloads.tatoeba.org/exports/links.tar.bz2",
-    "sha256": "7a6e0438fe8f1b083ffadf45150ff7ed22404a86ab70b72d7d67eba8873fb427",
-    "fetched": "2026-11-25"
+    "sha256": "2c8743c15e1b017e06d8f2f2b949920c335272b53dae8623f55b282485fdf145",
+    "fetched": "2026-12-19"
   },
   "tatoeba/sentences": {
-    "version": "2026-11-25",
+    "version": "2026-12-19",
     "url": "https://downloads.tatoeba.org/exports/sentences.tar.bz2",
-    "sha256": "5aa3d226e4cb7652db5d462b245410f19e996c9b12f4ddaf05014f813c53d215",
-    "fetched": "2026-11-25"
+    "sha256": "5b5d48e3668452ac75a3d97dbeba2283ddd55881d5acbb790f79589fc8228a90",
+    "fetched": "2026-12-19"
   }
 }

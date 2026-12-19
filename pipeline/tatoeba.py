@@ -208,7 +208,7 @@ def _substring_matches(
 
 def _index_sentences(
     jp_sents: dict[int, str],
-) -> tuple[dict[str, set[int]], dict[tuple[str, str], set[int]]]:
+) -> tuple[dict[str, set[int]], dict[tuple[str, str], set[int]], dict[str, set[int]]]:
     """Index sentences by the words they contain, by spelling and by reading.
 
     A substring test cannot tell a word from a fragment, so 反対投票多数。
@@ -223,7 +223,10 @@ def _index_sentences(
     """
     by_form: dict[str, set[int]] = defaultdict(set)
     by_reading: dict[tuple[str, str], set[int]] = defaultdict(set)
+    only_verb_stem: dict[str, set[int]] = defaultdict(set)
     for sid, text in jp_sents.items():
+        verb_stems: set[str] = set()
+        other_surfaces: set[str] = set()
         for token in _tokenizer.tokenize(text):
             surface: str = token.surface
             base: str = token.base_form
@@ -234,7 +237,13 @@ def _index_sentences(
                     by_reading[(surface, reading)].add(sid)
             if base and base != "*" and base != surface:
                 by_form[base].add(sid)
-    return by_form, by_reading
+            if base not in ("", "*", surface) and token.part_of_speech.startswith("動詞,"):
+                verb_stems.add(surface)
+            else:
+                other_surfaces.add(surface)
+        for stem in verb_stems - other_surfaces:
+            only_verb_stem[stem].add(sid)
+    return by_form, by_reading, only_verb_stem
 
 
 def _load_sentences() -> tuple[dict[int, str], dict[str, dict[int, str]]]:
@@ -298,6 +307,8 @@ class Corpus:
     Tatoeba holds duplicates, often with different translations."""
     by_form: dict[str, set[int]]
     by_reading: dict[tuple[str, str], set[int]]
+    only_verb_stem: dict[str, set[int]]
+    """Surface form to sentences where every token with that surface is an inflected verb."""
 
     def matches(self, word: str, reading: str) -> list[int]:
         """Every usable sentence illustrating (word, reading), best first.
@@ -346,7 +357,7 @@ def load() -> Corpus:
         ids_by_text[text].append(sid)
 
     print(f"  Tokenising {len(texts):,} sentences…", flush=True)
-    by_form, by_reading = _index_sentences(texts)
+    by_form, by_reading, only_verb_stem = _index_sentences(texts)
     return Corpus(
         texts=texts,
         translations=translations,
@@ -355,6 +366,7 @@ def load() -> Corpus:
         ids_by_text=ids_by_text,
         by_form=by_form,
         by_reading=by_reading,
+        only_verb_stem=only_verb_stem,
     )
 
 
