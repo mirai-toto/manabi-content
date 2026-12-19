@@ -106,18 +106,29 @@ def sync(db: sqlite3.Connection) -> Report:
 
     def wrong_word(vocabulary_id: int, word: str, tatoeba_id: int) -> str | None:
         """Why a sentence is not about a word, or None if it may be."""
-        if tatoeba.only_inside_numbers(word, corpus.texts[tatoeba_id]):
+        text: str = corpus.texts[tatoeba_id]
+        if tatoeba.only_inside_numbers(word, text):
             return "only inside a longer number"
+        if vocabulary_id in found_in.get(tatoeba_id, set()):
+            return None
         if vocabulary_id in index_mismatches.get(tatoeba_id, set()):
-            return "ambiguous index match"
+            return "index reading or entry does not match"
         line = lines.get(tatoeba_id)
-        if (
-            line
-            and vocabulary_id in nouns
-            and vocabulary_id not in found_in[tatoeba_id]
-            and sentence_words.verb_stem(word, line)
-        ):
-            return "a verb's stem, per jpn_indices"
+        if vocabulary_id in nouns:
+            if line and sentence_words.verb_stem(word, line):
+                return "a verb's stem, per jpn_indices"
+            verb_stem_sentences: set[int] = corpus.only_verb_stem.get(word, set())
+            if tatoeba_id in verb_stem_sentences:
+                return "only a verb's stem, per Janome"
+            if (
+                len(word) >= 2
+                and verb_stem_sentences
+                and line
+                and sentence_words.only_inside_index_tokens(word, text, line)
+            ):
+                return "only inside a different indexed word"
+        if word not in text and tatoeba_id not in corpus.by_form.get(word, set()):
+            return "no matching spelling, base form or index entry"
         return None
 
     picked: dict[int, set[int]] = {vocabulary_id: set() for vocabulary_id in words}
