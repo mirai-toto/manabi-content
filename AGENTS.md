@@ -11,6 +11,10 @@ and `idea`. Every issue goes on the
 one, run `gh project item-add 2 --owner mirai-toto --url <issue url>` and set
 its Status (Backlog unless it is up next).
 
+When a fix is merged and its issue is closed, verify that the issue's Status
+on the Manabi board is **Done**. If it is not, set it to **Done** and verify
+the update. Closing a GitHub issue does not replace checking the board.
+
 ## Changing content
 
 Never edit `db/` directly, by SQL or otherwise: the next sync would undo it,
