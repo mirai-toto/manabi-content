@@ -24,10 +24,10 @@
     "fetched": "2026-11-25"
   },
   "kanjidic2/xml_gz": {
-    "version": "2026-11-25",
+    "version": "2026-12-21",
     "url": "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz",
-    "sha256": "fd61e39a29b0ea52a69196a370da3648189b3fb3ac706158aef61da9f1b424b5",
-    "fetched": "2026-11-25"
+    "sha256": "ae03afbf4d19a12d23b649ab3d704537060fcf108ec96a116912a9cc0cd301f6",
+    "fetched": "2026-12-21"
   },
   "kanjivg/main_zip": {
     "version": "r20260714",
