@@ -1,17 +1,32 @@
 [
   {
-    "tatoeba_id": 4562327,
-    "furigana": "{土|つち}は{何|なに}{色|いろ}なの？",
-    "reason": "The analyser reads 土 as ど and 色 as しょく; here it is soil and colour"
-  },
-  {
     "tatoeba_id": 2456853,
     "furigana": "トムとの{間|あいだ}に{何|なに}かあったの？",
     "reason": "The analyser reads 間 as ま; 〜との間 is あいだ"
   },
   {
+    "tatoeba_id": 4562327,
+    "furigana": "{土|つち}は{何|なに}{色|いろ}なの？",
+    "reason": "The analyser reads 土 as ど and 色 as しょく; here it is soil and colour"
+  },
+  {
+    "tatoeba_id": 459039,
+    "translations": {
+      "eng": "A forkball is a type of breaking pitch in baseball. It comes in straight before suddenly dropping in front of the batter."
+    },
+    "reason": "変化球 is the broader category of pitches that change course, not the specific pitch called a changeup."
+  },
+  {
     "tatoeba_id": 4838,
     "furigana": "{何|なに}か{他|ほか}の{言|い}い{方|かた}はある？",
     "reason": "The analyser reads 他 as た; standing alone it is ほか"
+  },
+  {
+    "tatoeba_id": 76116,
+    "furigana": "{三村|みむら}・{泰之|やすゆき}{氏|し}（みむら・やすゆき＝コニチカ{株式会社|かぶしきがいしゃ}{取締役|とりしまりやく}）{三日|みっか}、{心不全|しんふぜん}で{死去|しきょ}。４５{歳|さい}。",
+    "translations": {
+      "eng": "Mimura Yasuyuki, a director of Konichika Co., Ltd., died of heart failure on the third. He was 45."
+    },
+    "reason": "心不全 means heart failure, not heart attack, and 取締役 does not imply managing director. The text gives the surname as みむら, and 三日 means the third day of the month here (みっか)."
   }
 ]
