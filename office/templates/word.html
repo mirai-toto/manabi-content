@@ -126,9 +126,17 @@
       <h2>Kanji</h2>
       {% if kanji %}
       <ul class="chips">
-        {% for k in kanji %}<li><a href="{{ url_for('kanji', character=k.character) }}"><span class="jp">{{ k.character }}</span> {{ k.meaning.split(',')[0] }} <span class="tag">{{ k.jlpt_level }}</span></a></li>{% endfor %}
+        {% for k in kanji %}
+        <li>
+          {% if k.detail %}
+          <a href="{{ url_for('kanji', character=k.character) }}"><span class="jp">{{ k.character }}</span> {{ k.detail.meaning.split(',')[0] }} <span class="tag">{{ k.detail.jlpt_level }}</span></a>
+          {% else %}
+          <span class="untaught-kanji"><span class="jp">{{ k.character }}</span> Not taught</span>
+          {% endif %}
+        </li>
+        {% endfor %}
       </ul>
-      {% else %}<p class="muted">No taught kanji.</p>{% endif %}
+      {% else %}<p class="muted">No kanji in this spelling.</p>{% endif %}
     </section>
     <section>
       <h2>Example sentences <span class="muted-count">{{ sentences | length }}</span></h2>

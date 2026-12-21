@@ -2,6 +2,7 @@
 kanji and sentence gathering everything about it."""
 
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
 
 from office.state import overrides_for
@@ -75,13 +76,23 @@ def word(db: sqlite3.Connection, jmdict_id: str) -> dict | None:
         (entry["id"],),
     ):
         senses.setdefault(sense["locale"], []).append(sense)
+    spelling: str = entry["word"]
+    taught: dict[str, sqlite3.Row] = {
+        row["character"]: row for row in db.execute(
+            "SELECT character, meaning, jlpt_level FROM kanjis WHERE instr(?, character) > 0", (spelling,)
+        )
+    }
+    kanji: list[dict[str, str | sqlite3.Row | None]] = [
+        {"character": character, "detail": taught.get(character)}
+        for character in dict.fromkeys(spelling)
+        if character in taught or unicodedata.name(character, "").startswith(
+            ("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-")
+        )
+    ]
     return {
         "entry": entry,
         "senses": senses,
-        "kanji": db.execute(
-            "SELECT k.* FROM vocabulary_kanji vk JOIN kanjis k ON k.id = vk.kanji_id "
-            "WHERE vk.vocabulary_id = ? ORDER BY vk.position", (entry["id"],)
-        ).fetchall(),
+        "kanji": kanji,
         "sentences": sentences_where(db, "s.vocabulary_id = ?", (entry["id"],)),
         "group": db.execute(
             "SELECT * FROM coverage_groups WHERE vocabulary_level = ? AND group_index = ?",
