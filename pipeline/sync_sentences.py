@@ -24,6 +24,9 @@ Follows the ownership rules in docs/philosophy.md:
 - **Empty slots are filled**: a word with fewer than three sentences gets the
   best new matches, which is how a word added with tools/curriculum.py gets
   its examples. Filling a slot changes nothing a learner has already seen.
+- **Longer examples are a fallback**: one sentence of 41–60 characters is
+  allowed when a word has no valid example of at most 40 characters and the
+  Tatoeba index identifies the word.
 - **Dropped upstream, dropped here**: a sentence Tatoeba deleted, lengthened
   past the limit or left without an English translation is removed, listed in
   the report, and its slot refilled.
@@ -99,10 +102,12 @@ def sync(db: sqlite3.Connection) -> Report:
     index_mismatches: dict[int, set[int]] = {
         tatoeba_id: sentence_words.index_mismatches(line, lexicon) for tatoeba_id, line in lines.items()
     }
-    from_index: dict[int, list[int]] = defaultdict(list)
+    short_index: dict[int, list[int]] = defaultdict(list)
+    long_index: dict[int, list[int]] = defaultdict(list)
     for tatoeba_id in sorted(found_in, key=corpus.position.__getitem__):
+        index: dict[int, list[int]] = long_index if corpus.is_long(tatoeba_id) else short_index
         for vocabulary_id in found_in[tatoeba_id]:
-            from_index[vocabulary_id].append(tatoeba_id)
+            index[vocabulary_id].append(tatoeba_id)
 
     def wrong_word(vocabulary_id: int, word: str, tatoeba_id: int) -> str | None:
         """Why a sentence is not about a word, or None if it may be."""
@@ -111,6 +116,8 @@ def sync(db: sqlite3.Connection) -> Report:
             return "only inside a longer number"
         if vocabulary_id in found_in.get(tatoeba_id, set()):
             return None
+        if corpus.is_long(tatoeba_id):
+            return "longer example has no matching index entry"
         if vocabulary_id in lexicon.shared_homographs:
             return "shared spelling without a matching index entry"
         if vocabulary_id in index_mismatches.get(tatoeba_id, set()):
@@ -133,7 +140,16 @@ def sync(db: sqlite3.Connection) -> Report:
             return "no matching spelling, base form or index entry"
         return None
 
+    def add_example(vocabulary_id: int, word: str, tatoeba_id: int) -> None:
+        new_id: int | None = db.execute(
+            "INSERT INTO sentences (japanese, target_word, vocabulary_id) VALUES ('', '', ?)",
+            (vocabulary_id,),
+        ).lastrowid
+        assert new_id is not None
+        write(db, corpus, new_id, tatoeba_id, word)
+
     picked: dict[int, set[int]] = {vocabulary_id: set() for vocabulary_id in words}
+    stored_long: dict[int, list[tuple[int, int, str]]] = defaultdict(list)
     warnings: list[str] = []
     refreshed = 0
     rows = db.execute("SELECT id, vocabulary_id, japanese, tatoeba_id FROM sentences ORDER BY id").fetchall()
@@ -151,32 +167,49 @@ def sync(db: sqlite3.Connection) -> Report:
             delete(db, sentence_id)
             warnings.append(f"{word}: {japanese} dropped ({reason})")
             continue
+        if corpus.is_long(found):
+            stored_long[vocabulary_id].append((sentence_id, found, japanese))
+            continue
         write(db, corpus, sentence_id, found, word)
         picked[vocabulary_id].add(found)
         refreshed += 1
 
-    added = 0
+    added = long_count = 0
     for vocabulary_id, (word, reading) in words.items():
         have: set[int] = picked[vocabulary_id]
-        for tatoeba_id in from_index[vocabulary_id] + corpus.matches(word, reading):
+        for tatoeba_id in short_index[vocabulary_id] + corpus.matches(word, reading):
             if len(have) >= tatoeba.MAX_SENTENCES_PER_WORD:
                 break
             if tatoeba_id in have or wrong_word(vocabulary_id, word, tatoeba_id):
                 continue
-            new_id = db.execute(
-                "INSERT INTO sentences (japanese, target_word, vocabulary_id) VALUES ('', '', ?)",
-                (vocabulary_id,),
-            ).lastrowid
-            write(db, corpus, new_id, tatoeba_id, word)
+            add_example(vocabulary_id, word, tatoeba_id)
             have.add(tatoeba_id)
             added += 1
+        old_long: list[tuple[int, int, str]] = stored_long[vocabulary_id]
+        if not have:
+            if old_long:
+                sentence_id, tatoeba_id, _ = old_long.pop(0)
+                write(db, corpus, sentence_id, tatoeba_id, word)
+                have.add(tatoeba_id)
+                refreshed += 1
+            else:
+                for tatoeba_id in long_index[vocabulary_id]:
+                    if not wrong_word(vocabulary_id, word, tatoeba_id):
+                        add_example(vocabulary_id, word, tatoeba_id)
+                        have.add(tatoeba_id)
+                        added += 1
+                        break
+            long_count += bool(have)
+        for sentence_id, _, japanese in old_long:
+            delete(db, sentence_id)
+            warnings.append(f"{word}: {japanese} dropped (only one fallback allowed and short examples take priority)")
 
     without: int = sum(1 for have in picked.values() if not have)
     notes: list[str] = overrides.apply(db, "sentences")
     notes.append(sentence_words.write_all(db).summary)
     return Report(
         f"Sentences: {refreshed:,} refreshed, {len(warnings):,} dropped, {added:,} added; "
-        f"{without:,} words have none",
+        f"{without:,} words have none; {long_count:,} use a longer fallback",
         warnings,
         notes=notes,
     )

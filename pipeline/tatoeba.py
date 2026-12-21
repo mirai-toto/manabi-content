@@ -14,7 +14,10 @@ from janome.tokenizer import Tokenizer
 import fetch
 
 MAX_SENTENCES_PER_WORD = 3
-MAX_SENTENCE_LEN = 40
+SHORT_SENTENCE_LEN = 40
+# At 60 characters the audit found indexed examples for 71 missing words.
+# Removing the cap found only 14 more, at the cost of much longer sentences.
+MAX_SENTENCE_LEN = 60
 TARGET_LANGS = {"eng", "fra", "deu", "spa", "ita", "por", "rus"}
 NUMERALS: Final[frozenset[str]] = frozenset("〇一二三四五六七八九十百千万億０１２３４５６７８９0123456789")
 
@@ -247,7 +250,7 @@ def _index_sentences(
 
 
 def _load_sentences() -> tuple[dict[int, str], dict[str, dict[int, str]]]:
-    """Returns (jp_id→text, lang→{id→text}) for short JP sentences and all TARGET_LANGS."""
+    """Returns (jp_id→text, lang→{id→text}) for eligible JP sentences and all TARGET_LANGS."""
     path = fetch.ensure("tatoeba/sentences")
     jp: dict[int, str] = {}
     langs: dict[str, dict[int, str]] = {lang: {} for lang in TARGET_LANGS}
@@ -299,7 +302,7 @@ class Corpus:
     """
     texts: dict[int, str]
     translations: dict[int, dict[str, str]]
-    ranked: list[tuple[int, str]]
+    short_ranked: list[tuple[int, str]]
     position: dict[int, int]
     """Sentence id to its place in `ranked`."""
     ids_by_text: dict[str, list[int]]
@@ -310,8 +313,11 @@ class Corpus:
     only_verb_stem: dict[str, set[int]]
     """Surface form to sentences where every token with that surface is an inflected verb."""
 
+    def is_long(self, tatoeba_id: int) -> bool:
+        return len(self.texts[tatoeba_id]) > SHORT_SENTENCE_LEN
+
     def matches(self, word: str, reading: str) -> list[int]:
-        """Every usable sentence illustrating (word, reading), best first.
+        """Find short examples for (word, reading), best first.
 
         Reading first, so 数 as かず and 数 as すう collect different sentences.
         Spelling alone is the fallback, and the only route to an inflected
@@ -319,11 +325,15 @@ class Corpus:
         or more characters the tokeniser never emits whole fall back to a
         substring search.
         """
-        ids: set[int] = self.by_reading.get((word, reading)) or self.by_form.get(word, set())
+        ids: list[int] = [
+            sid for sid in self.by_reading.get((word, reading), set()) if not self.is_long(sid)
+        ] or [
+            sid for sid in self.by_form.get(word, set()) if not self.is_long(sid)
+        ]
         if ids:
             return sorted(ids, key=self.position.__getitem__)
         if len(word) >= 2:
-            return [sid for sid, _ in _substring_matches(word, self.ranked)]
+            return [sid for sid, _ in _substring_matches(word, self.short_ranked)]
         return []
 
 
@@ -361,7 +371,7 @@ def load() -> Corpus:
     return Corpus(
         texts=texts,
         translations=translations,
-        ranked=ranked,
+        short_ranked=[(sid, text) for sid, text in ranked if len(text) <= SHORT_SENTENCE_LEN],
         position={sid: i for i, (sid, _) in enumerate(ranked)},
         ids_by_text=ids_by_text,
         by_form=by_form,
